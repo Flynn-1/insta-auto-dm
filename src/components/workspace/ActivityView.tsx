@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Play, RefreshCw, Send } from "lucide-react";
+import JellyTabs from "@/components/ui/JellyTabs";
 import type { DmJobItem, IgAccount, TriggerType, WebhookLogItem } from "./types";
 
 type StatusFilter = "ALL" | "SENT" | "PENDING" | "FAILED";
@@ -241,24 +242,19 @@ export default function ActivityView() {
           <h2 className="font-display text-base font-semibold text-ink">
             DM delivery jobs
           </h2>
-          <div role="tablist" aria-label="Filter jobs by status" className="flex flex-wrap gap-1.5">
-            {(["ALL", "SENT", "PENDING", "FAILED"] as const).map((status) => (
-              <button
-                key={status}
-                type="button"
-                role="tab"
-                aria-selected={filter === status}
-                onClick={() => setFilter(status)}
-                className={`min-h-[34px] rounded-full px-3 text-xs font-semibold transition ${
-                  filter === status
-                    ? "bg-ink text-canvas"
-                    : "bg-rail text-muted hover:text-ink"
-                }`}
-              >
-                {status === "ALL" ? "All" : status}
-              </button>
-            ))}
-          </div>
+          <JellyTabs<StatusFilter>
+            ariaLabel="Filter jobs by status"
+            value={filter}
+            onChange={setFilter}
+            size="sm"
+            variant="ink"
+            items={[
+              { value: "ALL", label: "All" },
+              { value: "SENT", label: "SENT" },
+              { value: "PENDING", label: "PENDING" },
+              { value: "FAILED", label: "FAILED" },
+            ]}
+          />
         </div>
 
         <div className="overflow-x-auto">

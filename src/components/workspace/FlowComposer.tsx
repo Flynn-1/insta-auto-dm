@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
+import JellyTabs from "@/components/ui/JellyTabs";
 import type { MatchMode, TriggerType } from "./types";
 
 interface FlowComposerProps {
@@ -66,37 +67,28 @@ export default function FlowComposer({
     >
       {/* Stepper */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.08] pb-4">
-        <div
-          role="tablist"
-          aria-label="Flow composer steps"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          {STEPS.map((s) => {
-            const active = step === s.id;
-            const completed = step > s.id;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setStep(s.id)}
-                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
-                  active
-                    ? "bg-cobalt text-white"
-                    : completed
-                      ? "bg-cobalt-soft text-cobalt"
-                      : "bg-rail text-muted hover:text-ink"
-                }`}
-              >
+        <JellyTabs<"1" | "2" | "3">
+          ariaLabel="Flow composer steps"
+          value={String(step) as "1" | "2" | "3"}
+          onChange={(v) => setStep(Number(v) as 1 | 2 | 3)}
+          size="sm"
+          variant="cobalt"
+          items={STEPS.map((s) => ({
+            value: String(s.id) as "1" | "2" | "3",
+            label: (
+              <>
                 <span className="font-mono tabular-nums">
-                  {completed ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : s.id}
+                  {step > s.id ? (
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    s.id
+                  )}
                 </span>
                 {s.title}
-              </button>
-            );
-          })}
-        </div>
+              </>
+            ),
+          }))}
+        />
         <span className="truncate text-xs font-medium text-muted">
           Target: <strong className="text-ink">{targetLabel}</strong>
         </span>

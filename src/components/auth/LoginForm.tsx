@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import JellyTabs from "@/components/ui/JellyTabs";
 
 type AuthMode = "login" | "register";
 
@@ -77,39 +78,18 @@ export default function LoginForm() {
         </p>
       </div>
 
-      {/* Concentric outer 12px / padding 4px -> inner 8px */}
-      <div
-        role="tablist"
-        aria-label="Authentication mode"
-        className="mb-6 grid grid-cols-2 rounded-xl bg-rail p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "login"}
-          onClick={() => switchMode("login")}
-          className={`min-h-[44px] whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition active:scale-[0.98] ${
-            mode === "login"
-              ? "bg-surface text-ink shadow-sm"
-              : "text-muted hover:text-ink"
-          }`}
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "register"}
-          onClick={() => switchMode("register")}
-          className={`min-h-[44px] whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition active:scale-[0.98] ${
-            mode === "register"
-              ? "bg-surface text-ink shadow-sm"
-              : "text-muted hover:text-ink"
-          }`}
-        >
-          Create account
-        </button>
-      </div>
+      <JellyTabs<AuthMode>
+        ariaLabel="Authentication mode"
+        value={mode}
+        onChange={switchMode}
+        fullWidth
+        variant="light"
+        className="mb-6"
+        items={[
+          { value: "login", label: "Sign in" },
+          { value: "register", label: "Create account" },
+        ]}
+      />
 
       {error && (
         <div

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, Film, Link2, Loader2, MessageCircle, Send } from "lucide-react";
+import JellyTabs from "@/components/ui/JellyTabs";
 import type { MatchMode, TriggerType } from "./types";
 
 interface PhoneSimulatorProps {
@@ -85,46 +86,45 @@ export default function PhoneSimulator({
       className="hairline card-shadow rounded-[24px] bg-surface p-3"
     >
       <div className="overflow-hidden rounded-[14px] bg-canvas">
-        <div
-          role="tablist"
-          aria-label="Simulator view"
-          className="grid grid-cols-2 border-b border-black/[0.08] bg-rail p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "reel"}
-            onClick={() => setView("reel")}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition ${
-              view === "reel"
-                ? "bg-surface text-ink shadow-sm"
-                : "text-muted hover:text-ink"
-            }`}
-          >
-            <Film className="h-3.5 w-3.5" aria-hidden="true" />
-            {triggerType === "COMMENT"
-              ? "Reel & comments"
-              : triggerType === "STORY_REPLY"
-                ? "Story reply"
-                : "Incoming DM"}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "dm"}
-            onClick={() => setView("dm")}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition ${
-              view === "dm"
-                ? "bg-surface text-ink shadow-sm"
-                : "text-muted hover:text-ink"
-            }`}
-          >
-            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            DM inbox
-            {latestMatch && (
-              <span className="h-2 w-2 rounded-full bg-mint" aria-hidden="true" />
-            )}
-          </button>
+        <div className="border-b border-black/[0.08] bg-rail/60 p-1.5">
+          <JellyTabs<"reel" | "dm">
+            ariaLabel="Simulator view"
+            value={view}
+            onChange={setView}
+            fullWidth
+            size="sm"
+            variant="light"
+            items={[
+              {
+                value: "reel",
+                label: (
+                  <>
+                    <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                    {triggerType === "COMMENT"
+                      ? "Reel & comments"
+                      : triggerType === "STORY_REPLY"
+                        ? "Story reply"
+                        : "Incoming DM"}
+                  </>
+                ),
+              },
+              {
+                value: "dm",
+                label: (
+                  <>
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    DM inbox
+                    {latestMatch && (
+                      <span
+                        className="h-2 w-2 rounded-full bg-mint"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </>
+                ),
+              },
+            ]}
+          />
         </div>
 
         {view === "reel" ? (
