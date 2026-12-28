@@ -18,7 +18,6 @@ import {
   Settings,
   Sparkles,
   Trash2,
-  Zap,
 } from "lucide-react";
 
 interface AuthUser {
@@ -402,9 +401,13 @@ export default function DashboardClient({
         <div className="space-y-6">
           {/* Brand */}
           <div className="flex items-center gap-3 px-2 pt-1">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent text-white">
-              <Zap className="h-4 w-4" aria-hidden="true" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="AutoDM Studio logo"
+              width={36}
+              height={36}
+              className="h-9 w-9 shrink-0 rounded-[10px] bg-black object-cover ring-1 ring-black/10"
+            />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold tracking-tight text-ink">
                 AutoDM Studio
@@ -518,9 +521,13 @@ export default function DashboardClient({
         {/* Sticky top header */}
         <header className="sticky top-0 z-10 flex h-[56px] items-center justify-between gap-3 border-b border-black/[0.09] bg-canvas/95 px-4 backdrop-blur md:h-[64px] md:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-white md:hidden">
-              <Zap className="h-4 w-4" aria-hidden="true" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="AutoDM Studio logo"
+              width={32}
+              height={32}
+              className="h-8 w-8 shrink-0 rounded-lg bg-black object-cover ring-1 ring-black/10 md:hidden"
+            />
             <h1 className="heading-balance truncate font-serif text-2xl leading-none tracking-[-0.015em] text-ink md:text-[26px]">
               {currentTabMeta.label}
             </h1>

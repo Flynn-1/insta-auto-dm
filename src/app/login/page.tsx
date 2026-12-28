@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { ArrowRight, MessageSquareText, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, MessageSquareText, ShieldCheck } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import LoginForm from "@/components/LoginForm";
 
@@ -37,9 +37,13 @@ export default async function LoginPage() {
       {/* Left editorial panel */}
       <aside className="flex flex-col justify-between bg-ink px-6 py-10 text-canvas sm:px-10 lg:col-span-6 lg:px-14 lg:py-14">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-accent text-white">
-            <Zap className="h-5 w-5" aria-hidden="true" />
-          </div>
+          <img
+            src="/logo.png"
+            alt="AutoDM Studio logo"
+            width={40}
+            height={40}
+            className="h-10 w-10 shrink-0 rounded-[10px] bg-black object-cover ring-1 ring-white/15"
+          />
           <div>
             <p className="text-sm font-semibold tracking-tight text-canvas">
               AutoDM Studio
