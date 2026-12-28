@@ -56,10 +56,15 @@ model AutomationRule {
   buttonTitle        String?
   buttonUrl          String?          @db.Text
 
-  publicReplyEnabled Boolean          @default(false)
-  publicReplyText    String?          @db.Text
+  publicReplyEnabled  Boolean          @default(false)
+  publicReplyText     String?          @db.Text
 
-  isActive           Boolean          @default(true)
+  requireFollow       Boolean          @default(false)
+  followPromptMessage String?          @db.Text
+  followButtonLabel   String?
+  notFollowingMessage String?          @db.Text
+
+  isActive            Boolean          @default(true)
   triggerCount       Int              @default(0)
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt

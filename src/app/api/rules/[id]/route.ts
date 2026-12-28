@@ -19,6 +19,10 @@ const updateRuleSchema = z.object({
   buttonUrl: z.string().url().optional().or(z.literal("")).nullable(),
   publicReplyEnabled: z.boolean().optional(),
   publicReplyText: z.string().max(300).optional().nullable(),
+  requireFollow: z.boolean().optional(),
+  followPromptMessage: z.string().max(640).optional().nullable(),
+  followButtonLabel: z.string().max(20).optional().nullable(),
+  notFollowingMessage: z.string().max(640).optional().nullable(),
   isActive: z.boolean().optional(),
 });
 

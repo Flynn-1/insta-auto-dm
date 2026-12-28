@@ -1,16 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { enqueueAndRunAutomation } from "@/lib/automation";
+import {
+  DEFAULT_FOLLOW_BUTTON,
+  DEFAULT_NOT_FOLLOWING,
+  enqueueAndRunAutomation,
+} from "@/lib/automation";
 import { getCurrentUser } from "@/lib/auth";
-import { demoSimulate, isDemoUser } from "@/lib/demoStore";
+import {
+  demoSimulate,
+  demoSimulateFollowCheck,
+  isDemoUser,
+} from "@/lib/demoStore";
 
 const simulateSchema = z.object({
+  action: z.enum(["TRIGGER", "FOLLOW_CHECK"]).default("TRIGGER"),
   accountId: z.string().min(1),
   triggerType: z.enum(["COMMENT", "DM", "STORY_REPLY"]).default("COMMENT"),
   mediaId: z.string().optional(),
   username: z.string().default("test_follower"),
-  text: z.string().min(1),
+  text: z.string().default(""),
+  ruleId: z.string().optional(),
+  isFollowing: z.boolean().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -25,6 +36,110 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.flatten().fieldErrors },
+        { status: 400 }
+      );
+    }
+
+    if (parsed.data.action === "FOLLOW_CHECK") {
+      if (!parsed.data.ruleId) {
+        return NextResponse.json(
+          { error: "ruleId is required for FOLLOW_CHECK" },
+          { status: 400 }
+        );
+      }
+
+      if (isDemoUser(user)) {
+        return NextResponse.json(
+          demoSimulateFollowCheck({
+            accountId: parsed.data.accountId,
+            ruleId: parsed.data.ruleId,
+            username: parsed.data.username,
+            isFollowing: Boolean(parsed.data.isFollowing),
+          })
+        );
+      }
+
+      const rule = await prisma.automationRule.findFirst({
+        where: {
+          id: parsed.data.ruleId,
+          accountId: parsed.data.accountId,
+        },
+      });
+      if (!rule) {
+        return NextResponse.json({ matched: false }, { status: 404 });
+      }
+
+      const simId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const buttonLabel = rule.followButtonLabel?.trim() || DEFAULT_FOLLOW_BUTTON;
+
+      await prisma.webhookLog.create({
+        data: {
+          eventType: "SIMULATED_POSTBACK",
+          summary: `@${parsed.data.username} clicked verify (following=${Boolean(parsed.data.isFollowing)})`,
+          payloadJson: JSON.stringify(parsed.data),
+        },
+      });
+
+      if (!parsed.data.isFollowing) {
+        const reminder = rule.notFollowingMessage?.trim() || DEFAULT_NOT_FOLLOWING;
+        const job = await prisma.dmJob.create({
+          data: {
+            accountId: parsed.data.accountId,
+            ruleId: rule.id,
+            eventKey: `sim:${simId}`,
+            triggerType: "FOLLOW_CHECK",
+            recipientId: `sim_user_${simId}`,
+            recipientUsername: parsed.data.username,
+            triggerText: buttonLabel,
+            dmMessage: reminder,
+            buttonTitle: buttonLabel,
+            status: "AWAITING_FOLLOW",
+            attempts: 1,
+          },
+        });
+        return NextResponse.json({
+          matched: true,
+          jobId: job.id,
+          ruleId: rule.id,
+          status: "AWAITING_FOLLOW",
+          isFollowing: false,
+          message: reminder,
+          buttonLabel,
+        });
+      }
+
+      const job = await prisma.dmJob.create({
+        data: {
+          accountId: parsed.data.accountId,
+          ruleId: rule.id,
+          eventKey: `sim:${simId}`,
+          triggerType: "FOLLOW_CHECK",
+          recipientId: `sim_user_${simId}`,
+          recipientUsername: parsed.data.username,
+          triggerText: buttonLabel,
+          dmMessage: rule.dmMessage,
+          buttonTitle: rule.buttonTitle,
+          buttonUrl: rule.buttonUrl,
+          status: "SENT",
+          attempts: 1,
+          sentAt: new Date(),
+        },
+      });
+      return NextResponse.json({
+        matched: true,
+        jobId: job.id,
+        ruleId: rule.id,
+        status: "SENT",
+        isFollowing: true,
+        message: rule.dmMessage,
+        buttonTitle: rule.buttonTitle,
+        buttonUrl: rule.buttonUrl,
+      });
+    }
+
+    if (!parsed.data.text.trim()) {
+      return NextResponse.json(
+        { error: "Incoming text is required" },
         { status: 400 }
       );
     }

@@ -1,4 +1,9 @@
-import { matchesKeywords } from "./automation";
+import {
+  DEFAULT_FOLLOW_BUTTON,
+  DEFAULT_FOLLOW_PROMPT,
+  DEFAULT_NOT_FOLLOWING,
+  matchesKeywords,
+} from "./automation";
 
 export const DEMO_USER_ID = "demo-preview-user";
 
@@ -43,6 +48,10 @@ interface DemoRule {
   buttonUrl: string | null;
   publicReplyEnabled: boolean;
   publicReplyText: string | null;
+  requireFollow: boolean;
+  followPromptMessage: string | null;
+  followButtonLabel: string | null;
+  notFollowingMessage: string | null;
   isActive: boolean;
   triggerCount: number;
   createdAt: string;
@@ -57,7 +66,7 @@ interface DemoJob {
   recipientUsername: string | null;
   triggerText: string | null;
   dmMessage: string;
-  status: "PENDING" | "SENT" | "FAILED";
+  status: "PENDING" | "AWAITING_FOLLOW" | "SENT" | "FAILED";
   attempts: number;
   errorMessage: string | null;
   createdAt: string;
@@ -114,7 +123,7 @@ function createSeedState(): DemoState {
         accountId: "demo_acc_1",
         name: "Reel Creator Kit Drop",
         triggerType: "COMMENT",
-        mediaId: "demo_reel_1",
+        mediaId: "ALL",
         mediaCaption: DEMO_MEDIA[0].caption,
         mediaThumbnail: null,
         keywords: "link, kit, send",
@@ -125,6 +134,10 @@ function createSeedState(): DemoState {
         buttonUrl: "https://cylrc.com/kit",
         publicReplyEnabled: true,
         publicReplyText: "Just sent it to your DMs!",
+        requireFollow: true,
+        followPromptMessage: DEFAULT_FOLLOW_PROMPT,
+        followButtonLabel: DEFAULT_FOLLOW_BUTTON,
+        notFollowingMessage: DEFAULT_NOT_FOLLOWING,
         isActive: true,
         triggerCount: 42,
         createdAt: iso(-3 * 24 * 60 * 60 * 1000),
@@ -139,12 +152,15 @@ function createSeedState(): DemoState {
         mediaThumbnail: null,
         keywords: "save, offer",
         matchMode: "CONTAINS",
-        dmMessage:
-          "You're in! Use code SAVE20 at checkout before midnight:",
+        dmMessage: "You're in! Use code SAVE20 at checkout before midnight:",
         buttonTitle: "Claim 20% Off",
         buttonUrl: "https://cylrc.com/offer",
         publicReplyEnabled: false,
         publicReplyText: null,
+        requireFollow: false,
+        followPromptMessage: null,
+        followButtonLabel: null,
+        notFollowingMessage: null,
         isActive: true,
         triggerCount: 18,
         createdAt: iso(-1 * 24 * 60 * 60 * 1000),
@@ -174,8 +190,7 @@ function createSeedState(): DemoState {
         recipientId: "ig_user_102",
         recipientUsername: "dev.karthik",
         triggerText: "SAVE",
-        dmMessage:
-          "You're in! Use code SAVE20 at checkout before midnight:",
+        dmMessage: "You're in! Use code SAVE20 at checkout before midnight:",
         status: "SENT",
         attempts: 1,
         errorMessage: null,
@@ -189,9 +204,8 @@ function createSeedState(): DemoState {
         recipientId: "ig_user_103",
         recipientUsername: "nina.designs",
         triggerText: "Can you send the kit?",
-        dmMessage:
-          "Hey! Thanks for commenting. Here is your free 2026 Creator Kit:",
-        status: "PENDING",
+        dmMessage: DEFAULT_FOLLOW_PROMPT,
+        status: "AWAITING_FOLLOW",
         attempts: 1,
         errorMessage: null,
         createdAt: iso(-2 * 60 * 1000),
@@ -292,6 +306,10 @@ export function demoCreateRule(input: {
   buttonUrl?: string | null;
   publicReplyEnabled: boolean;
   publicReplyText?: string | null;
+  requireFollow?: boolean;
+  followPromptMessage?: string | null;
+  followButtonLabel?: string | null;
+  notFollowingMessage?: string | null;
   isActive: boolean;
 }) {
   const s = getState();
@@ -310,6 +328,10 @@ export function demoCreateRule(input: {
     buttonUrl: input.buttonUrl?.trim() || null,
     publicReplyEnabled: input.publicReplyEnabled,
     publicReplyText: input.publicReplyText?.trim() || null,
+    requireFollow: Boolean(input.requireFollow),
+    followPromptMessage: input.followPromptMessage?.trim() || null,
+    followButtonLabel: input.followButtonLabel?.trim() || null,
+    notFollowingMessage: input.notFollowingMessage?.trim() || null,
     isActive: input.isActive,
     triggerCount: 0,
     createdAt: new Date().toISOString(),
@@ -348,7 +370,9 @@ export function demoGetLogs() {
   return {
     stats: {
       sentCount: s.jobs.filter((j) => j.status === "SENT").length,
-      pendingCount: s.jobs.filter((j) => j.status === "PENDING").length,
+      pendingCount: s.jobs.filter(
+        (j) => j.status === "PENDING" || j.status === "AWAITING_FOLLOW"
+      ).length,
       failedCount: s.jobs.filter((j) => j.status === "FAILED").length,
       activeRules: s.rules.filter((r) => r.isActive).length,
     },
@@ -406,6 +430,39 @@ export function demoSimulate(input: {
   }
 
   matched.triggerCount += 1;
+
+  if (matched.requireFollow) {
+    const promptMessage =
+      matched.followPromptMessage?.trim() || DEFAULT_FOLLOW_PROMPT;
+    const buttonLabel =
+      matched.followButtonLabel?.trim() || DEFAULT_FOLLOW_BUTTON;
+
+    const job: DemoJob = {
+      id: `demo_job_${Date.now()}`,
+      accountId: input.accountId,
+      ruleId: matched.id,
+      triggerType: input.triggerType,
+      recipientId: `sim_user_${Date.now()}`,
+      recipientUsername: input.username,
+      triggerText: input.text,
+      dmMessage: promptMessage,
+      status: "AWAITING_FOLLOW",
+      attempts: 1,
+      errorMessage: null,
+      createdAt: nowIso,
+    };
+    s.jobs.unshift(job);
+
+    return {
+      matched: true,
+      jobId: job.id,
+      ruleId: matched.id,
+      status: "AWAITING_FOLLOW",
+      promptMessage,
+      buttonLabel,
+    };
+  }
+
   const job: DemoJob = {
     id: `demo_job_${Date.now()}`,
     accountId: input.accountId,
@@ -422,5 +479,96 @@ export function demoSimulate(input: {
   };
   s.jobs.unshift(job);
 
-  return { matched: true, jobId: job.id, status: "SENT" };
+  return {
+    matched: true,
+    jobId: job.id,
+    ruleId: matched.id,
+    status: "SENT",
+    message: matched.dmMessage,
+    buttonTitle: matched.buttonTitle,
+    buttonUrl: matched.buttonUrl,
+  };
+}
+
+export function demoSimulateFollowCheck(input: {
+  accountId: string;
+  ruleId: string;
+  username: string;
+  isFollowing: boolean;
+}) {
+  const s = getState();
+  const nowIso = new Date().toISOString();
+  const rule = s.rules.find(
+    (r) => r.id === input.ruleId && r.accountId === input.accountId
+  );
+
+  s.webhooks.unshift({
+    id: `demo_wh_${Date.now()}`,
+    eventType: "SIMULATED_POSTBACK",
+    summary: `@${input.username} clicked verify (following=${input.isFollowing})`,
+    payloadJson: JSON.stringify(input),
+    createdAt: nowIso,
+  });
+
+  if (!rule) {
+    return { matched: false };
+  }
+
+  const buttonLabel = rule.followButtonLabel?.trim() || DEFAULT_FOLLOW_BUTTON;
+
+  if (!input.isFollowing) {
+    const reminder = rule.notFollowingMessage?.trim() || DEFAULT_NOT_FOLLOWING;
+    const job: DemoJob = {
+      id: `demo_job_${Date.now()}`,
+      accountId: input.accountId,
+      ruleId: rule.id,
+      triggerType: "FOLLOW_CHECK",
+      recipientId: `sim_user_${Date.now()}`,
+      recipientUsername: input.username,
+      triggerText: buttonLabel,
+      dmMessage: reminder,
+      status: "AWAITING_FOLLOW",
+      attempts: 1,
+      errorMessage: null,
+      createdAt: nowIso,
+    };
+    s.jobs.unshift(job);
+
+    return {
+      matched: true,
+      jobId: job.id,
+      ruleId: rule.id,
+      status: "AWAITING_FOLLOW",
+      isFollowing: false,
+      message: reminder,
+      buttonLabel,
+    };
+  }
+
+  const job: DemoJob = {
+    id: `demo_job_${Date.now()}`,
+    accountId: input.accountId,
+    ruleId: rule.id,
+    triggerType: "FOLLOW_CHECK",
+    recipientId: `sim_user_${Date.now()}`,
+    recipientUsername: input.username,
+    triggerText: buttonLabel,
+    dmMessage: rule.dmMessage,
+    status: "SENT",
+    attempts: 1,
+    errorMessage: null,
+    createdAt: nowIso,
+  };
+  s.jobs.unshift(job);
+
+  return {
+    matched: true,
+    jobId: job.id,
+    ruleId: rule.id,
+    status: "SENT",
+    isFollowing: true,
+    message: rule.dmMessage,
+    buttonTitle: rule.buttonTitle,
+    buttonUrl: rule.buttonUrl,
+  };
 }

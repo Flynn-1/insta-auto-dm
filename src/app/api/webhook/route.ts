@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyMetaSignature } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
-import { enqueueAndRunAutomation } from "@/lib/automation";
+import {
+  enqueueAndRunAutomation,
+  FOLLOW_CHECK_PREFIX,
+  handleFollowCheckPostback,
+} from "@/lib/automation";
 
 export const dynamic = "force-dynamic";
 
-// Meta Webhook Verification (GET)
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const mode = searchParams.get("hub.mode");
@@ -18,10 +21,12 @@ export async function GET(request: NextRequest) {
     return new NextResponse(challenge || "", { status: 200 });
   }
 
-  return NextResponse.json({ error: "Webhook verification failed" }, { status: 403 });
+  return NextResponse.json(
+    { error: "Webhook verification failed" },
+    { status: 403 }
+  );
 }
 
-// Meta Webhook Event Receiver (POST)
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
   const signature = request.headers.get("x-hub-signature-256");
@@ -46,6 +51,11 @@ export async function POST(request: NextRequest) {
       messaging?: Array<{
         sender?: { id?: string };
         recipient?: { id?: string };
+        postback?: {
+          mid?: string;
+          title?: string;
+          payload?: string;
+        };
         message?: {
           mid?: string;
           text?: string;
@@ -62,7 +72,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  // Log every incoming webhook for live debugging in dashboard
   await prisma.webhookLog.create({
     data: {
       eventType: body.object || "unknown",
@@ -109,11 +118,26 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 2. Handle Direct Messages & Story Replies
+    // 2. Handle Follow-Gate Postbacks, Direct Messages & Story Replies
     if (Array.isArray(entry.messaging)) {
       for (const msgEvent of entry.messaging) {
-        const message = msgEvent.message;
         const senderId = msgEvent.sender?.id;
+        const payload = msgEvent.postback?.payload;
+
+        if (payload && senderId && payload.startsWith(FOLLOW_CHECK_PREFIX)) {
+          const ruleId = payload.slice(FOLLOW_CHECK_PREFIX.length);
+          if (ruleId) {
+            await handleFollowCheckPostback({
+              account,
+              ruleId,
+              senderId: String(senderId),
+              eventKey: `postback:${msgEvent.postback?.mid || `${senderId}:${ruleId}:${Date.now()}`}`,
+            });
+          }
+          continue;
+        }
+
+        const message = msgEvent.message;
         if (!message || message.is_echo || !message.text || !senderId) {
           continue;
         }

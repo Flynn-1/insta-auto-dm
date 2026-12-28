@@ -238,3 +238,77 @@ export async function replyToInstagramComment(opts: {
   }
   return data;
 }
+
+export async function sendInstagramPostbackButton(opts: {
+  accessToken: string;
+  recipientId?: string;
+  commentId?: string;
+  message: string;
+  buttonTitle: string;
+  payload: string;
+}): Promise<unknown> {
+  const recipient = opts.commentId
+    ? { comment_id: opts.commentId }
+    : { id: opts.recipientId };
+
+  const res = await fetch(`${IG_GRAPH_BASE}/me/messages`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${opts.accessToken}`,
+    },
+    body: JSON.stringify({
+      recipient,
+      message: {
+        attachment: {
+          type: "template",
+          payload: {
+            template_type: "button",
+            text: opts.message.slice(0, 640),
+            buttons: [
+              {
+                type: "postback",
+                title: opts.buttonTitle.slice(0, 20),
+                payload: opts.payload,
+              },
+            ],
+          },
+        },
+      },
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(
+      `Instagram postback button send failed: ${JSON.stringify(data)}`
+    );
+  }
+  return data;
+}
+
+/**
+ * Checks whether an Instagram user (IGSID) follows the business account.
+ * Returns null if Meta does not return the field so callers can fail open safely.
+ */
+export async function checkInstagramUserFollows(opts: {
+  accessToken: string;
+  userId: string;
+}): Promise<boolean | null> {
+  const url = new URL(`${IG_GRAPH_BASE}/${opts.userId}`);
+  url.searchParams.set("fields", "is_user_follow_business");
+
+  try {
+    const res = await fetch(url.toString(), {
+      method: "GET",
+      headers: { Authorization: `Bearer ${opts.accessToken}` },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return typeof data?.is_user_follow_business === "boolean"
+      ? data.is_user_follow_business
+      : null;
+  } catch {
+    return null;
+  }
+}

@@ -20,6 +20,10 @@ const createRuleSchema = z.object({
   buttonUrl: z.string().url().optional().or(z.literal("")).nullable(),
   publicReplyEnabled: z.boolean().default(false),
   publicReplyText: z.string().max(300).optional().nullable(),
+  requireFollow: z.boolean().default(false),
+  followPromptMessage: z.string().max(640).optional().nullable(),
+  followButtonLabel: z.string().max(20).optional().nullable(),
+  notFollowingMessage: z.string().max(640).optional().nullable(),
   isActive: z.boolean().default(true),
 });
 
@@ -33,6 +37,7 @@ export async function GET(request: NextRequest) {
   if (isDemoUser(user)) {
     return NextResponse.json({ rules: demoListRules(accountId) });
   }
+
   const rules = await prisma.automationRule.findMany({
     where: accountId ? { accountId } : undefined,
     orderBy: { createdAt: "desc" },
@@ -63,6 +68,7 @@ export async function POST(request: NextRequest) {
     if (isDemoUser(user)) {
       return NextResponse.json({ rule: demoCreateRule(data) }, { status: 201 });
     }
+
     const rule = await prisma.automationRule.create({
       data: {
         accountId: data.accountId,
@@ -78,6 +84,10 @@ export async function POST(request: NextRequest) {
         buttonUrl: data.buttonUrl?.trim() || null,
         publicReplyEnabled: data.publicReplyEnabled,
         publicReplyText: data.publicReplyText?.trim() || null,
+        requireFollow: data.requireFollow,
+        followPromptMessage: data.followPromptMessage?.trim() || null,
+        followButtonLabel: data.followButtonLabel?.trim() || null,
+        notFollowingMessage: data.notFollowingMessage?.trim() || null,
         isActive: data.isActive,
       },
     });

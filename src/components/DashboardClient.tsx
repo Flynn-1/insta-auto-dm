@@ -18,6 +18,7 @@ import {
   Settings,
   Sparkles,
   Trash2,
+  UserPlus,
 } from "lucide-react";
 
 interface AuthUser {
@@ -59,6 +60,10 @@ interface Rule {
   buttonUrl: string | null;
   publicReplyEnabled: boolean;
   publicReplyText: string | null;
+  requireFollow?: boolean;
+  followPromptMessage?: string | null;
+  followButtonLabel?: string | null;
+  notFollowingMessage?: string | null;
   isActive: boolean;
   triggerCount: number;
   account?: { id: string; username: string };
@@ -167,6 +172,14 @@ export default function DashboardClient({
   const [publicReplyText, setPublicReplyText] = useState(
     "Just sent it to your DMs!"
   );
+  const [requireFollow, setRequireFollow] = useState(false);
+  const [followPromptMessage, setFollowPromptMessage] = useState(
+    "Hey! Please follow our page first so I can send you the link, then tap the button below."
+  );
+  const [followButtonLabel, setFollowButtonLabel] = useState("Yes, I followed!");
+  const [notFollowingMessage, setNotFollowingMessage] = useState(
+    "It looks like you haven't followed yet! Tap Follow on our profile, then press the button below to verify."
+  );
   const [savingRule, setSavingRule] = useState(false);
 
   // Simulator state
@@ -176,6 +189,19 @@ export default function DashboardClient({
   const [simUser, setSimUser] = useState("alex_creator");
   const [simText, setSimText] = useState("Please send me the link!");
   const [simRunning, setSimRunning] = useState(false);
+  const [simIsFollowing, setSimIsFollowing] = useState(false);
+  const [simCheckingFollow, setSimCheckingFollow] = useState(false);
+  const [simFollowThread, setSimFollowThread] = useState<{
+    ruleId: string;
+    buttonLabel: string;
+    status: "AWAITING_FOLLOW" | "SENT";
+    messages: Array<{
+      role: "bot" | "user";
+      text: string;
+      buttonTitle?: string | null;
+      buttonUrl?: string | null;
+    }>;
+  } | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -312,6 +338,16 @@ export default function DashboardClient({
           buttonUrl: buttonUrl.trim() || null,
           publicReplyEnabled: triggerType === "COMMENT" && publicReplyEnabled,
           publicReplyText: publicReplyText.trim() || null,
+          requireFollow,
+          followPromptMessage: requireFollow
+            ? followPromptMessage.trim() || null
+            : null,
+          followButtonLabel: requireFollow
+            ? followButtonLabel.trim() || null
+            : null,
+          notFollowingMessage: requireFollow
+            ? notFollowingMessage.trim() || null
+            : null,
           isActive: true,
         }),
       });
@@ -377,13 +413,79 @@ export default function DashboardClient({
       });
       const data = await res.json();
       if (data.matched) {
-        showToast(`Rule matched — simulated DM status: ${data.status}.`);
+        if (data.status === "AWAITING_FOLLOW" && data.ruleId) {
+          setSimFollowThread({
+            ruleId: data.ruleId,
+            buttonLabel: data.buttonLabel || "Yes, I followed!",
+            status: "AWAITING_FOLLOW",
+            messages: [
+              { role: "user", text: simText },
+              { role: "bot", text: data.promptMessage },
+            ],
+          });
+          showToast(
+            'Follow Gate triggered — tap "Yes, I followed!" below to test.'
+          );
+        } else {
+          setSimFollowThread(null);
+          showToast(`Rule matched — simulated DM status: ${data.status}.`);
+        }
       } else {
+        setSimFollowThread(null);
         setErrorBanner("No active rule matched that comment or message.");
       }
       await loadAll();
     } finally {
       setSimRunning(false);
+    }
+  };
+
+  const handleSimFollowCheck = async () => {
+    if (!simFollowThread || !selectedAccountId) return;
+    setSimCheckingFollow(true);
+    setErrorBanner(null);
+    try {
+      const res = await fetch("/api/webhook/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "FOLLOW_CHECK",
+          accountId: selectedAccountId,
+          ruleId: simFollowThread.ruleId,
+          username: simUser,
+          isFollowing: simIsFollowing,
+        }),
+      });
+      const data = await res.json();
+      if (data.matched) {
+        setSimFollowThread((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: data.status === "SENT" ? "SENT" : "AWAITING_FOLLOW",
+                buttonLabel: data.buttonLabel || prev.buttonLabel,
+                messages: [
+                  ...prev.messages,
+                  { role: "user", text: prev.buttonLabel },
+                  {
+                    role: "bot",
+                    text: data.message,
+                    buttonTitle: data.buttonTitle,
+                    buttonUrl: data.buttonUrl,
+                  },
+                ],
+              }
+            : null
+        );
+        if (data.status === "SENT") {
+          showToast("Follow verified — final DM unlocked and sent!");
+        } else {
+          showToast("Not following yet — reminder sent again.");
+        }
+      }
+      await loadAll();
+    } finally {
+      setSimCheckingFollow(false);
     }
   };
 
@@ -858,6 +960,99 @@ export default function DashboardClient({
                   </div>
                 )}
 
+                {/* Follow Gate section with smooth Accordion glide */}
+                <div className="rounded-xl bg-sidebar p-4">
+                  <label className="flex min-h-[28px] cursor-pointer items-start gap-2.5 text-sm font-medium text-ink">
+                    <input
+                      type="checkbox"
+                      checked={requireFollow}
+                      onChange={(e) => setRequireFollow(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded accent-accent"
+                    />
+                    <span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <UserPlus className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+                        Require follow before sending DM (Follow Gate)
+                      </span>
+                      <span className="mt-0.5 block text-xs font-normal text-muted">
+                        Checks if they follow you via Meta API. If not, reminds
+                        them until they follow and tap confirm.
+                      </span>
+                    </span>
+                  </label>
+
+                  <div
+                    aria-hidden={!requireFollow}
+                    className={`grid transition-[grid-template-rows,opacity,margin] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      requireFollow
+                        ? "mt-4 grid-rows-[1fr] opacity-100"
+                        : "pointer-events-none mt-0 grid-rows-[0fr] opacity-0"
+                    }`}
+                  >
+                    <div className="-m-1 overflow-hidden p-1">
+                      <div className="space-y-3 border-t border-black/[0.08] pt-3">
+                        <div>
+                          <label
+                            htmlFor="rule-follow-prompt"
+                            className="mb-1 block text-xs font-medium text-ink"
+                          >
+                            Ask-to-follow DM
+                          </label>
+                          <textarea
+                            id="rule-follow-prompt"
+                            rows={2}
+                            maxLength={640}
+                            tabIndex={requireFollow ? 0 : -1}
+                            value={followPromptMessage}
+                            onChange={(e) =>
+                              setFollowPromptMessage(e.target.value)
+                            }
+                            className="hairline-border w-full rounded-[10px] bg-surface px-3 py-2 text-sm text-ink"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="rule-follow-btn"
+                            className="mb-1 block text-xs font-medium text-ink"
+                          >
+                            Verify button label (max 20 chars)
+                          </label>
+                          <input
+                            id="rule-follow-btn"
+                            maxLength={20}
+                            tabIndex={requireFollow ? 0 : -1}
+                            value={followButtonLabel}
+                            onChange={(e) =>
+                              setFollowButtonLabel(e.target.value)
+                            }
+                            placeholder="Yes, I followed!"
+                            className="hairline-border h-11 w-full rounded-[10px] bg-surface px-3 text-sm text-ink"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="rule-not-following"
+                            className="mb-1 block text-xs font-medium text-ink"
+                          >
+                            Reminder if not following yet
+                          </label>
+                          <textarea
+                            id="rule-not-following"
+                            rows={2}
+                            maxLength={640}
+                            tabIndex={requireFollow ? 0 : -1}
+                            value={notFollowingMessage}
+                            onChange={(e) =>
+                              setNotFollowingMessage(e.target.value)
+                            }
+                            className="hairline-border w-full rounded-[10px] bg-surface px-3 py-2 text-sm text-ink"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <button
                   type="submit"
                   disabled={savingRule}
@@ -895,17 +1090,53 @@ export default function DashboardClient({
                         @{selectedAccount?.username || "your_account"}
                       </span>
                     </div>
-                    <div className="hairline-border max-w-[90%] rounded-2xl rounded-tl-sm bg-surface p-3.5 text-sm leading-relaxed text-ink shadow-sm">
-                      <p className="whitespace-pre-wrap">
-                        {dmMessage || "Write your automated reply message..."}
-                      </p>
-                      {buttonTitle && buttonUrl && (
-                        <div className="mt-3 flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-sidebar px-3 text-xs font-semibold text-[#1D4ED8]">
-                          <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span className="truncate">{buttonTitle}</span>
+                    {requireFollow ? (
+                      <div className="space-y-3">
+                        <div className="hairline-border max-w-[92%] rounded-2xl rounded-tl-sm bg-surface p-3.5 text-sm leading-relaxed text-ink shadow-sm">
+                          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#1D4ED8]">
+                            Step 1 · Follow Check
+                          </p>
+                          <p className="whitespace-pre-wrap">
+                            {followPromptMessage ||
+                              "Please follow us first, then tap below."}
+                          </p>
+                          <div className="mt-3 flex min-h-[38px] items-center justify-center rounded-lg bg-sidebar px-3 text-xs font-semibold text-ink">
+                            {followButtonLabel || "Yes, I followed!"}
+                          </div>
                         </div>
-                      )}
-                    </div>
+                        <p className="pl-1 text-[11px] text-muted">
+                          Not following yet → sends reminder &amp; re-checks on
+                          tap
+                        </p>
+                        <div className="hairline-border max-w-[92%] rounded-2xl rounded-tl-sm bg-surface p-3.5 text-sm leading-relaxed text-ink shadow-sm">
+                          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#166534]">
+                            Step 2 · Follow Verified
+                          </p>
+                          <p className="whitespace-pre-wrap">
+                            {dmMessage ||
+                              "Write your automated reply message..."}
+                          </p>
+                          {buttonTitle && buttonUrl && (
+                            <div className="mt-3 flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-sidebar px-3 text-xs font-semibold text-[#1D4ED8]">
+                              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span className="truncate">{buttonTitle}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="hairline-border max-w-[90%] rounded-2xl rounded-tl-sm bg-surface p-3.5 text-sm leading-relaxed text-ink shadow-sm">
+                        <p className="whitespace-pre-wrap">
+                          {dmMessage || "Write your automated reply message..."}
+                        </p>
+                        {buttonTitle && buttonUrl && (
+                          <div className="mt-3 flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-sidebar px-3 text-xs font-semibold text-[#1D4ED8]">
+                            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span className="truncate">{buttonTitle}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </section>
 
@@ -936,6 +1167,11 @@ export default function DashboardClient({
                                 <span className="rounded bg-sidebar px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted">
                                   {r.triggerType}
                                 </span>
+                                {r.requireFollow && (
+                                  <span className="rounded bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
+                                    Follow Gate
+                                  </span>
+                                )}
                               </div>
                               <p className="mt-1 text-xs text-muted">
                                 {r.matchMode === "ANY"
@@ -1058,6 +1294,86 @@ export default function DashboardClient({
                 </div>
               </form>
 
+              {simFollowThread && (
+                <section className="hairline-border card-elevation rounded-2xl bg-surface p-5 sm:p-6">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.08] pb-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-ink">
+                        Interactive Follow Gate test thread
+                      </h3>
+                      <p className="text-xs text-muted">
+                        Toggle whether @{simUser} follows you, then tap the
+                        verify button to test the loop.
+                      </p>
+                    </div>
+                    <label className="hairline-border inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg bg-canvas px-3 text-xs font-semibold text-ink">
+                      <input
+                        type="checkbox"
+                        checked={simIsFollowing}
+                        onChange={(e) => setSimIsFollowing(e.target.checked)}
+                        className="h-4 w-4 rounded accent-[#166534]"
+                      />
+                      User follows @{selectedAccount?.username || "your_account"}:{" "}
+                      <span
+                        className={
+                          simIsFollowing ? "text-[#166534]" : "text-[#991B1B]"
+                        }
+                      >
+                        {simIsFollowing ? "Yes" : "No"}
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="space-y-2.5 rounded-xl bg-canvas p-4">
+                    {simFollowThread.messages.map((msg, idx) => (
+                      <div
+                        key={idx}
+                        className={`flex ${
+                          msg.role === "user" ? "justify-end" : "justify-start"
+                        }`}
+                      >
+                        <div
+                          className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                            msg.role === "user"
+                              ? "rounded-tr-sm bg-[#111827] text-white"
+                              : "hairline-border rounded-tl-sm bg-surface text-ink shadow-sm"
+                          }`}
+                        >
+                          <p className="whitespace-pre-wrap">{msg.text}</p>
+                          {msg.buttonTitle && msg.buttonUrl && (
+                            <div className="mt-2.5 flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg bg-sidebar px-3 text-xs font-semibold text-[#1D4ED8]">
+                              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{msg.buttonTitle}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {simFollowThread.status === "AWAITING_FOLLOW" && (
+                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={simCheckingFollow}
+                        onClick={handleSimFollowCheck}
+                        className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[10px] bg-[#111827] px-4 text-sm font-semibold text-white transition hover:bg-[#1F2937] active:scale-[0.97] disabled:opacity-60"
+                      >
+                        {simCheckingFollow
+                          ? "Checking follow status..."
+                          : `Tap "${simFollowThread.buttonLabel}"`}
+                      </button>
+                      <span className="text-xs text-muted">
+                        Current mock check:{" "}
+                        {simIsFollowing
+                          ? "Following → unlocks final DM"
+                          : "Not following → sends reminder again"}
+                      </span>
+                    </div>
+                  )}
+                </section>
+              )}
+
               <section className="hairline-border card-elevation overflow-hidden rounded-2xl bg-surface">
                 <div className="flex items-center justify-between border-b border-black/[0.08] px-5 py-4">
                   <h3 className="text-sm font-semibold text-ink">
@@ -1106,15 +1422,19 @@ export default function DashboardClient({
                             </td>
                             <td className="px-4 py-3">
                               <span
-                                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                                   j.status === "SENT"
                                     ? "bg-[#DCFCE7] text-[#166534]"
-                                    : j.status === "PENDING"
-                                      ? "bg-[#FEF3C7] text-[#92400E]"
-                                      : "bg-[#FEE2E2] text-[#991B1B]"
+                                    : j.status === "AWAITING_FOLLOW"
+                                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                                      : j.status === "PENDING"
+                                        ? "bg-[#FEF3C7] text-[#92400E]"
+                                        : "bg-[#FEE2E2] text-[#991B1B]"
                                 }`}
                               >
-                                {j.status}
+                                {j.status === "AWAITING_FOLLOW"
+                                  ? "Awaiting follow"
+                                  : j.status}
                               </span>
                             </td>
                             <td className="px-5 py-3 text-right font-mono text-xs tabular-nums text-muted">
@@ -1234,6 +1554,10 @@ export default function DashboardClient({
                   , and{" "}
                   <code className="font-mono-code rounded bg-sidebar px-1.5 py-0.5 text-xs text-ink">
                     messages
+                  </code>
+                  , and{" "}
+                  <code className="font-mono-code rounded bg-sidebar px-1.5 py-0.5 text-xs text-ink">
+                    messaging_postbacks
                   </code>
                   .
                 </li>
