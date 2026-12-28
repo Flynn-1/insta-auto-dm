@@ -23,3 +23,4 @@
 - **Design system:** Reel-First Visual Studio — alabaster canvas (`#FAF8F5`), rail (`#F2EFEA`), white cards (`#FFFFFF`), espresso ink (`#161412`), muted stone (`#524E48`), creator cobalt accent (`#1D4ED8`), mint status (`#15803D` on `#DCFCE7`).
 - **Typography:** `Bricolage Grotesque` (display), `Inter` (body/UI), `JetBrains Mono` (code/URLs/counters).
 - **Accessibility:** WCAG AA contrast ≥ 4.5:1, visible `:focus-visible` rings, semantic landmarks, touch targets ≥ 44×44 px, responsive down to 320 px, `prefers-reduced-motion: reduce`.
+- **Tab & switcher motion:** All segmented controls and tab bars (`role="tablist"`) must use a GPU-safe jelly-like sliding active pill (`transform` only, spring overshoot, disabled under `prefers-reduced-motion`). See `.agents/rules/jelly-tab-switcher.md`.
