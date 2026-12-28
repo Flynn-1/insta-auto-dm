@@ -1,8 +1,6 @@
 import { redirect } from "next/navigation";
-import { Gauge, Lock, ShieldCheck } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import LoginForm from "@/components/LoginForm";
-import LoginShowcase from "@/components/LoginShowcase";
 
 export const dynamic = "force-dynamic";
 
@@ -13,61 +11,79 @@ export default async function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-[100svh] lg:grid-cols-12">
-      {/* Left interactive SaaS showcase panel */}
-      <aside className="flex flex-col justify-between bg-ink px-6 py-8 text-canvas sm:px-10 lg:col-span-6 lg:px-12 lg:py-10">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <img
-              src="/logo.png"
-              alt="AutoDM Studio logo"
-              width={38}
-              height={38}
-              className="h-[38px] w-[38px] shrink-0 object-contain"
-            />
-            <span className="text-sm font-semibold tracking-tight text-canvas">
-              AutoDM Studio
-            </span>
-          </div>
-          <span className="rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#B8B2A6]">
-            Official Meta API
+    <div className="grid min-h-[100svh] lg:grid-cols-2">
+      {/* Left auth column */}
+      <main className="flex flex-col justify-between bg-surface px-6 py-8 sm:px-12 lg:px-16">
+        <div className="flex items-center gap-2.5">
+          <img
+            src="/logo.png"
+            alt="AutoDM Studio logo"
+            width={32}
+            height={32}
+            className="h-8 w-8 shrink-0 object-contain"
+          />
+          <span className="text-sm font-semibold tracking-tight text-ink">
+            AutoDM Studio
           </span>
         </div>
 
-        <div className="my-8 max-w-lg lg:my-6">
-          <h1 className="heading-balance font-serif text-[clamp(2rem,3.8vw,3.15rem)] leading-[1.06] tracking-[-0.02em] text-canvas">
-            Turn Reel comments into DMs in under a second.
-          </h1>
-          <p className="mt-3 max-w-[52ch] text-[15px] leading-relaxed text-[#B8B2A6]">
-            Automatically deliver links, lead magnets, and offers whenever
-            followers comment on a post, reply to a Story, or message a keyword.
-          </p>
-
-          <LoginShowcase />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-5 text-xs text-[#B8B2A6]">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#86EFAC]" aria-hidden="true" />
-            Meta-approved OAuth
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Lock className="h-3.5 w-3.5 text-[#F08A68]" aria-hidden="true" />
-            Zero password sharing
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Gauge className="h-3.5 w-3.5 text-[#B8B2A6]" aria-hidden="true" />
-            Built-in rate-limit safety
-          </span>
-        </div>
-      </aside>
-
-      {/* Right auth form panel */}
-      <main className="flex items-center justify-center bg-canvas px-6 py-12 sm:px-10 lg:col-span-6 lg:px-14">
-        <div className="w-full max-w-[420px]">
+        <div className="mx-auto my-12 w-full max-w-[380px] lg:my-0">
           <LoginForm />
         </div>
+
+        <p className="text-xs text-muted">
+          Official Meta Instagram API · Protected session
+        </p>
       </main>
+
+      {/* Right calm statement panel */}
+      <aside className="subtle-grid-bg hidden border-l border-black/[0.08] bg-[#F3F4F6] p-12 lg:flex lg:flex-col lg:justify-between xl:p-16">
+        <div>
+          <span className="hairline-border inline-flex items-center rounded-full bg-surface px-3 py-1 text-xs font-medium text-muted">
+            Instagram Automation
+          </span>
+        </div>
+
+        <div className="max-w-md">
+          <div className="hairline-border card-elevation inline-flex rounded-2xl bg-surface p-3">
+            <img
+              src="/logo.png"
+              alt=""
+              width={56}
+              height={56}
+              aria-hidden="true"
+              className="h-14 w-14 object-contain"
+            />
+          </div>
+
+          <h2 className="heading-balance mt-6 text-[clamp(1.65rem,2.4vw,2.15rem)] font-semibold leading-[1.2] tracking-[-0.025em] text-ink">
+            Reply to every Instagram comment and Story automatically.
+          </h2>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted">
+            Connect your Instagram Business or Creator account once, set your
+            keyword triggers, and deliver links straight to DMs.
+          </p>
+
+          <div className="hairline-border card-elevation mt-8 divide-y divide-black/[0.07] rounded-xl bg-surface px-4">
+            <div className="flex items-center justify-between gap-4 py-3.5 text-sm">
+              <span className="text-muted">Trigger</span>
+              <span className="font-medium text-ink">
+                Comment contains &quot;LINK&quot;
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-3.5 text-sm">
+              <span className="text-muted">Action</span>
+              <span className="font-medium text-ink">
+                Send private DM with button link
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-xs text-muted">
+          Official Meta OAuth · Zero password sharing
+        </p>
+      </aside>
     </div>
   );
 }

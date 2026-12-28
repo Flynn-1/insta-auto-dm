@@ -4,30 +4,37 @@
 
 html {
   scroll-padding-top: 72px;
-  background-color: #f7f5f0;
-  color: #181613;
+  background-color: #f8f9fa;
+  color: #111827;
 }
 
 body {
-  background-color: #f7f5f0;
-  color: #181613;
+  background-color: #f8f9fa;
+  color: #111827;
   overflow-x: clip;
   text-rendering: optimizeLegibility;
 }
 
 :focus-visible {
-  outline: 2px solid #b93d17;
+  outline: 2px solid #1d4ed8;
   outline-offset: 2px;
 }
 
 .hairline-border {
-  border: 1px solid rgba(24, 22, 19, 0.09);
+  border: 1px solid rgba(17, 24, 39, 0.09);
 }
 
 .card-elevation {
   box-shadow:
-    0 1px 2px rgba(24, 22, 19, 0.04),
-    0 6px 20px rgba(24, 22, 19, 0.04);
+    0 1px 2px rgba(17, 24, 39, 0.04),
+    0 8px 24px rgba(17, 24, 39, 0.04);
+}
+
+.subtle-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(17, 24, 39, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 24, 39, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
 }
 
 .font-mono-code {

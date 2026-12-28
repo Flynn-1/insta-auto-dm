@@ -73,7 +73,7 @@ export default function LoginForm() {
         <p className="mt-1.5 text-sm text-muted">
           {mode === "login"
             ? "Sign in to manage your Instagram automations and logs."
-            : "Start automating your Instagram comments and DMs in minutes."}
+            : "Set up an owner login for your AutoDM Studio dashboard."}
         </p>
       </div>
 
@@ -88,11 +88,10 @@ export default function LoginForm() {
           role="tab"
           aria-selected={mode === "login"}
           onClick={() => switchMode("login")}
-          className={`min-h-[44px] whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition active:scale-[0.98] ${
-            mode === "login"
-              ? "bg-surface text-ink shadow-sm"
-              : "text-muted hover:text-ink"
-          }`}
+          className={`min-h-[44px] whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition active:scale-[0.98] ${mode === "login"
+            ? "bg-surface text-ink shadow-sm"
+            : "text-muted hover:text-ink"
+            }`}
         >
           Sign in
         </button>
@@ -101,11 +100,10 @@ export default function LoginForm() {
           role="tab"
           aria-selected={mode === "register"}
           onClick={() => switchMode("register")}
-          className={`min-h-[44px] whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition active:scale-[0.98] ${
-            mode === "register"
-              ? "bg-surface text-ink shadow-sm"
-              : "text-muted hover:text-ink"
-          }`}
+          className={`min-h-[44px] whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition active:scale-[0.98] ${mode === "register"
+            ? "bg-surface text-ink shadow-sm"
+            : "text-muted hover:text-ink"
+            }`}
         >
           Create account
         </button>
@@ -212,7 +210,7 @@ export default function LoginForm() {
           </div>
           {mode === "register" && (
             <p className="mt-1.5 text-xs text-muted">
-              Use at least 8 characters.
+              Use at least 8 characters. Stored securely with scrypt hashing.
             </p>
           )}
         </div>

@@ -13,6 +13,6 @@
 4. Verify with `npm run build` before finishing.
 
 ## UI/UX Standards (UI-UX-Design-Skills)
-- **Design system:** Warm Editorial Utility — paper canvas (`#F7F5F0`), sidebar surface (`#F0EDE6`), white cards (`#FFFFFF`), ink (`#181613`), muted stone (`#57534E`), vermilion accent (`#B93D17`). Avoid generic purple/pink gradients and glowing blobs.
+- **Design system:** Crisp Neutral SaaS Light — canvas (`#F8F9FA`), sidebar/subtle panel (`#F3F4F6`), white cards (`#FFFFFF`), ink & primary CTA (`#111827`), muted ink (`#4B5563`), link/focus accent (`#1D4ED8`). Avoid generic purple/pink gradients and glowing blobs.
 - **Accessibility:** WCAG AA contrast ≥ 4.5:1, visible `:focus-visible` rings, semantic landmarks, touch targets ≥ 44×44 px, responsive down to 320 px.
 - **Optical craft:** `tabular-nums` on counters/timestamps, `slashed-zero` on monospace URLs/tokens, concentric radii, hairline alpha borders, `prefers-reduced-motion: reduce`.

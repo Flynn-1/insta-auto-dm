@@ -528,7 +528,7 @@ export default function DashboardClient({
               height={32}
               className="h-8 w-8 shrink-0 object-contain md:hidden"
             />
-            <h1 className="heading-balance truncate font-serif text-2xl leading-none tracking-[-0.015em] text-ink md:text-[26px]">
+            <h1 className="heading-balance truncate text-xl font-semibold leading-none tracking-[-0.025em] text-ink md:text-2xl">
               {currentTabMeta.label}
             </h1>
           </div>
@@ -661,7 +661,7 @@ export default function DashboardClient({
                       Reply.
                     </p>
                   </div>
-                  <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
+                  <span className="rounded-full bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#1D4ED8]">
                     Meta API
                   </span>
                 </div>
@@ -900,7 +900,7 @@ export default function DashboardClient({
                         {dmMessage || "Write your automated reply message..."}
                       </p>
                       {buttonTitle && buttonUrl && (
-                        <div className="mt-3 flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-sidebar px-3 text-xs font-semibold text-accent">
+                        <div className="mt-3 flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-sidebar px-3 text-xs font-semibold text-[#1D4ED8]">
                           <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                           <span className="truncate">{buttonTitle}</span>
                         </div>
@@ -1147,7 +1147,7 @@ export default function DashboardClient({
                         className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
                       >
                         <div className="min-w-0">
-                          <span className="mr-2 font-mono font-semibold text-accent">
+                          <span className="mr-2 font-mono font-semibold text-[#1D4ED8]">
                             {w.eventType}
                           </span>
                           <span className="text-ink">{w.summary}</span>
@@ -1321,7 +1321,7 @@ function MetricCell({
     <div className={`px-5 py-4 ${className}`}>
       <p className="text-xs font-medium text-muted">{label}</p>
       <p
-        className={`mt-1.5 font-serif text-3xl leading-none tracking-tight tabular-nums ${toneClass}`}
+        className={`mt-1.5 text-3xl font-semibold leading-none tracking-[-0.025em] tabular-nums ${toneClass}`}
       >
         {value}
       </p>
