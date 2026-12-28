@@ -108,7 +108,7 @@ export default function LoginForm() {
               : "pointer-events-none mb-0 grid-rows-[0fr] opacity-0"
           }`}
         >
-          <div className="-m-0.5 overflow-hidden p-0.5">
+          <div className="-m-1 overflow-hidden p-1">
             <div
               className={`transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 mode === "register" ? "translate-y-0" : "-translate-y-1.5"
@@ -133,7 +133,7 @@ export default function LoginForm() {
                 aria-invalid={Boolean(error && mode === "register" && !name.trim())}
                 aria-describedby={error && mode === "register" ? errorId : undefined}
                 placeholder="Alex Rivera"
-                className="hairline-border h-11 w-full rounded-lg bg-surface px-3.5 text-base text-ink placeholder:text-[#6B7280] focus:border-[#1D4ED8] sm:text-sm"
+                className="hairline-border h-11 w-full rounded-lg bg-surface px-3.5 text-base text-ink placeholder:text-[#6B7280] transition-[border-color,box-shadow] duration-150 sm:text-sm"
               />
             </div>
           </div>
@@ -160,7 +160,7 @@ export default function LoginForm() {
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
             placeholder="you@yourdomain.com"
-            className="hairline-border h-11 w-full rounded-lg bg-surface px-3.5 text-base text-ink placeholder:text-[#6B7280] focus:border-[#1D4ED8] sm:text-sm"
+            className="hairline-border h-11 w-full rounded-lg bg-surface px-3.5 text-base text-ink placeholder:text-[#6B7280] transition-[border-color,box-shadow] duration-150 sm:text-sm"
           />
         </div>
 
@@ -188,7 +188,7 @@ export default function LoginForm() {
               placeholder={
                 mode === "login" ? "Enter your password" : "Minimum 8 characters"
               }
-              className="hairline-border h-11 w-full rounded-lg bg-surface pl-3.5 pr-12 text-base text-ink placeholder:text-[#6B7280] focus:border-[#1D4ED8] sm:text-sm"
+              className="hairline-border h-11 w-full rounded-lg bg-surface pl-3.5 pr-12 text-base text-ink placeholder:text-[#6B7280] transition-[border-color,box-shadow] duration-150 sm:text-sm"
             />
             <button
               type="button"
