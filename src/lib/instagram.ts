@@ -174,27 +174,38 @@ export async function sendInstagramDm(opts: {
   message: string;
   buttonTitle?: string | null;
   buttonUrl?: string | null;
+  button2Title?: string | null;
+  button2Url?: string | null;
 }): Promise<unknown> {
   const recipient = opts.commentId
     ? { comment_id: opts.commentId }
     : { id: opts.recipientId };
 
-  // Use Button Template when both buttonTitle & buttonUrl are provided; otherwise plain text
+  const buttons: Array<{ type: "web_url"; url: string; title: string }> = [];
+  if (opts.buttonTitle && opts.buttonUrl) {
+    buttons.push({
+      type: "web_url",
+      url: opts.buttonUrl,
+      title: opts.buttonTitle.slice(0, 20),
+    });
+  }
+  if (opts.button2Title && opts.button2Url) {
+    buttons.push({
+      type: "web_url",
+      url: opts.button2Url,
+      title: opts.button2Title.slice(0, 20),
+    });
+  }
+
   const messagePayload =
-    opts.buttonTitle && opts.buttonUrl
+    buttons.length > 0
       ? {
           attachment: {
             type: "template",
             payload: {
               template_type: "button",
-              text: opts.message,
-              buttons: [
-                {
-                  type: "web_url",
-                  url: opts.buttonUrl,
-                  title: opts.buttonTitle.slice(0, 20),
-                },
-              ],
+              text: opts.message.slice(0, 640),
+              buttons,
             },
           },
         }

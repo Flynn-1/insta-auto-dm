@@ -2,6 +2,8 @@ import {
   DEFAULT_FOLLOW_BUTTON,
   DEFAULT_FOLLOW_PROMPT,
   DEFAULT_NOT_FOLLOWING,
+  interpolateMessage,
+  makeShortCode,
   matchesKeywords,
 } from "./automation";
 
@@ -33,6 +35,13 @@ interface DemoAccount {
   createdAt: string;
 }
 
+interface DemoTrackedLink {
+  code: string;
+  ruleId: string;
+  targetUrl: string;
+  clicks: number;
+}
+
 interface DemoRule {
   id: string;
   accountId: string;
@@ -46,6 +55,9 @@ interface DemoRule {
   dmMessage: string;
   buttonTitle: string | null;
   buttonUrl: string | null;
+  button2Title: string | null;
+  button2Url: string | null;
+  trackLinks: boolean;
   publicReplyEnabled: boolean;
   publicReplyText: string | null;
   requireFollow: boolean;
@@ -54,6 +66,7 @@ interface DemoRule {
   notFollowingMessage: string | null;
   isActive: boolean;
   triggerCount: number;
+  clicks: number;
   createdAt: string;
 }
 
@@ -83,6 +96,7 @@ interface DemoWebhook {
 interface DemoState {
   accounts: DemoAccount[];
   rules: DemoRule[];
+  trackedLinks: DemoTrackedLink[];
   jobs: DemoJob[];
   webhooks: DemoWebhook[];
 }
@@ -98,6 +112,11 @@ const DEMO_MEDIA = [
     caption: 'Drop "GUIDE" below and I will DM you the full checklist.',
     media_type: "IMAGE",
   },
+  {
+    id: "demo_reel_3",
+    caption: 'Reply "PRICING" for our 2026 studio packages.',
+    media_type: "VIDEO",
+  },
 ];
 
 function createSeedState(): DemoState {
@@ -112,9 +131,9 @@ function createSeedState(): DemoState {
         username: "alex.creates",
         name: "Alex Creates (Demo)",
         profilePictureUrl: null,
-        tokenExpiresAt: iso(60 * 24 * 60 * 60 * 1000),
+        tokenExpiresAt: iso(48 * 24 * 60 * 60 * 1000),
         isActive: true,
-        createdAt: iso(-5 * 24 * 60 * 60 * 1000),
+        createdAt: iso(-12 * 24 * 60 * 60 * 1000),
       },
     ],
     rules: [
@@ -129,17 +148,22 @@ function createSeedState(): DemoState {
         keywords: "link, kit, send",
         matchMode: "CONTAINS",
         dmMessage:
-          "Hey! Thanks for commenting. Here is your free 2026 Creator Kit:",
+          "Hey {username}! Thanks for commenting. Here is your free 2026 Creator Kit:",
         buttonTitle: "Download Kit",
         buttonUrl: "https://cylrc.com/kit",
+        button2Title: "Watch Walkthrough",
+        button2Url: "https://cylrc.com/video",
+        trackLinks: true,
         publicReplyEnabled: true,
-        publicReplyText: "Just sent it to your DMs!",
+        publicReplyText:
+          "Just sent it to your DMs!\nCheck your message requests!\nSent you the kit!",
         requireFollow: true,
         followPromptMessage: DEFAULT_FOLLOW_PROMPT,
         followButtonLabel: DEFAULT_FOLLOW_BUTTON,
         notFollowingMessage: DEFAULT_NOT_FOLLOWING,
         isActive: true,
         triggerCount: 42,
+        clicks: 29,
         createdAt: iso(-3 * 24 * 60 * 60 * 1000),
       },
       {
@@ -152,9 +176,13 @@ function createSeedState(): DemoState {
         mediaThumbnail: null,
         keywords: "save, offer",
         matchMode: "CONTAINS",
-        dmMessage: "You're in! Use code SAVE20 at checkout before midnight:",
+        dmMessage:
+          "Hey {username}! Use code SAVE20 at checkout before midnight:",
         buttonTitle: "Claim 20% Off",
         buttonUrl: "https://cylrc.com/offer",
+        button2Title: null,
+        button2Url: null,
+        trackLinks: true,
         publicReplyEnabled: false,
         publicReplyText: null,
         requireFollow: false,
@@ -163,7 +191,28 @@ function createSeedState(): DemoState {
         notFollowingMessage: null,
         isActive: true,
         triggerCount: 18,
+        clicks: 11,
         createdAt: iso(-1 * 24 * 60 * 60 * 1000),
+      },
+    ],
+    trackedLinks: [
+      {
+        code: "kit26a",
+        ruleId: "demo_rule_1",
+        targetUrl: "https://cylrc.com/kit",
+        clicks: 21,
+      },
+      {
+        code: "vid26b",
+        ruleId: "demo_rule_1",
+        targetUrl: "https://cylrc.com/video",
+        clicks: 8,
+      },
+      {
+        code: "save20",
+        ruleId: "demo_rule_2",
+        targetUrl: "https://cylrc.com/offer",
+        clicks: 11,
       },
     ],
     jobs: [
@@ -176,7 +225,7 @@ function createSeedState(): DemoState {
         recipientUsername: "maya.studio",
         triggerText: "LINK please!",
         dmMessage:
-          "Hey! Thanks for commenting. Here is your free 2026 Creator Kit:",
+          "Hey @maya.studio! Thanks for commenting. Here is your free 2026 Creator Kit:",
         status: "SENT",
         attempts: 1,
         errorMessage: null,
@@ -190,7 +239,8 @@ function createSeedState(): DemoState {
         recipientId: "ig_user_102",
         recipientUsername: "dev.karthik",
         triggerText: "SAVE",
-        dmMessage: "You're in! Use code SAVE20 at checkout before midnight:",
+        dmMessage:
+          "Hey @dev.karthik! Use code SAVE20 at checkout before midnight:",
         status: "SENT",
         attempts: 1,
         errorMessage: null,
@@ -204,7 +254,7 @@ function createSeedState(): DemoState {
         recipientId: "ig_user_103",
         recipientUsername: "nina.designs",
         triggerText: "Can you send the kit?",
-        dmMessage: DEFAULT_FOLLOW_PROMPT,
+        dmMessage: interpolateMessage(DEFAULT_FOLLOW_PROMPT, "nina.designs"),
         status: "AWAITING_FOLLOW",
         attempts: 1,
         errorMessage: null,
@@ -285,11 +335,34 @@ export function demoListRules(accountId?: string | null) {
     .filter((r) => !accountId || r.accountId === accountId)
     .map((r) => {
       const acc = s.accounts.find((a) => a.id === r.accountId);
+      const linkClicks = s.trackedLinks
+        .filter((l) => l.ruleId === r.id)
+        .reduce((sum, l) => sum + l.clicks, 0);
       return {
         ...r,
+        clicks: Math.max(r.clicks, linkClicks),
         account: acc ? { id: acc.id, username: acc.username } : undefined,
       };
     });
+}
+
+function syncDemoTrackedLinks(rule: DemoRule) {
+  const s = getState();
+  if (!rule.trackLinks) return;
+  for (const rawUrl of [rule.buttonUrl, rule.button2Url]) {
+    if (!rawUrl) continue;
+    const exists = s.trackedLinks.some(
+      (l) => l.ruleId === rule.id && l.targetUrl === rawUrl
+    );
+    if (!exists) {
+      s.trackedLinks.push({
+        code: makeShortCode(),
+        ruleId: rule.id,
+        targetUrl: rawUrl,
+        clicks: 0,
+      });
+    }
+  }
 }
 
 export function demoCreateRule(input: {
@@ -304,6 +377,9 @@ export function demoCreateRule(input: {
   dmMessage: string;
   buttonTitle?: string | null;
   buttonUrl?: string | null;
+  button2Title?: string | null;
+  button2Url?: string | null;
+  trackLinks?: boolean;
   publicReplyEnabled: boolean;
   publicReplyText?: string | null;
   requireFollow?: boolean;
@@ -326,6 +402,9 @@ export function demoCreateRule(input: {
     dmMessage: input.dmMessage,
     buttonTitle: input.buttonTitle?.trim() || null,
     buttonUrl: input.buttonUrl?.trim() || null,
+    button2Title: input.button2Title?.trim() || null,
+    button2Url: input.button2Url?.trim() || null,
+    trackLinks: input.trackLinks ?? true,
     publicReplyEnabled: input.publicReplyEnabled,
     publicReplyText: input.publicReplyText?.trim() || null,
     requireFollow: Boolean(input.requireFollow),
@@ -334,9 +413,11 @@ export function demoCreateRule(input: {
     notFollowingMessage: input.notFollowingMessage?.trim() || null,
     isActive: input.isActive,
     triggerCount: 0,
+    clicks: 0,
     createdAt: new Date().toISOString(),
   };
   s.rules.unshift(rule);
+  syncDemoTrackedLinks(rule);
   return rule;
 }
 
@@ -348,16 +429,29 @@ export function demoUpdateRule(
   const rule = s.rules.find((r) => r.id === id);
   if (!rule) return null;
   Object.assign(rule, patch);
+  syncDemoTrackedLinks(rule);
   return rule;
 }
 
 export function demoDeleteRule(id: string) {
   const s = getState();
   s.rules = s.rules.filter((r) => r.id !== id);
+  s.trackedLinks = s.trackedLinks.filter((l) => l.ruleId !== id);
+}
+
+export function demoResolveTrackedLink(code: string): string | null {
+  const s = getState();
+  const link = s.trackedLinks.find((l) => l.code === code);
+  if (!link) return null;
+  link.clicks += 1;
+  const rule = s.rules.find((r) => r.id === link.ruleId);
+  if (rule) rule.clicks += 1;
+  return link.targetUrl;
 }
 
 export function demoGetLogs() {
   const s = getState();
+  const totalClicks = s.trackedLinks.reduce((sum, l) => sum + l.clicks, 0);
   const jobs = s.jobs.slice(0, 40).map((j) => {
     const rule = s.rules.find((r) => r.id === j.ruleId);
     const acc = s.accounts.find((a) => a.id === j.accountId);
@@ -373,8 +467,11 @@ export function demoGetLogs() {
       pendingCount: s.jobs.filter(
         (j) => j.status === "PENDING" || j.status === "AWAITING_FOLLOW"
       ).length,
+      awaitingFollowCount: s.jobs.filter((j) => j.status === "AWAITING_FOLLOW")
+        .length,
       failedCount: s.jobs.filter((j) => j.status === "FAILED").length,
       activeRules: s.rules.filter((r) => r.isActive).length,
+      totalClicks,
     },
     jobs,
     webhooks: s.webhooks.slice(0, 25),
@@ -432,8 +529,10 @@ export function demoSimulate(input: {
   matched.triggerCount += 1;
 
   if (matched.requireFollow) {
-    const promptMessage =
-      matched.followPromptMessage?.trim() || DEFAULT_FOLLOW_PROMPT;
+    const promptMessage = interpolateMessage(
+      matched.followPromptMessage?.trim() || DEFAULT_FOLLOW_PROMPT,
+      input.username
+    );
     const buttonLabel =
       matched.followButtonLabel?.trim() || DEFAULT_FOLLOW_BUTTON;
 
@@ -463,6 +562,7 @@ export function demoSimulate(input: {
     };
   }
 
+  const personalized = interpolateMessage(matched.dmMessage, input.username);
   const job: DemoJob = {
     id: `demo_job_${Date.now()}`,
     accountId: input.accountId,
@@ -471,7 +571,7 @@ export function demoSimulate(input: {
     recipientId: `sim_user_${Date.now()}`,
     recipientUsername: input.username,
     triggerText: input.text,
-    dmMessage: matched.dmMessage,
+    dmMessage: personalized,
     status: "SENT",
     attempts: 1,
     errorMessage: null,
@@ -484,9 +584,11 @@ export function demoSimulate(input: {
     jobId: job.id,
     ruleId: matched.id,
     status: "SENT",
-    message: matched.dmMessage,
+    message: personalized,
     buttonTitle: matched.buttonTitle,
     buttonUrl: matched.buttonUrl,
+    button2Title: matched.button2Title,
+    button2Url: matched.button2Url,
   };
 }
 
@@ -517,7 +619,10 @@ export function demoSimulateFollowCheck(input: {
   const buttonLabel = rule.followButtonLabel?.trim() || DEFAULT_FOLLOW_BUTTON;
 
   if (!input.isFollowing) {
-    const reminder = rule.notFollowingMessage?.trim() || DEFAULT_NOT_FOLLOWING;
+    const reminder = interpolateMessage(
+      rule.notFollowingMessage?.trim() || DEFAULT_NOT_FOLLOWING,
+      input.username
+    );
     const job: DemoJob = {
       id: `demo_job_${Date.now()}`,
       accountId: input.accountId,
@@ -545,6 +650,7 @@ export function demoSimulateFollowCheck(input: {
     };
   }
 
+  const personalized = interpolateMessage(rule.dmMessage, input.username);
   const job: DemoJob = {
     id: `demo_job_${Date.now()}`,
     accountId: input.accountId,
@@ -553,7 +659,7 @@ export function demoSimulateFollowCheck(input: {
     recipientId: `sim_user_${Date.now()}`,
     recipientUsername: input.username,
     triggerText: buttonLabel,
-    dmMessage: rule.dmMessage,
+    dmMessage: personalized,
     status: "SENT",
     attempts: 1,
     errorMessage: null,
@@ -567,8 +673,10 @@ export function demoSimulateFollowCheck(input: {
     ruleId: rule.id,
     status: "SENT",
     isFollowing: true,
-    message: rule.dmMessage,
+    message: personalized,
     buttonTitle: rule.buttonTitle,
     buttonUrl: rule.buttonUrl,
+    button2Title: rule.button2Title,
+    button2Url: rule.button2Url,
   };
 }

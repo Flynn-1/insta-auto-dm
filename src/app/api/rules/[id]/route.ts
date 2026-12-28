@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { makeShortCode } from "@/lib/automation";
 import {
   demoDeleteRule,
   demoUpdateRule,
@@ -12,13 +13,17 @@ const updateRuleSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   triggerType: z.enum(["COMMENT", "DM", "STORY_REPLY"]).optional(),
   mediaId: z.string().optional(),
+  mediaCaption: z.string().optional().nullable(),
   keywords: z.string().optional(),
   matchMode: z.enum(["CONTAINS", "EXACT", "ANY"]).optional(),
   dmMessage: z.string().min(1).max(1000).optional(),
   buttonTitle: z.string().max(20).optional().nullable(),
   buttonUrl: z.string().url().optional().or(z.literal("")).nullable(),
+  button2Title: z.string().max(20).optional().nullable(),
+  button2Url: z.string().url().optional().or(z.literal("")).nullable(),
+  trackLinks: z.boolean().optional(),
   publicReplyEnabled: z.boolean().optional(),
-  publicReplyText: z.string().max(300).optional().nullable(),
+  publicReplyText: z.string().max(1000).optional().nullable(),
   requireFollow: z.boolean().optional(),
   followPromptMessage: z.string().max(640).optional().nullable(),
   followButtonLabel: z.string().max(20).optional().nullable(),
@@ -45,11 +50,14 @@ export async function PATCH(
     );
   }
 
+  const cleanData = {
+    ...parsed.data,
+    buttonUrl: parsed.data.buttonUrl === "" ? null : parsed.data.buttonUrl,
+    button2Url: parsed.data.button2Url === "" ? null : parsed.data.button2Url,
+  };
+
   if (isDemoUser(user)) {
-    const rule = demoUpdateRule(id, {
-      ...parsed.data,
-      buttonUrl: parsed.data.buttonUrl === "" ? null : parsed.data.buttonUrl,
-    });
+    const rule = demoUpdateRule(id, cleanData);
     if (!rule) {
       return NextResponse.json({ error: "Rule not found" }, { status: 404 });
     }
@@ -58,12 +66,20 @@ export async function PATCH(
 
   const rule = await prisma.automationRule.update({
     where: { id },
-    data: {
-      ...parsed.data,
-      buttonUrl:
-        parsed.data.buttonUrl === "" ? null : parsed.data.buttonUrl,
-    },
+    data: cleanData,
   });
+
+  if (rule.trackLinks) {
+    const existing = await prisma.trackedLink.findMany({
+      where: { ruleId: rule.id },
+    });
+    for (const raw of [rule.buttonUrl, rule.button2Url]) {
+      if (!raw || existing.some((l) => l.targetUrl === raw)) continue;
+      await prisma.trackedLink.create({
+        data: { code: makeShortCode(), ruleId: rule.id, targetUrl: raw },
+      });
+    }
+  }
 
   return NextResponse.json({ rule });
 }

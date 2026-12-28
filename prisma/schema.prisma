@@ -40,21 +40,24 @@ model InstagramAccount {
 }
 
 model AutomationRule {
-  id                 String           @id @default(cuid())
-  accountId          String
-  account            InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  id                  String           @id @default(cuid())
+  accountId           String
+  account             InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
-  name               String
-  triggerType        String           @default("COMMENT") // COMMENT | DM | STORY_REPLY
-  mediaId            String           @default("ALL")     // "ALL" or specific IG media ID
-  mediaCaption       String?          @db.Text
-  mediaThumbnail     String?          @db.Text
-  keywords           String           @db.Text            // comma-separated keywords (e.g. "link, guide, send")
-  matchMode          String           @default("CONTAINS") // CONTAINS | EXACT | ANY
+  name                String
+  triggerType         String           @default("COMMENT") // COMMENT | DM | STORY_REPLY
+  mediaId             String           @default("ALL")     // "ALL" or specific IG media ID
+  mediaCaption        String?          @db.Text
+  mediaThumbnail      String?          @db.Text
+  keywords            String           @db.Text            // comma-separated keywords
+  matchMode           String           @default("CONTAINS") // CONTAINS | EXACT | ANY
 
-  dmMessage          String           @db.Text
-  buttonTitle        String?
-  buttonUrl          String?          @db.Text
+  dmMessage           String           @db.Text
+  buttonTitle         String?
+  buttonUrl           String?          @db.Text
+  button2Title        String?
+  button2Url          String?          @db.Text
+  trackLinks          Boolean          @default(true)
 
   publicReplyEnabled  Boolean          @default(false)
   publicReplyText     String?          @db.Text
@@ -65,13 +68,26 @@ model AutomationRule {
   notFollowingMessage String?          @db.Text
 
   isActive            Boolean          @default(true)
-  triggerCount       Int              @default(0)
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  triggerCount        Int              @default(0)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
 
-  dmJobs             DmJob[]
+  dmJobs              DmJob[]
+  trackedLinks        TrackedLink[]
 
   @@index([accountId, triggerType, isActive])
+}
+
+model TrackedLink {
+  id        String         @id @default(cuid())
+  code      String         @unique
+  ruleId    String
+  rule      AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  targetUrl String         @db.Text
+  clicks    Int            @default(0)
+  createdAt DateTime       @default(now())
+
+  @@index([ruleId])
 }
 
 model DmJob {
@@ -81,8 +97,8 @@ model DmJob {
   ruleId            String?
   rule              AutomationRule?   @relation(fields: [ruleId], references: [id], onDelete: SetNull)
 
-  eventKey          String            @unique // Deduplication key (e.g., comment:<commentId> or msg:<mid>)
-  triggerType       String            // COMMENT | DM | STORY_REPLY
+  eventKey          String            @unique
+  triggerType       String            // COMMENT | DM | STORY_REPLY | FOLLOW_CHECK
   recipientId       String
   recipientUsername String?
   commentId         String?
@@ -91,9 +107,11 @@ model DmJob {
   dmMessage         String            @db.Text
   buttonTitle       String?
   buttonUrl         String?           @db.Text
+  button2Title      String?
+  button2Url        String?           @db.Text
   publicReplyText   String?           @db.Text
 
-  status            String            @default("PENDING") // PENDING | SENT | FAILED
+  status            String            @default("PENDING") // PENDING | AWAITING_FOLLOW | SENT | FAILED
   attempts          Int               @default(0)
   errorMessage      String?           @db.Text
   sentAt            DateTime?
@@ -101,6 +119,7 @@ model DmJob {
   updatedAt         DateTime          @updatedAt
 
   @@index([status, attempts])
+  @@index([accountId, status, sentAt])
   @@index([createdAt])
 }
 

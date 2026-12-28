@@ -1,111 +1,58 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Activity,
   AlertCircle,
+  AlertTriangle,
+  ArrowRight,
   Check,
   Copy,
+  Edit3,
   Instagram,
+  LayoutDashboard,
   Link2,
   LogOut,
   MessageCircle,
   Play,
   Plus,
   RefreshCw,
+  Search,
   Send,
   Settings,
   Sparkles,
   Trash2,
-  UserPlus,
 } from "lucide-react";
+import AutomationBuilder from "./portal/AutomationBuilder";
+import {
+  DEFAULT_FORM_VALUES,
+  ruleToFormValues,
+  STARTER_TEMPLATES,
+  type Account,
+  type AuthUser,
+  type DmJob,
+  type MediaItem,
+  type Rule,
+  type RuleFormValues,
+  type Stats,
+  type WebhookLog,
+} from "./portal/types";
 
-interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-}
-
-interface Account {
-  id: string;
-  igUserId: string;
-  username: string;
-  name: string | null;
-  profilePictureUrl: string | null;
-  tokenExpiresAt: string;
-  isActive: boolean;
-}
-
-interface MediaItem {
-  id: string;
-  caption?: string;
-  media_type: string;
-  thumbnail_url?: string;
-  media_url?: string;
-}
-
-interface Rule {
-  id: string;
-  accountId: string;
-  name: string;
-  triggerType: "COMMENT" | "DM" | "STORY_REPLY";
-  mediaId: string;
-  mediaCaption: string | null;
-  keywords: string;
-  matchMode: "CONTAINS" | "EXACT" | "ANY";
-  dmMessage: string;
-  buttonTitle: string | null;
-  buttonUrl: string | null;
-  publicReplyEnabled: boolean;
-  publicReplyText: string | null;
-  requireFollow?: boolean;
-  followPromptMessage?: string | null;
-  followButtonLabel?: string | null;
-  notFollowingMessage?: string | null;
-  isActive: boolean;
-  triggerCount: number;
-  account?: { id: string; username: string };
-}
-
-interface DmJob {
-  id: string;
-  triggerType: string;
-  recipientUsername: string | null;
-  recipientId: string;
-  triggerText: string | null;
-  dmMessage: string;
-  status: string;
-  attempts: number;
-  errorMessage: string | null;
-  createdAt: string;
-  rule?: { id: string; name: string } | null;
-}
-
-interface WebhookLog {
-  id: string;
-  eventType: string;
-  summary: string;
-  payloadJson: string;
-  createdAt: string;
-}
-
-interface Stats {
-  sentCount: number;
-  pendingCount: number;
-  failedCount: number;
-  activeRules: number;
-}
-
-type TabKey = "automations" | "activity" | "setup";
+type TabKey = "overview" | "automations" | "activity" | "setup";
 
 const NAV_ITEMS: Array<{
   key: TabKey;
   label: string;
   shortLabel: string;
-  icon: typeof MessageCircle;
+  icon: typeof LayoutDashboard;
 }> = [
+  {
+    key: "overview",
+    label: "Overview",
+    shortLabel: "Home",
+    icon: LayoutDashboard,
+  },
   {
     key: "automations",
     label: "Automations",
@@ -120,7 +67,7 @@ const NAV_ITEMS: Array<{
   },
   {
     key: "setup",
-    label: "Meta & Hostinger",
+    label: "Setup",
     shortLabel: "Setup",
     icon: Settings,
   },
@@ -134,7 +81,7 @@ export default function DashboardClient({
   user: AuthUser;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<TabKey>("automations");
+  const [tab, setTab] = useState<TabKey>("overview");
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string>("");
   const [media, setMedia] = useState<MediaItem[]>([]);
@@ -144,8 +91,10 @@ export default function DashboardClient({
   const [stats, setStats] = useState<Stats>({
     sentCount: 0,
     pendingCount: 0,
+    awaitingFollowCount: 0,
     failedCount: 0,
     activeRules: 0,
+    totalClicks: 0,
   });
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
@@ -153,40 +102,25 @@ export default function DashboardClient({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
-  // Rule form state
-  const [name, setName] = useState("Reel Link Drop");
-  const [triggerType, setTriggerType] = useState<
-    "COMMENT" | "DM" | "STORY_REPLY"
-  >("COMMENT");
-  const [mediaId, setMediaId] = useState("ALL");
-  const [matchMode, setMatchMode] = useState<"CONTAINS" | "EXACT" | "ANY">(
-    "CONTAINS"
+  // Automations list & builder state
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "PAUSED">(
+    "ALL"
   );
-  const [keywords, setKeywords] = useState("link, guide, send");
-  const [dmMessage, setDmMessage] = useState(
-    "Hey! Thanks for commenting. Here is the link you asked for:"
-  );
-  const [buttonTitle, setButtonTitle] = useState("Open Link");
-  const [buttonUrl, setButtonUrl] = useState("https://example.com/resource");
-  const [publicReplyEnabled, setPublicReplyEnabled] = useState(true);
-  const [publicReplyText, setPublicReplyText] = useState(
-    "Just sent it to your DMs!"
-  );
-  const [requireFollow, setRequireFollow] = useState(false);
-  const [followPromptMessage, setFollowPromptMessage] = useState(
-    "Hey! Please follow our page first so I can send you the link, then tap the button below."
-  );
-  const [followButtonLabel, setFollowButtonLabel] = useState("Yes, I followed!");
-  const [notFollowingMessage, setNotFollowingMessage] = useState(
-    "It looks like you haven't followed yet! Tap Follow on our profile, then press the button below to verify."
-  );
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
+  const [builderValues, setBuilderValues] =
+    useState<RuleFormValues>(DEFAULT_FORM_VALUES);
   const [savingRule, setSavingRule] = useState(false);
 
-  // Simulator state
+  // Activity filter & simulator state
+  const [jobFilter, setJobFilter] = useState<
+    "ALL" | "SENT" | "AWAITING_FOLLOW" | "PENDING" | "FAILED"
+  >("ALL");
   const [simType, setSimType] = useState<"COMMENT" | "DM" | "STORY_REPLY">(
     "COMMENT"
   );
-  const [simUser, setSimUser] = useState("alex_creator");
+  const [simUser, setSimUser] = useState("maya.studio");
   const [simText, setSimText] = useState("Please send me the link!");
   const [simRunning, setSimRunning] = useState(false);
   const [simIsFollowing, setSimIsFollowing] = useState(false);
@@ -200,6 +134,8 @@ export default function DashboardClient({
       text: string;
       buttonTitle?: string | null;
       buttonUrl?: string | null;
+      button2Title?: string | null;
+      button2Url?: string | null;
     }>;
   } | null>(null);
 
@@ -237,14 +173,14 @@ export default function DashboardClient({
       }
       if (logsRes.ok) {
         const lData = await logsRes.json();
-        setStats(
-          lData.stats || {
-            sentCount: 0,
-            pendingCount: 0,
-            failedCount: 0,
-            activeRules: 0,
-          }
-        );
+        setStats({
+          sentCount: lData.stats?.sentCount ?? 0,
+          pendingCount: lData.stats?.pendingCount ?? 0,
+          awaitingFollowCount: lData.stats?.awaitingFollowCount ?? 0,
+          failedCount: lData.stats?.failedCount ?? 0,
+          activeRules: lData.stats?.activeRules ?? 0,
+          totalClicks: lData.stats?.totalClicks ?? 0,
+        });
         setJobs(lData.jobs || []);
         setWebhooks(lData.webhooks || []);
       }
@@ -275,6 +211,134 @@ export default function DashboardClient({
       .catch(() => setMedia([]));
   }, [selectedAccountId]);
 
+  const openNewBuilder = (values: RuleFormValues = DEFAULT_FORM_VALUES) => {
+    setEditingRuleId(null);
+    setBuilderValues(values);
+    setTab("automations");
+    setBuilderOpen(true);
+  };
+
+  const openEditBuilder = (rule: Rule) => {
+    setEditingRuleId(rule.id);
+    setBuilderValues(ruleToFormValues(rule));
+    setTab("automations");
+    setBuilderOpen(true);
+  };
+
+  const handleDuplicateRule = async (rule: Rule) => {
+    setErrorBanner(null);
+    const res = await fetch("/api/rules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        accountId: rule.accountId,
+        ...ruleToFormValues(rule),
+        name: `${rule.name} (Copy)`,
+        isActive: false,
+      }),
+    });
+    if (res.ok) {
+      showToast(`Duplicated "${rule.name}".`);
+      await loadAll();
+    } else {
+      setErrorBanner("Failed to duplicate automation.");
+    }
+  };
+
+  const handleSaveRule = async (values: RuleFormValues) => {
+    setErrorBanner(null);
+    if (!selectedAccountId && !editingRuleId) {
+      setErrorBanner(
+        "Connect an Instagram account or add a Demo Account first."
+      );
+      return;
+    }
+    setSavingRule(true);
+    try {
+      const selectedMedia = media.find((m) => m.id === values.mediaId);
+      const payload = {
+        ...values,
+        mediaCaption: selectedMedia?.caption || null,
+        buttonTitle: values.buttonTitle.trim() || null,
+        buttonUrl: values.buttonUrl.trim() || null,
+        button2Title: values.button2Title.trim() || null,
+        button2Url: values.button2Url.trim() || null,
+        publicReplyEnabled:
+          values.triggerType === "COMMENT" && values.publicReplyEnabled,
+        publicReplyText: values.publicReplyText.trim() || null,
+        followPromptMessage: values.requireFollow
+          ? values.followPromptMessage.trim() || null
+          : null,
+        followButtonLabel: values.requireFollow
+          ? values.followButtonLabel.trim() || null
+          : null,
+        notFollowingMessage: values.requireFollow
+          ? values.notFollowingMessage.trim() || null
+          : null,
+      };
+
+      const res = editingRuleId
+        ? await fetch(`/api/rules/${editingRuleId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          })
+        : await fetch("/api/rules", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              accountId: selectedAccountId,
+              ...payload,
+              isActive: true,
+            }),
+          });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(
+          typeof err.error === "string"
+            ? err.error
+            : JSON.stringify(err.error || "Failed to save rule")
+        );
+      }
+
+      showToast(
+        editingRuleId
+          ? `Updated "${values.name}".`
+          : `Created "${values.name}".`
+      );
+      setBuilderOpen(false);
+      setEditingRuleId(null);
+      await loadAll();
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error ? err.message : "Failed to save automation."
+      );
+    } finally {
+      setSavingRule(false);
+    }
+  };
+
+  const handleToggleRule = async (rule: Rule) => {
+    const res = await fetch(`/api/rules/${rule.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: !rule.isActive }),
+    });
+    if (res.ok) {
+      showToast(`${rule.name} ${!rule.isActive ? "activated" : "paused"}.`);
+      await loadAll();
+    }
+  };
+
+  const handleDeleteRule = async (id: string) => {
+    const res = await fetch(`/api/rules/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast("Automation deleted.");
+      await loadAll();
+    }
+  };
+
   const handleCopy = (key: string, text: string) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(key);
@@ -301,94 +365,10 @@ export default function DashboardClient({
       body: JSON.stringify({ username: "my_creator_account" }),
     });
     if (res.ok) {
-      showToast("Demo account ready. Create a rule or run the simulator.");
+      showToast("Demo account ready.");
       await loadAll();
     } else {
-      setErrorBanner(
-        "Could not create demo account. Verify DATABASE_URL in your .env file."
-      );
-    }
-  };
-
-  const handleCreateRule = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorBanner(null);
-    if (!selectedAccountId) {
-      setErrorBanner(
-        "Connect an Instagram account or add a Demo Account before saving a rule."
-      );
-      return;
-    }
-    setSavingRule(true);
-    try {
-      const selectedMedia = media.find((m) => m.id === mediaId);
-      const res = await fetch("/api/rules", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          accountId: selectedAccountId,
-          name,
-          triggerType,
-          mediaId,
-          mediaCaption: selectedMedia?.caption || null,
-          keywords,
-          matchMode,
-          dmMessage,
-          buttonTitle: buttonTitle.trim() || null,
-          buttonUrl: buttonUrl.trim() || null,
-          publicReplyEnabled: triggerType === "COMMENT" && publicReplyEnabled,
-          publicReplyText: publicReplyText.trim() || null,
-          requireFollow,
-          followPromptMessage: requireFollow
-            ? followPromptMessage.trim() || null
-            : null,
-          followButtonLabel: requireFollow
-            ? followButtonLabel.trim() || null
-            : null,
-          notFollowingMessage: requireFollow
-            ? notFollowingMessage.trim() || null
-            : null,
-          isActive: true,
-        }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(
-          typeof err.error === "string"
-            ? err.error
-            : JSON.stringify(err.error || "Failed to save rule")
-        );
-      }
-      showToast(`Saved automation "${name}".`);
-      await loadAll();
-    } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : "Failed to save automation rule."
-      );
-    } finally {
-      setSavingRule(false);
-    }
-  };
-
-  const handleToggleRule = async (rule: Rule) => {
-    const res = await fetch(`/api/rules/${rule.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !rule.isActive }),
-    });
-    if (res.ok) {
-      showToast(
-        `${rule.name} ${!rule.isActive ? "activated" : "paused"}.`
-      );
-      await loadAll();
-    }
-  };
-
-  const handleDeleteRule = async (id: string) => {
-    const res = await fetch(`/api/rules/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      showToast("Automation deleted.");
-      await loadAll();
+      setErrorBanner("Could not create demo account.");
     }
   };
 
@@ -405,6 +385,7 @@ export default function DashboardClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          action: "TRIGGER",
           accountId: selectedAccountId,
           triggerType: simType,
           username: simUser,
@@ -423,12 +404,10 @@ export default function DashboardClient({
               { role: "bot", text: data.promptMessage },
             ],
           });
-          showToast(
-            'Follow Gate triggered — tap "Yes, I followed!" below to test.'
-          );
+          showToast("Follow Gate triggered — test the verify button below.");
         } else {
           setSimFollowThread(null);
-          showToast(`Rule matched — simulated DM status: ${data.status}.`);
+          showToast(`Rule matched — DM status: ${data.status}.`);
         }
       } else {
         setSimFollowThread(null);
@@ -472,22 +451,49 @@ export default function DashboardClient({
                     text: data.message,
                     buttonTitle: data.buttonTitle,
                     buttonUrl: data.buttonUrl,
+                    button2Title: data.button2Title,
+                    button2Url: data.button2Url,
                   },
                 ],
               }
             : null
         );
-        if (data.status === "SENT") {
-          showToast("Follow verified — final DM unlocked and sent!");
-        } else {
-          showToast("Not following yet — reminder sent again.");
-        }
+        showToast(
+          data.status === "SENT"
+            ? "Follow verified — final DM unlocked!"
+            : "Not following yet — reminder sent again."
+        );
       }
       await loadAll();
     } finally {
       setSimCheckingFollow(false);
     }
   };
+
+  const filteredRules = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return rules.filter((r) => {
+      if (statusFilter === "ACTIVE" && !r.isActive) return false;
+      if (statusFilter === "PAUSED" && r.isActive) return false;
+      if (!q) return true;
+      return (
+        r.name.toLowerCase().includes(q) ||
+        r.keywords.toLowerCase().includes(q) ||
+        r.triggerType.toLowerCase().includes(q)
+      );
+    });
+  }, [rules, searchQuery, statusFilter]);
+
+  const filteredJobs = useMemo(() => {
+    if (jobFilter === "ALL") return jobs;
+    return jobs.filter((j) => j.status === jobFilter);
+  }, [jobs, jobFilter]);
+
+  const totalTriggers = rules.reduce((sum, r) => sum + r.triggerCount, 0);
+  const ctrPercent =
+    totalTriggers > 0
+      ? Math.round((stats.totalClicks / totalTriggers) * 100)
+      : 0;
 
   const cleanAppUrl = appUrl.replace(/\/$/, "");
   const webhookUrl = `${cleanAppUrl}/api/webhook`;
@@ -499,41 +505,71 @@ export default function DashboardClient({
   return (
     <div className="min-h-screen bg-canvas text-ink md:flex">
       {/* Desktop sidebar */}
-      <aside className="hidden md:sticky md:top-0 md:z-10 md:flex md:h-screen md:w-[248px] md:shrink-0 md:flex-col md:justify-between md:border-r md:border-black/[0.09] md:bg-sidebar md:p-4">
+      <aside className="hidden md:sticky md:top-0 md:z-10 md:flex md:h-screen md:w-[248px] md:shrink-0 md:flex-col md:justify-between md:border-r md:border-black/[0.08] md:bg-surface md:p-4">
         <div className="space-y-6">
-          {/* Brand */}
-          <div className="flex items-center gap-3 px-2 pt-1">
+          <div className="flex items-center gap-2.5 px-2 pt-1">
             <img
               src="/logo.png"
               alt="AutoDM Studio logo"
-              width={36}
-              height={36}
-              className="h-9 w-9 shrink-0 object-contain"
+              width={32}
+              height={32}
+              className="h-8 w-8 shrink-0 object-contain"
             />
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold tracking-tight text-ink">
+              <p className="truncate text-sm font-semibold tracking-tight text-ink">
                 AutoDM Studio
               </p>
-              <p className="truncate text-xs text-muted">
-                Instagram API Console
+              <p className="truncate text-[11px] text-muted">
+                Creator Automation
               </p>
             </div>
           </div>
 
-          {/* Connected account block */}
-          <div className="hairline-border rounded-xl bg-surface p-3">
+          <nav aria-label="Primary" className="space-y-1">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => {
+                    setTab(item.key);
+                    if (item.key !== "automations") setBuilderOpen(false);
+                  }}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`relative flex min-h-[42px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition ${
+                    isActive
+                      ? "bg-sidebar text-ink"
+                      : "text-muted hover:bg-canvas hover:text-ink"
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      isActive ? "text-ink" : "text-muted"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Active IG Account selector */}
+          <div className="hairline-border rounded-xl bg-canvas p-3">
             <label
               htmlFor="sidebar-account"
-              className="mb-1.5 block text-xs font-medium text-muted"
+              className="mb-1.5 block text-[11px] font-medium text-muted"
             >
-              Active account
+              Instagram account
             </label>
             {accounts.length > 0 ? (
               <select
                 id="sidebar-account"
                 value={selectedAccountId}
                 onChange={(e) => setSelectedAccountId(e.target.value)}
-                className="hairline-border h-10 w-full rounded-lg bg-canvas px-2.5 text-sm font-medium text-ink focus:border-accent"
+                className="hairline-border h-9 w-full rounded-lg bg-surface px-2.5 text-xs font-medium text-ink"
               >
                 {accounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
@@ -543,64 +579,21 @@ export default function DashboardClient({
                 ))}
               </select>
             ) : (
-              <p className="text-xs text-muted">No account connected yet.</p>
+              <p className="text-xs text-muted">No account connected.</p>
             )}
-            <div className="mt-2.5 grid gap-2">
-              <a
-                href="/api/auth/instagram"
-                className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-ink px-3 text-xs font-semibold text-canvas transition hover:bg-stone-800 active:scale-[0.98]"
-              >
-                <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
-                Connect Instagram
-              </a>
-              <button
-                type="button"
-                onClick={handleCreateDemoAccount}
-                className="hairline-border inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-surface px-3 text-xs font-medium text-ink transition hover:bg-surface-hover active:scale-[0.98]"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                Add demo account
-              </button>
-            </div>
+            <a
+              href="/api/auth/instagram"
+              className="mt-2 inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-black/[0.09] bg-surface px-2.5 text-xs font-semibold text-ink transition hover:bg-sidebar"
+            >
+              <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
+              Connect account
+            </a>
           </div>
-
-          {/* Primary navigation */}
-          <nav aria-label="Primary" className="space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = tab === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setTab(item.key)}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`relative flex min-h-[44px] w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm font-medium transition ${
-                    isActive
-                      ? "bg-surface text-ink shadow-sm"
-                      : "text-muted hover:bg-surface-hover hover:text-ink"
-                  }`}
-                >
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent"
-                    />
-                  )}
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${isActive ? "text-accent" : ""}`}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
         </div>
 
-        {/* User profile & sign out */}
-        <div className="hairline-border rounded-xl bg-surface p-3">
-          <div className="min-w-0">
+        {/* User profile */}
+        <div className="border-t border-black/[0.08] pt-3">
+          <div className="min-w-0 px-1">
             <p className="truncate text-sm font-semibold text-ink">
               {user.name}
             </p>
@@ -610,7 +603,7 @@ export default function DashboardClient({
             type="button"
             onClick={handleSignOut}
             disabled={signingOut}
-            className="mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-black/[0.09] bg-canvas px-3 text-xs font-semibold text-ink transition hover:bg-surface-hover active:scale-[0.98] disabled:opacity-60"
+            className="mt-2.5 inline-flex min-h-[38px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-black/[0.09] bg-surface px-3 text-xs font-semibold text-ink transition hover:bg-canvas disabled:opacity-60"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             {signingOut ? "Signing out..." : "Sign out"}
@@ -618,20 +611,23 @@ export default function DashboardClient({
         </div>
       </aside>
 
-      {/* Main workspace column */}
+      {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col pb-[76px] md:pb-0">
-        {/* Sticky top header */}
-        <header className="sticky top-0 z-10 flex h-[56px] items-center justify-between gap-3 border-b border-black/[0.09] bg-canvas/95 px-4 backdrop-blur md:h-[64px] md:px-8">
+        <header className="sticky top-0 z-10 flex h-[56px] items-center justify-between gap-3 border-b border-black/[0.08] bg-canvas/95 px-4 backdrop-blur md:h-[64px] md:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <img
               src="/logo.png"
               alt="AutoDM Studio logo"
-              width={32}
-              height={32}
-              className="h-8 w-8 shrink-0 object-contain md:hidden"
+              width={28}
+              height={28}
+              className="h-7 w-7 shrink-0 object-contain md:hidden"
             />
-            <h1 className="heading-balance truncate text-xl font-semibold leading-none tracking-[-0.025em] text-ink md:text-2xl">
-              {currentTabMeta.label}
+            <h1 className="heading-balance truncate text-lg font-semibold leading-none tracking-[-0.025em] text-ink md:text-xl">
+              {tab === "automations" && builderOpen
+                ? editingRuleId
+                  ? "Edit automation"
+                  : "New automation"
+                : currentTabMeta.label}
             </h1>
           </div>
 
@@ -639,7 +635,8 @@ export default function DashboardClient({
             <button
               type="button"
               onClick={loadAll}
-              className="hairline-border inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-surface px-3 text-xs font-semibold text-ink transition hover:bg-surface-hover active:scale-[0.98]"
+              aria-label="Refresh data"
+              className="hairline-border inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-lg bg-surface px-2.5 text-xs font-semibold text-ink transition hover:bg-sidebar"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -649,52 +646,16 @@ export default function DashboardClient({
             </button>
             <button
               type="button"
-              onClick={handleSignOut}
-              disabled={signingOut}
-              aria-label="Sign out"
-              className="hairline-border inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg bg-surface px-2.5 text-xs font-semibold text-ink transition hover:bg-surface-hover md:hidden"
+              onClick={() => openNewBuilder()}
+              className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#111827] px-3.5 text-xs font-semibold text-white transition hover:bg-[#1F2937] active:scale-[0.97]"
             >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              New automation
             </button>
           </div>
         </header>
 
         <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8">
-          {/* Mobile account controls */}
-          <div className="mb-5 flex flex-wrap items-center gap-2 md:hidden">
-            {accounts.length > 0 && (
-              <select
-                aria-label="Active Instagram account"
-                value={selectedAccountId}
-                onChange={(e) => setSelectedAccountId(e.target.value)}
-                className="hairline-border h-11 min-w-0 flex-1 rounded-[10px] bg-surface px-3 text-sm font-medium text-ink"
-              >
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    @{acc.username}
-                    {acc.igUserId.startsWith("demo_") ? " (Demo)" : ""}
-                  </option>
-                ))}
-              </select>
-            )}
-            <a
-              href="/api/auth/instagram"
-              className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-ink px-3.5 text-xs font-semibold text-canvas"
-            >
-              <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
-              Connect
-            </a>
-            <button
-              type="button"
-              onClick={handleCreateDemoAccount}
-              className="hairline-border inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-surface px-3.5 text-xs font-semibold text-ink"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-              Demo
-            </button>
-          </div>
-
-          {/* Persistent inline error alert */}
           {errorBanner && (
             <div
               role="alert"
@@ -710,501 +671,286 @@ export default function DashboardClient({
               <button
                 type="button"
                 onClick={() => setErrorBanner(null)}
-                className="shrink-0 whitespace-nowrap text-xs font-semibold underline-offset-2 hover:underline"
+                className="shrink-0 whitespace-nowrap text-xs font-semibold hover:underline"
               >
                 Dismiss
               </button>
             </div>
           )}
 
-          {/* Swiss hairline-grid KPI bar */}
-          <section
-            aria-label="Automation metrics"
-            className="hairline-border card-elevation mb-8 grid grid-cols-2 overflow-hidden rounded-2xl bg-surface lg:grid-cols-4"
-          >
-            <MetricCell
-              label="Active rules"
-              value={stats.activeRules}
-              className="border-b border-r border-black/[0.08] lg:border-b-0"
-            />
-            <MetricCell
-              label="DMs sent"
-              value={stats.sentCount}
-              tone="positive"
-              className="border-b border-black/[0.08] lg:border-b-0 lg:border-r"
-            />
-            <MetricCell
-              label="Queued"
-              value={stats.pendingCount}
-              tone="warning"
-              className="border-r border-black/[0.08]"
-            />
-            <MetricCell
-              label="Failed"
-              value={stats.failedCount}
-              tone="danger"
-            />
-          </section>
-
-          {/* TAB 1: AUTOMATIONS */}
-          {tab === "automations" && (
-            <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-              <form
-                onSubmit={handleCreateRule}
-                className="hairline-border card-elevation space-y-5 rounded-2xl bg-surface p-5 sm:p-6 lg:col-span-7"
+          {/* TAB 1: OVERVIEW */}
+          {tab === "overview" && (
+            <div className="space-y-8">
+              <section
+                aria-label="Key metrics"
+                className="hairline-border card-elevation grid grid-cols-2 overflow-hidden rounded-2xl bg-surface lg:grid-cols-4"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.08] pb-4">
+                <MetricCell
+                  label="DMs sent"
+                  value={stats.sentCount}
+                  hint="Total delivered replies"
+                  tone="positive"
+                  className="border-b border-r border-black/[0.08] lg:border-b-0"
+                />
+                <MetricCell
+                  label="Active rules"
+                  value={stats.activeRules}
+                  hint={`${rules.length} total configured`}
+                  className="border-b border-black/[0.08] lg:border-b-0 lg:border-r"
+                />
+                <MetricCell
+                  label="Awaiting follow"
+                  value={stats.awaitingFollowCount}
+                  hint="In Follow Gate queue"
+                  tone="accent"
+                  className="border-r border-black/[0.08]"
+                />
+                <MetricCell
+                  label="Link clicks"
+                  value={stats.totalClicks}
+                  hint={`${ctrPercent}% CTR across triggers`}
+                />
+              </section>
+
+              {/* Starter templates */}
+              <section>
+                <div className="mb-3 flex items-center justify-between">
                   <div>
                     <h2 className="text-base font-semibold tracking-tight text-ink">
-                      New automation rule
+                      Quick-start templates
                     </h2>
-                    <p className="mt-0.5 text-sm text-muted">
-                      Match a comment, DM, or Story reply and send a Private
-                      Reply.
+                    <p className="text-sm text-muted">
+                      Launch a proven Instagram flow in one click.
                     </p>
                   </div>
-                  <span className="rounded-full bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#1D4ED8]">
-                    Meta API
-                  </span>
                 </div>
-
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="rule-name"
-                      className="mb-1.5 block text-sm font-medium text-ink"
+                  {STARTER_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => openNewBuilder(tpl.values)}
+                      className="hairline-border card-elevation group flex flex-col justify-between rounded-2xl bg-surface p-5 text-left transition hover:border-black/20 hover:bg-surface active:scale-[0.99]"
                     >
-                      Rule name
-                    </label>
-                    <input
-                      id="rule-name"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Reel Freebie Link"
-                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3.5 text-sm text-ink placeholder:text-stone-400 focus:border-accent"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="rule-trigger"
-                      className="mb-1.5 block text-sm font-medium text-ink"
-                    >
-                      Trigger type
-                    </label>
-                    <select
-                      id="rule-trigger"
-                      value={triggerType}
-                      onChange={(e) =>
-                        setTriggerType(
-                          e.target.value as "COMMENT" | "DM" | "STORY_REPLY"
-                        )
-                      }
-                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3 text-sm text-ink focus:border-accent"
-                    >
-                      <option value="COMMENT">Comment on Post / Reel</option>
-                      <option value="DM">Incoming Direct Message</option>
-                      <option value="STORY_REPLY">Instagram Story Reply</option>
-                    </select>
-                  </div>
-                </div>
-
-                {triggerType === "COMMENT" && (
-                  <div>
-                    <label
-                      htmlFor="rule-media"
-                      className="mb-1.5 block text-sm font-medium text-ink"
-                    >
-                      Target post or Reel
-                    </label>
-                    <select
-                      id="rule-media"
-                      value={mediaId}
-                      onChange={(e) => setMediaId(e.target.value)}
-                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3 text-sm text-ink focus:border-accent"
-                    >
-                      <option value="ALL">All posts and Reels</option>
-                      {media.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          [{m.media_type}] {(m.caption || m.id).slice(0, 64)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div>
-                    <label
-                      htmlFor="rule-match-mode"
-                      className="mb-1.5 block text-sm font-medium text-ink"
-                    >
-                      Match mode
-                    </label>
-                    <select
-                      id="rule-match-mode"
-                      value={matchMode}
-                      onChange={(e) =>
-                        setMatchMode(
-                          e.target.value as "CONTAINS" | "EXACT" | "ANY"
-                        )
-                      }
-                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3 text-sm text-ink focus:border-accent"
-                    >
-                      <option value="CONTAINS">Contains keyword</option>
-                      <option value="EXACT">Exact match</option>
-                      <option value="ANY">Any text</option>
-                    </select>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label
-                      htmlFor="rule-keywords"
-                      className="mb-1.5 block text-sm font-medium text-ink"
-                    >
-                      Keywords (comma-separated)
-                    </label>
-                    <input
-                      id="rule-keywords"
-                      disabled={matchMode === "ANY"}
-                      value={keywords}
-                      onChange={(e) => setKeywords(e.target.value)}
-                      placeholder="link, guide, pdf"
-                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3.5 text-sm text-ink placeholder:text-stone-400 focus:border-accent disabled:opacity-50"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="rule-dm-message"
-                    className="mb-1.5 block text-sm font-medium text-ink"
-                  >
-                    Auto-DM message
-                  </label>
-                  <textarea
-                    id="rule-dm-message"
-                    required
-                    rows={3}
-                    value={dmMessage}
-                    onChange={(e) => setDmMessage(e.target.value)}
-                    className="hairline-border w-full rounded-[10px] bg-canvas/50 px-3.5 py-2.5 text-sm leading-relaxed text-ink focus:border-accent"
-                  />
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="rule-btn-title"
-                      className="mb-1.5 block text-sm font-medium text-ink"
-                    >
-                      Button label (max 20 chars)
-                    </label>
-                    <input
-                      id="rule-btn-title"
-                      maxLength={20}
-                      value={buttonTitle}
-                      onChange={(e) => setButtonTitle(e.target.value)}
-                      placeholder="Get the Link"
-                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3.5 text-sm text-ink placeholder:text-stone-400 focus:border-accent"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="rule-btn-url"
-                      className="mb-1.5 block text-sm font-medium text-ink"
-                    >
-                      Button destination URL
-                    </label>
-                    <input
-                      id="rule-btn-url"
-                      type="url"
-                      value={buttonUrl}
-                      onChange={(e) => setButtonUrl(e.target.value)}
-                      placeholder="https://yourdomain.com/guide"
-                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3.5 text-sm text-ink placeholder:text-stone-400 focus:border-accent"
-                    />
-                  </div>
-                </div>
-
-                {triggerType === "COMMENT" && (
-                  <div className="rounded-xl bg-sidebar p-4">
-                    <label className="flex min-h-[28px] cursor-pointer items-center gap-2.5 text-sm font-medium text-ink">
-                      <input
-                        type="checkbox"
-                        checked={publicReplyEnabled}
-                        onChange={(e) =>
-                          setPublicReplyEnabled(e.target.checked)
-                        }
-                        className="h-4 w-4 rounded accent-accent"
-                      />
-                      Post a public reply under the comment
-                    </label>
-                    {publicReplyEnabled && (
-                      <div className="mt-3">
-                        <label
-                          htmlFor="rule-public-reply"
-                          className="sr-only"
-                        >
-                          Public comment reply text
-                        </label>
-                        <input
-                          id="rule-public-reply"
-                          value={publicReplyText}
-                          onChange={(e) => setPublicReplyText(e.target.value)}
-                          placeholder="Just sent it to your DMs!"
-                          className="hairline-border h-11 w-full rounded-[10px] bg-surface px-3.5 text-sm text-ink focus:border-accent"
-                        />
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
+                            {tpl.tag}
+                          </span>
+                          <ArrowRight
+                            className="h-4 w-4 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <h3 className="mt-3 text-sm font-semibold text-ink">
+                          {tpl.title}
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                          {tpl.description}
+                        </p>
                       </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Follow Gate section with smooth Accordion glide */}
-                <div className="rounded-xl bg-sidebar p-4">
-                  <label className="flex min-h-[28px] cursor-pointer items-start gap-2.5 text-sm font-medium text-ink">
-                    <input
-                      type="checkbox"
-                      checked={requireFollow}
-                      onChange={(e) => setRequireFollow(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded accent-accent"
-                    />
-                    <span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <UserPlus className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-                        Require follow before sending DM (Follow Gate)
-                      </span>
-                      <span className="mt-0.5 block text-xs font-normal text-muted">
-                        Checks if they follow you via Meta API. If not, reminds
-                        them until they follow and tap confirm.
-                      </span>
-                    </span>
-                  </label>
-
-                  <div
-                    aria-hidden={!requireFollow}
-                    className={`grid transition-[grid-template-rows,opacity,margin] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      requireFollow
-                        ? "mt-4 grid-rows-[1fr] opacity-100"
-                        : "pointer-events-none mt-0 grid-rows-[0fr] opacity-0"
-                    }`}
-                  >
-                    <div className="-m-1 overflow-hidden p-1">
-                      <div className="space-y-3 border-t border-black/[0.08] pt-3">
-                        <div>
-                          <label
-                            htmlFor="rule-follow-prompt"
-                            className="mb-1 block text-xs font-medium text-ink"
-                          >
-                            Ask-to-follow DM
-                          </label>
-                          <textarea
-                            id="rule-follow-prompt"
-                            rows={2}
-                            maxLength={640}
-                            tabIndex={requireFollow ? 0 : -1}
-                            value={followPromptMessage}
-                            onChange={(e) =>
-                              setFollowPromptMessage(e.target.value)
-                            }
-                            className="hairline-border w-full rounded-[10px] bg-surface px-3 py-2 text-sm text-ink"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="rule-follow-btn"
-                            className="mb-1 block text-xs font-medium text-ink"
-                          >
-                            Verify button label (max 20 chars)
-                          </label>
-                          <input
-                            id="rule-follow-btn"
-                            maxLength={20}
-                            tabIndex={requireFollow ? 0 : -1}
-                            value={followButtonLabel}
-                            onChange={(e) =>
-                              setFollowButtonLabel(e.target.value)
-                            }
-                            placeholder="Yes, I followed!"
-                            className="hairline-border h-11 w-full rounded-[10px] bg-surface px-3 text-sm text-ink"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="rule-not-following"
-                            className="mb-1 block text-xs font-medium text-ink"
-                          >
-                            Reminder if not following yet
-                          </label>
-                          <textarea
-                            id="rule-not-following"
-                            rows={2}
-                            maxLength={640}
-                            tabIndex={requireFollow ? 0 : -1}
-                            value={notFollowingMessage}
-                            onChange={(e) =>
-                              setNotFollowingMessage(e.target.value)
-                            }
-                            className="hairline-border w-full rounded-[10px] bg-surface px-3 py-2 text-sm text-ink"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                    </button>
+                  ))}
                 </div>
+              </section>
 
-                <button
-                  type="submit"
-                  disabled={savingRule}
-                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-accent px-5 text-sm font-semibold text-white transition hover:bg-accent-hover active:scale-[0.98] disabled:opacity-60"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  {savingRule ? "Saving..." : "Save automation"}
-                </button>
-              </form>
-
-              {/* Right column: Preview + Saved Rules */}
-              <div className="space-y-6 lg:col-span-5">
-                <section className="hairline-border card-elevation rounded-2xl bg-surface p-5">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-ink">
-                      DM preview
-                    </h3>
-                    <span className="text-xs text-muted">
-                      {triggerType === "COMMENT"
-                        ? "Private Reply"
-                        : triggerType === "STORY_REPLY"
-                          ? "Story DM"
-                          : "Direct Reply"}
-                    </span>
-                  </div>
-                  <div className="rounded-xl bg-canvas p-4">
-                    <div className="mb-3 flex items-center gap-2.5 border-b border-black/[0.08] pb-2.5">
-                      <div
-                        aria-hidden="true"
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[11px] font-semibold uppercase text-canvas"
+              {/* Recent activity snapshot */}
+              <section className="hairline-border card-elevation overflow-hidden rounded-2xl bg-surface">
+                <div className="flex items-center justify-between border-b border-black/[0.08] px-5 py-4">
+                  <h2 className="text-sm font-semibold text-ink">
+                    Recent activity
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setTab("activity")}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
+                  >
+                    View all
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+                {jobs.length === 0 ? (
+                  <p className="px-5 py-8 text-center text-sm text-muted">
+                    No activity yet. Test a rule in the simulator.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-black/[0.06]">
+                    {jobs.slice(0, 5).map((j) => (
+                      <li
+                        key={j.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm"
                       >
-                        {(selectedAccount?.username || "a").slice(0, 1)}
-                      </div>
-                      <span className="text-xs font-semibold text-ink">
-                        @{selectedAccount?.username || "your_account"}
-                      </span>
-                    </div>
-                    {requireFollow ? (
-                      <div className="space-y-3">
-                        <div className="hairline-border max-w-[92%] rounded-2xl rounded-tl-sm bg-surface p-3.5 text-sm leading-relaxed text-ink shadow-sm">
-                          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#1D4ED8]">
-                            Step 1 · Follow Check
-                          </p>
-                          <p className="whitespace-pre-wrap">
-                            {followPromptMessage ||
-                              "Please follow us first, then tap below."}
-                          </p>
-                          <div className="mt-3 flex min-h-[38px] items-center justify-center rounded-lg bg-sidebar px-3 text-xs font-semibold text-ink">
-                            {followButtonLabel || "Yes, I followed!"}
-                          </div>
+                        <div className="min-w-0">
+                          <span className="font-medium text-ink">
+                            @{j.recipientUsername || j.recipientId}
+                          </span>
+                          <span className="mx-2 text-muted">·</span>
+                          <span className="text-muted">
+                            {j.rule?.name || j.triggerType}
+                          </span>
                         </div>
-                        <p className="pl-1 text-[11px] text-muted">
-                          Not following yet → sends reminder &amp; re-checks on
-                          tap
-                        </p>
-                        <div className="hairline-border max-w-[92%] rounded-2xl rounded-tl-sm bg-surface p-3.5 text-sm leading-relaxed text-ink shadow-sm">
-                          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#166534]">
-                            Step 2 · Follow Verified
-                          </p>
-                          <p className="whitespace-pre-wrap">
-                            {dmMessage ||
-                              "Write your automated reply message..."}
-                          </p>
-                          {buttonTitle && buttonUrl && (
-                            <div className="mt-3 flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-sidebar px-3 text-xs font-semibold text-[#1D4ED8]">
-                              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span className="truncate">{buttonTitle}</span>
-                            </div>
-                          )}
+                        <div className="flex items-center gap-3">
+                          <StatusPill status={j.status} />
+                          <span className="font-mono text-xs tabular-nums text-muted">
+                            {new Date(j.createdAt).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="hairline-border max-w-[90%] rounded-2xl rounded-tl-sm bg-surface p-3.5 text-sm leading-relaxed text-ink shadow-sm">
-                        <p className="whitespace-pre-wrap">
-                          {dmMessage || "Write your automated reply message..."}
-                        </p>
-                        {buttonTitle && buttonUrl && (
-                          <div className="mt-3 flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-sidebar px-3 text-xs font-semibold text-[#1D4ED8]">
-                            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span className="truncate">{buttonTitle}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </section>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+          )}
 
-                <section className="hairline-border card-elevation rounded-2xl bg-surface p-5">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-ink">
-                      Saved rules
-                    </h3>
-                    <span className="font-mono text-xs tabular-nums text-muted">
-                      {rules.length}
-                    </span>
+          {/* TAB 2: AUTOMATIONS (List ↔ Dedicated Builder) */}
+          {tab === "automations" &&
+            (builderOpen ? (
+              <AutomationBuilder
+                initialValues={builderValues}
+                editingRuleId={editingRuleId}
+                media={media}
+                selectedAccount={selectedAccount}
+                saving={savingRule}
+                onSave={handleSaveRule}
+                onCancel={() => {
+                  setBuilderOpen(false);
+                  setEditingRuleId(null);
+                }}
+              />
+            ) : (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="relative min-w-0 flex-1 sm:max-w-sm">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                      aria-hidden="true"
+                    />
+                    <input
+                      aria-label="Search automations"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search by name or keyword..."
+                      className="hairline-border h-11 w-full rounded-[10px] bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-stone-400"
+                    />
                   </div>
-                  {rules.length === 0 ? (
-                    <p className="rounded-xl bg-canvas p-4 text-sm text-muted">
-                      No automations yet. Add a Demo Account or connect
-                      Instagram, then save your first rule.
-                    </p>
+                  <div className="inline-flex rounded-xl bg-sidebar p-1">
+                    {(["ALL", "ACTIVE", "PAUSED"] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setStatusFilter(f)}
+                        className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition ${
+                          statusFilter === f
+                            ? "bg-surface text-ink shadow-sm"
+                            : "text-muted hover:text-ink"
+                        }`}
+                      >
+                        {f === "ALL"
+                          ? "All"
+                          : f === "ACTIVE"
+                            ? "Active"
+                            : "Paused"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <section className="hairline-border card-elevation overflow-hidden rounded-2xl bg-surface">
+                  {filteredRules.length === 0 ? (
+                    <div className="px-6 py-12 text-center">
+                      <p className="text-sm font-medium text-ink">
+                        No automations match your filter.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => openNewBuilder()}
+                        className="mt-4 inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-[#111827] px-4 text-xs font-semibold text-white hover:bg-[#1F2937]"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        Create automation
+                      </button>
+                    </div>
                   ) : (
-                    <ul className="divide-y divide-black/[0.08]">
-                      {rules.map((r) => (
-                        <li key={r.id} className="py-3.5 first:pt-1 last:pb-1">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="truncate text-sm font-semibold text-ink">
-                                  {r.name}
+                    <ul className="divide-y divide-black/[0.07]">
+                      {filteredRules.map((r) => (
+                        <li
+                          key={r.id}
+                          className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 hover:bg-canvas/40"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="truncate text-sm font-semibold text-ink">
+                                {r.name}
+                              </span>
+                              <span className="rounded bg-sidebar px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted">
+                                {r.triggerType}
+                              </span>
+                              {r.requireFollow && (
+                                <span className="rounded bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
+                                  Follow Gate
                                 </span>
-                                <span className="rounded bg-sidebar px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted">
-                                  {r.triggerType}
-                                </span>
-                                {r.requireFollow && (
-                                  <span className="rounded bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
-                                    Follow Gate
-                                  </span>
-                                )}
-                              </div>
-                              <p className="mt-1 text-xs text-muted">
+                              )}
+                            </div>
+                            <p className="mt-1 text-xs text-muted">
+                              Keywords:{" "}
+                              <span className="text-ink">
                                 {r.matchMode === "ANY"
                                   ? "Any text"
-                                  : r.keywords || "No keywords"}
-                                {" · "}
-                                <span className="tabular-nums font-medium text-ink">
-                                  {r.triggerCount}
-                                </span>{" "}
-                                triggers
-                              </p>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => handleToggleRule(r)}
-                                className={`min-h-[34px] whitespace-nowrap rounded-full px-3 text-xs font-semibold transition ${
-                                  r.isActive
-                                    ? "bg-[#DCFCE7] text-[#166534] hover:opacity-90"
-                                    : "bg-sidebar text-muted hover:text-ink"
-                                }`}
-                              >
-                                {r.isActive ? "Active" : "Paused"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteRule(r.id)}
-                                aria-label={`Delete ${r.name}`}
-                                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-[#FEE2E2] hover:text-[#991B1B]"
-                              >
-                                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                              </button>
-                            </div>
+                                  : r.keywords || "—"}
+                              </span>
+                              {" · "}
+                              <span className="font-mono tabular-nums text-ink">
+                                {r.triggerCount}
+                              </span>{" "}
+                              triggers
+                              {" · "}
+                              <span className="font-mono tabular-nums text-ink">
+                                {r.clicks ?? 0}
+                              </span>{" "}
+                              clicks
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleRule(r)}
+                              className={`min-h-[34px] whitespace-nowrap rounded-full px-3 text-xs font-semibold transition ${
+                                r.isActive
+                                  ? "bg-[#DCFCE7] text-[#166534]"
+                                  : "bg-sidebar text-muted hover:text-ink"
+                              }`}
+                            >
+                              {r.isActive ? "Active" : "Paused"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditBuilder(r)}
+                              aria-label={`Edit ${r.name}`}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-sidebar hover:text-ink"
+                            >
+                              <Edit3 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicateRule(r)}
+                              aria-label={`Duplicate ${r.name}`}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-sidebar hover:text-ink"
+                            >
+                              <Copy className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRule(r.id)}
+                              aria-label={`Delete ${r.name}`}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-[#FEE2E2] hover:text-[#991B1B]"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
                           </div>
                         </li>
                       ))}
@@ -1212,10 +958,9 @@ export default function DashboardClient({
                   )}
                 </section>
               </div>
-            </div>
-          )}
+            ))}
 
-          {/* TAB 2: ACTIVITY & SIMULATOR */}
+          {/* TAB 3: ACTIVITY & SIMULATOR */}
           {tab === "activity" && (
             <div className="space-y-6">
               <form
@@ -1223,7 +968,7 @@ export default function DashboardClient({
                 className="hairline-border card-elevation rounded-2xl bg-surface p-5 sm:p-6"
               >
                 <div className="mb-4 flex items-center gap-2">
-                  <Play className="h-4 w-4 text-accent" aria-hidden="true" />
+                  <Play className="h-4 w-4 text-ink" aria-hidden="true" />
                   <h2 className="text-base font-semibold text-ink">
                     Webhook simulator
                   </h2>
@@ -1244,7 +989,7 @@ export default function DashboardClient({
                           e.target.value as "COMMENT" | "DM" | "STORY_REPLY"
                         )
                       }
-                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3 text-sm text-ink focus:border-accent"
+                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3 text-sm text-ink"
                     >
                       <option value="COMMENT">Comment</option>
                       <option value="DM">Direct Message</option>
@@ -1262,8 +1007,7 @@ export default function DashboardClient({
                       id="sim-user"
                       value={simUser}
                       onChange={(e) => setSimUser(e.target.value)}
-                      placeholder="follower_username"
-                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3 text-sm text-ink focus:border-accent"
+                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3 text-sm text-ink"
                     />
                   </div>
                   <div className="md:col-span-4">
@@ -1277,15 +1021,14 @@ export default function DashboardClient({
                       id="sim-text"
                       value={simText}
                       onChange={(e) => setSimText(e.target.value)}
-                      placeholder="Please send me the link!"
-                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3 text-sm text-ink focus:border-accent"
+                      className="hairline-border h-11 w-full rounded-[10px] bg-canvas/50 px-3 text-sm text-ink"
                     />
                   </div>
                   <div className="flex items-end md:col-span-2">
                     <button
                       type="submit"
                       disabled={simRunning || !selectedAccountId}
-                      className="inline-flex h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50"
+                      className="inline-flex h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[#111827] px-4 text-sm font-semibold text-white transition hover:bg-[#1F2937] active:scale-[0.97] disabled:opacity-50"
                     >
                       <Send className="h-4 w-4" aria-hidden="true" />
                       Run test
@@ -1302,8 +1045,8 @@ export default function DashboardClient({
                         Interactive Follow Gate test thread
                       </h3>
                       <p className="text-xs text-muted">
-                        Toggle whether @{simUser} follows you, then tap the
-                        verify button to test the loop.
+                        Toggle whether @{simUser} follows you, then tap confirm
+                        to test the loop.
                       </p>
                     </div>
                     <label className="hairline-border inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg bg-canvas px-3 text-xs font-semibold text-ink">
@@ -1313,7 +1056,8 @@ export default function DashboardClient({
                         onChange={(e) => setSimIsFollowing(e.target.checked)}
                         className="h-4 w-4 rounded accent-[#166534]"
                       />
-                      User follows @{selectedAccount?.username || "your_account"}:{" "}
+                      User follows @
+                      {selectedAccount?.username || "your_account"}:{" "}
                       <span
                         className={
                           simIsFollowing ? "text-[#166534]" : "text-[#991B1B]"
@@ -1340,10 +1084,26 @@ export default function DashboardClient({
                           }`}
                         >
                           <p className="whitespace-pre-wrap">{msg.text}</p>
-                          {msg.buttonTitle && msg.buttonUrl && (
-                            <div className="mt-2.5 flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg bg-sidebar px-3 text-xs font-semibold text-[#1D4ED8]">
-                              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>{msg.buttonTitle}</span>
+                          {(msg.buttonTitle || msg.button2Title) && (
+                            <div className="mt-2.5 space-y-1.5">
+                              {msg.buttonTitle && (
+                                <div className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg bg-sidebar px-3 text-xs font-semibold text-[#1D4ED8]">
+                                  <Link2
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{msg.buttonTitle}</span>
+                                </div>
+                              )}
+                              {msg.button2Title && (
+                                <div className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg bg-sidebar px-3 text-xs font-semibold text-[#1D4ED8]">
+                                  <Link2
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{msg.button2Title}</span>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
@@ -1375,13 +1135,38 @@ export default function DashboardClient({
               )}
 
               <section className="hairline-border card-elevation overflow-hidden rounded-2xl bg-surface">
-                <div className="flex items-center justify-between border-b border-black/[0.08] px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.08] px-5 py-4">
                   <h3 className="text-sm font-semibold text-ink">
-                    Recent DM jobs
+                    DM jobs log
                   </h3>
-                  <span className="font-mono text-xs tabular-nums text-muted">
-                    {jobs.length} shown
-                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        "ALL",
+                        "SENT",
+                        "AWAITING_FOLLOW",
+                        "PENDING",
+                        "FAILED",
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setJobFilter(f)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                          jobFilter === f
+                            ? "bg-[#111827] text-white"
+                            : "bg-sidebar text-muted hover:text-ink"
+                        }`}
+                      >
+                        {f === "ALL"
+                          ? "All"
+                          : f === "AWAITING_FOLLOW"
+                            ? "Awaiting follow"
+                            : f}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[560px] text-left text-sm">
@@ -1395,18 +1180,17 @@ export default function DashboardClient({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-black/[0.06]">
-                      {jobs.length === 0 ? (
+                      {filteredJobs.length === 0 ? (
                         <tr>
                           <td
                             colSpan={5}
                             className="px-5 py-8 text-center text-sm text-muted"
                           >
-                            No DM jobs recorded yet. Run the simulator above to
-                            verify a rule.
+                            No matching DM jobs.
                           </td>
                         </tr>
                       ) : (
-                        jobs.map((j) => (
+                        filteredJobs.map((j) => (
                           <tr key={j.id} className="hover:bg-canvas/50">
                             <td className="px-5 py-3 font-medium text-ink">
                               @{j.recipientUsername || j.recipientId}
@@ -1421,21 +1205,7 @@ export default function DashboardClient({
                               {j.rule?.name || "—"}
                             </td>
                             <td className="px-4 py-3">
-                              <span
-                                className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                  j.status === "SENT"
-                                    ? "bg-[#DCFCE7] text-[#166534]"
-                                    : j.status === "AWAITING_FOLLOW"
-                                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                                      : j.status === "PENDING"
-                                        ? "bg-[#FEF3C7] text-[#92400E]"
-                                        : "bg-[#FEE2E2] text-[#991B1B]"
-                                }`}
-                              >
-                                {j.status === "AWAITING_FOLLOW"
-                                  ? "Awaiting follow"
-                                  : j.status}
-                              </span>
+                              <StatusPill status={j.status} />
                             </td>
                             <td className="px-5 py-3 text-right font-mono text-xs tabular-nums text-muted">
                               {new Date(j.createdAt).toLocaleString()}
@@ -1483,109 +1253,152 @@ export default function DashboardClient({
             </div>
           )}
 
-          {/* TAB 3: SETUP */}
+          {/* TAB 4: SETUP & DIAGNOSTICS */}
           {tab === "setup" && (
-            <section className="hairline-border card-elevation space-y-6 rounded-2xl bg-surface p-5 sm:p-6">
-              <div>
-                <h2 className="text-base font-semibold text-ink">
-                  Meta Developer App & Hostinger checklist
-                </h2>
-                <p className="mt-1 text-sm text-muted">
-                  Copy these endpoints into Meta Developers and Hostinger hPanel
-                  to go live on your domain.
-                </p>
+            <div className="space-y-6">
+              {/* Connected Accounts Health */}
+              <section className="hairline-border card-elevation rounded-2xl bg-surface p-5 sm:p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-semibold text-ink">
+                      Connected accounts
+                    </h2>
+                    <p className="text-sm text-muted">
+                      Monitor OAuth token expiry and rate-limit safety (750
+                      DMs/hr per account).
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCreateDemoAccount}
+                      className="hairline-border inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-canvas px-3 text-xs font-semibold text-ink hover:bg-sidebar"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      Add demo
+                    </button>
+                    <a
+                      href="/api/auth/instagram"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#111827] px-3 text-xs font-semibold text-white hover:bg-[#1F2937]"
+                    >
+                      <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
+                      Connect Instagram
+                    </a>
+                  </div>
+                </div>
+                {accounts.length === 0 ? (
+                  <p className="text-sm text-muted">
+                    No accounts connected yet.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-black/[0.07]">
+                    {accounts.map((acc) => {
+                      const daysLeft = Math.max(
+                        0,
+                        Math.round(
+                          (new Date(acc.tokenExpiresAt).getTime() -
+                            Date.now()) /
+                            86400000
+                        )
+                      );
+                      return (
+                        <li
+                          key={acc.id}
+                          className="flex flex-wrap items-center justify-between gap-3 py-3"
+                        >
+                          <div>
+                            <p className="text-sm font-semibold text-ink">
+                              @{acc.username}
+                              {acc.igUserId.startsWith("demo_")
+                                ? " (Demo)"
+                                : ""}
+                            </p>
+                            <p className="text-xs text-muted">
+                              {acc._count?.rules ?? 0} rules ·{" "}
+                              {acc._count?.dmJobs ?? 0} DM jobs
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+                              daysLeft > 14
+                                ? "bg-[#DCFCE7] text-[#166534]"
+                                : "bg-[#FEF3C7] text-[#92400E]"
+                            }`}
+                          >
+                            Token expires in {daysLeft}d
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+
+              {/* ManyChat Migration Callout */}
+              <div className="flex items-start gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-5 text-sm text-[#92400E]">
+                <AlertTriangle
+                  className="mt-0.5 h-5 w-5 shrink-0"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-semibold">
+                    Migrating from ManyChat or another DM tool?
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed">
+                    Disconnect the old tool in Meta Business Suite and hand
+                    conversation control to your Meta App. Otherwise Follow Gate
+                    button taps fail with &ldquo;not the thread owner&rdquo;.
+                  </p>
+                </div>
               </div>
 
-              <div className="space-y-4">
-                <CopyRow
-                  label="1. Meta OAuth Redirect URI"
-                  value={oauthCallbackUrl}
-                  copied={copiedKey === "oauth"}
-                  onCopy={() => handleCopy("oauth", oauthCallbackUrl)}
-                />
-                <CopyRow
-                  label="2. Meta Webhook Callback URL"
-                  value={webhookUrl}
-                  copied={copiedKey === "webhook"}
-                  onCopy={() => handleCopy("webhook", webhookUrl)}
-                />
-                <CopyRow
-                  label="3. Hostinger Cron Job (every 1 minute)"
-                  value={cronCommand}
-                  copied={copiedKey === "cron"}
-                  onCopy={() => handleCopy("cron", cronCommand)}
-                />
-              </div>
-
-              <ol className="list-inside list-decimal space-y-2.5 border-t border-black/[0.08] pt-5 text-sm leading-relaxed text-muted">
-                <li>
-                  Open <strong className="text-ink">developers.facebook.com</strong>{" "}
-                  → create a Business app → add{" "}
-                  <strong className="text-ink">
-                    Instagram API with Instagram Login
-                  </strong>
-                  .
-                </li>
-                <li>
-                  Add the OAuth Redirect URI under{" "}
-                  <strong className="text-ink">
-                    Business Login for Instagram → Settings
-                  </strong>{" "}
-                  and place{" "}
-                  <code className="font-mono-code rounded bg-sidebar px-1.5 py-0.5 text-xs text-ink">
-                    INSTAGRAM_APP_ID
-                  </code>{" "}
-                  and{" "}
-                  <code className="font-mono-code rounded bg-sidebar px-1.5 py-0.5 text-xs text-ink">
-                    INSTAGRAM_APP_SECRET
-                  </code>{" "}
-                  in <code className="font-mono-code text-xs">.env</code>.
-                </li>
-                <li>
-                  Configure <strong className="text-ink">Webhooks</strong> with
-                  the Callback URL and your verify token, then subscribe to{" "}
-                  <code className="font-mono-code rounded bg-sidebar px-1.5 py-0.5 text-xs text-ink">
-                    comments
-                  </code>
-                  ,{" "}
-                  <code className="font-mono-code rounded bg-sidebar px-1.5 py-0.5 text-xs text-ink">
-                    live_comments
-                  </code>
-                  , and{" "}
-                  <code className="font-mono-code rounded bg-sidebar px-1.5 py-0.5 text-xs text-ink">
-                    messages
-                  </code>
-                  , and{" "}
-                  <code className="font-mono-code rounded bg-sidebar px-1.5 py-0.5 text-xs text-ink">
-                    messaging_postbacks
-                  </code>
-                  .
-                </li>
-                <li>
-                  In <strong className="text-ink">Hostinger hPanel</strong>:
-                  create a MySQL database, deploy via Git on a subdomain, exclude{" "}
-                  <code className="font-mono-code rounded bg-sidebar px-1.5 py-0.5 text-xs text-ink">
-                    /api/*
-                  </code>{" "}
-                  from cache, run{" "}
-                  <code className="font-mono-code rounded bg-sidebar px-1.5 py-0.5 text-xs text-ink">
-                    npx prisma db push
-                  </code>{" "}
-                  over SSH, and add the Cron Job above.
-                </li>
-              </ol>
-            </section>
+              {/* Endpoints & Hostinger Cron */}
+              <section className="hairline-border card-elevation space-y-5 rounded-2xl bg-surface p-5 sm:p-6">
+                <div>
+                  <h2 className="text-base font-semibold text-ink">
+                    Meta Developer App &amp; Hostinger endpoints
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">
+                    Subscribe to <code className="font-mono-code">comments</code>
+                    , <code className="font-mono-code">live_comments</code>,{" "}
+                    <code className="font-mono-code">messages</code>, and{" "}
+                    <code className="font-mono-code">messaging_postbacks</code>{" "}
+                    in Meta Webhooks.
+                  </p>
+                </div>
+                <div className="space-y-4">
+                  <CopyRow
+                    label="1. Meta OAuth Redirect URI"
+                    value={oauthCallbackUrl}
+                    copied={copiedKey === "oauth"}
+                    onCopy={() => handleCopy("oauth", oauthCallbackUrl)}
+                  />
+                  <CopyRow
+                    label="2. Meta Webhook Callback URL"
+                    value={webhookUrl}
+                    copied={copiedKey === "webhook"}
+                    onCopy={() => handleCopy("webhook", webhookUrl)}
+                  />
+                  <CopyRow
+                    label="3. Hostinger Cron Job (every 1 minute)"
+                    value={cronCommand}
+                    copied={copiedKey === "cron"}
+                    onCopy={() => handleCopy("cron", cronCommand)}
+                  />
+                </div>
+              </section>
+            </div>
           )}
         </main>
       </div>
 
-      {/* Mobile bottom navigation bar */}
+      {/* Mobile bottom nav */}
       <nav
         aria-label="Mobile navigation"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-black/[0.09] bg-surface/95 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-10 border-t border-black/[0.08] bg-surface/95 backdrop-blur md:hidden"
       >
-        <div className="grid h-[58px] grid-cols-3">
+        <div className="grid h-[58px] grid-cols-4">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = tab === item.key;
@@ -1593,10 +1406,13 @@ export default function DashboardClient({
               <button
                 key={item.key}
                 type="button"
-                onClick={() => setTab(item.key)}
+                onClick={() => {
+                  setTab(item.key);
+                  if (item.key !== "automations") setBuilderOpen(false);
+                }}
                 aria-current={isActive ? "page" : undefined}
                 className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition ${
-                  isActive ? "text-accent" : "text-muted"
+                  isActive ? "text-[#111827]" : "text-muted"
                 }`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
@@ -1607,12 +1423,11 @@ export default function DashboardClient({
         </div>
       </nav>
 
-      {/* Non-blocking status toast */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-4 py-2.5 text-xs font-semibold text-canvas shadow-lg md:bottom-6 md:left-auto md:right-6 md:translate-x-0"
+          className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#111827] px-4 py-2.5 text-xs font-semibold text-white shadow-lg md:bottom-6 md:left-auto md:right-6 md:translate-x-0"
         >
           {toast}
         </div>
@@ -1621,34 +1436,54 @@ export default function DashboardClient({
   );
 }
 
+function StatusPill({ status }: { status: string }) {
+  const styles =
+    status === "SENT"
+      ? "bg-[#DCFCE7] text-[#166534]"
+      : status === "AWAITING_FOLLOW"
+        ? "bg-[#EFF6FF] text-[#1D4ED8]"
+        : status === "PENDING"
+          ? "bg-[#FEF3C7] text-[#92400E]"
+          : "bg-[#FEE2E2] text-[#991B1B]";
+
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${styles}`}
+    >
+      {status === "AWAITING_FOLLOW" ? "Awaiting follow" : status}
+    </span>
+  );
+}
+
 function MetricCell({
   label,
   value,
+  hint,
   tone,
   className = "",
 }: {
   label: string;
   value: number;
-  tone?: "positive" | "warning" | "danger";
+  hint: string;
+  tone?: "positive" | "accent";
   className?: string;
 }) {
-  const toneClass =
+  const color =
     tone === "positive"
       ? "text-[#166534]"
-      : tone === "warning"
-        ? "text-[#92400E]"
-        : tone === "danger"
-          ? "text-[#991B1B]"
-          : "text-ink";
+      : tone === "accent"
+        ? "text-[#1D4ED8]"
+        : "text-ink";
 
   return (
     <div className={`px-5 py-4 ${className}`}>
       <p className="text-xs font-medium text-muted">{label}</p>
       <p
-        className={`mt-1.5 text-3xl font-semibold leading-none tracking-[-0.025em] tabular-nums ${toneClass}`}
+        className={`mt-1.5 text-3xl font-semibold leading-none tracking-[-0.025em] tabular-nums ${color}`}
       >
         {value}
       </p>
+      <p className="mt-1.5 text-[11px] text-muted">{hint}</p>
     </div>
   );
 }
@@ -1674,7 +1509,7 @@ function CopyRow({
         <button
           type="button"
           onClick={onCopy}
-          className="hairline-border inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-surface px-3 text-xs font-semibold text-ink transition hover:bg-surface-hover active:scale-[0.98]"
+          className="hairline-border inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-surface px-3 text-xs font-semibold text-ink transition hover:bg-sidebar"
         >
           {copied ? (
             <>

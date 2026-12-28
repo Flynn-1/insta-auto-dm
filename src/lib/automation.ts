@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { prisma } from "./prisma";
 import { decryptToken } from "./crypto";
 import {
@@ -8,12 +9,35 @@ import {
 } from "./instagram";
 import type { AutomationRule, DmJob, InstagramAccount } from "@prisma/client";
 
+export const HOURLY_DM_LIMIT = 750;
 export const FOLLOW_CHECK_PREFIX = "FOLLOW_CHECK:";
 export const DEFAULT_FOLLOW_PROMPT =
-  "Hey! Please follow our page first so I can send you the link, then tap the button below.";
+  "Hey {username}! Please follow our page first so I can send you the link, then tap the button below.";
 export const DEFAULT_FOLLOW_BUTTON = "Yes, I followed!";
 export const DEFAULT_NOT_FOLLOWING =
   "It looks like you haven't followed yet! Tap Follow on our profile, then press the button below to verify.";
+
+export function interpolateMessage(
+  text: string,
+  username?: string | null
+): string {
+  const display = username ? `@${username.replace(/^@/, "")}` : "there";
+  return text.replace(/\{username\}/gi, display);
+}
+
+export function pickPublicReply(multiline?: string | null): string | null {
+  if (!multiline) return null;
+  const variants = multiline
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (variants.length === 0) return null;
+  return variants[Math.floor(Math.random() * variants.length)];
+}
+
+export function makeShortCode(): string {
+  return crypto.randomBytes(4).toString("base64url").slice(0, 6);
+}
 
 export function matchesKeywords(
   text: string,
@@ -80,6 +104,37 @@ export async function findMatchingRule(params: {
   return null;
 }
 
+export async function resolveTrackedUrls(rule: AutomationRule): Promise<{
+  buttonUrl: string | null;
+  button2Url: string | null;
+}> {
+  if (!rule.trackLinks) {
+    return {
+      buttonUrl: rule.buttonUrl || null,
+      button2Url: rule.button2Url || null,
+    };
+  }
+
+  const appUrl = (
+    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+  ).replace(/\/$/, "");
+
+  const links = await prisma.trackedLink.findMany({
+    where: { ruleId: rule.id },
+  });
+
+  const mapUrl = (raw: string | null): string | null => {
+    if (!raw) return null;
+    const match = links.find((l) => l.targetUrl === raw);
+    return match ? `${appUrl}/r/${match.code}` : raw;
+  };
+
+  return {
+    buttonUrl: mapUrl(rule.buttonUrl),
+    button2Url: mapUrl(rule.button2Url),
+  };
+}
+
 export async function executeDmJob(
   job: DmJob & { account: InstagramAccount }
 ): Promise<{ ok: boolean; error?: string }> {
@@ -106,6 +161,8 @@ export async function executeDmJob(
       message: job.dmMessage,
       buttonTitle: job.buttonTitle,
       buttonUrl: job.buttonUrl,
+      button2Title: job.button2Title,
+      button2Url: job.button2Url,
     });
 
     if (job.commentId && job.publicReplyText) {
@@ -162,6 +219,11 @@ export async function enqueueAndRunAutomation(params: {
   status?: string;
   promptMessage?: string;
   buttonLabel?: string;
+  message?: string;
+  buttonTitle?: string | null;
+  buttonUrl?: string | null;
+  button2Title?: string | null;
+  button2Url?: string | null;
   error?: string;
 }> {
   if (params.recipientId === params.account.igUserId) {
@@ -197,11 +259,16 @@ export async function enqueueAndRunAutomation(params: {
   });
 
   const isSimulated = params.eventKey.startsWith("sim:");
+  const pickedPublicReply = rule.publicReplyEnabled
+    ? pickPublicReply(rule.publicReplyText)
+    : null;
+  const publicReplyText = pickedPublicReply
+    ? interpolateMessage(pickedPublicReply, params.recipientUsername)
+    : null;
 
   if (rule.requireFollow) {
     let alreadyFollowing = false;
 
-    // For DM / Story replies, the conversation is already open so Meta can verify follow status up front.
     if (!isSimulated && params.triggerType !== "COMMENT") {
       try {
         const token = decryptToken(params.account.accessTokenEnc);
@@ -216,7 +283,10 @@ export async function enqueueAndRunAutomation(params: {
     }
 
     if (!alreadyFollowing) {
-      const promptMessage = rule.followPromptMessage?.trim() || DEFAULT_FOLLOW_PROMPT;
+      const promptMessage = interpolateMessage(
+        rule.followPromptMessage?.trim() || DEFAULT_FOLLOW_PROMPT,
+        params.recipientUsername
+      );
       const buttonLabel = rule.followButtonLabel?.trim() || DEFAULT_FOLLOW_BUTTON;
 
       const job = await prisma.dmJob.create({
@@ -231,8 +301,7 @@ export async function enqueueAndRunAutomation(params: {
           triggerText: params.text,
           dmMessage: promptMessage,
           buttonTitle: buttonLabel,
-          buttonUrl: null,
-          publicReplyText: rule.publicReplyEnabled ? rule.publicReplyText : null,
+          publicReplyText,
           status: "AWAITING_FOLLOW",
           attempts: 1,
         },
@@ -250,12 +319,12 @@ export async function enqueueAndRunAutomation(params: {
             payload: `${FOLLOW_CHECK_PREFIX}${rule.id}`,
           });
 
-          if (params.commentId && rule.publicReplyEnabled && rule.publicReplyText) {
+          if (params.commentId && publicReplyText) {
             try {
               await replyToInstagramComment({
                 accessToken,
                 commentId: params.commentId,
-                message: rule.publicReplyText,
+                message: publicReplyText,
               });
             } catch (replyErr) {
               console.warn("Public reply warning:", replyErr);
@@ -267,7 +336,13 @@ export async function enqueueAndRunAutomation(params: {
             where: { id: job.id },
             data: { status: "FAILED", errorMessage: msg.slice(0, 1000) },
           });
-          return { matched: true, jobId: job.id, ruleId: rule.id, status: "FAILED", error: msg };
+          return {
+            matched: true,
+            jobId: job.id,
+            ruleId: rule.id,
+            status: "FAILED",
+            error: msg,
+          };
         }
       }
 
@@ -282,6 +357,12 @@ export async function enqueueAndRunAutomation(params: {
     }
   }
 
+  const personalizedDm = interpolateMessage(
+    rule.dmMessage,
+    params.recipientUsername
+  );
+  const tracked = await resolveTrackedUrls(rule);
+
   const job = await prisma.dmJob.create({
     data: {
       accountId: params.account.id,
@@ -292,14 +373,35 @@ export async function enqueueAndRunAutomation(params: {
       recipientUsername: params.recipientUsername,
       commentId: params.commentId,
       triggerText: params.text,
-      dmMessage: rule.dmMessage,
+      dmMessage: personalizedDm,
       buttonTitle: rule.buttonTitle,
-      buttonUrl: rule.buttonUrl,
-      publicReplyText: rule.publicReplyEnabled ? rule.publicReplyText : null,
+      buttonUrl: tracked.buttonUrl,
+      button2Title: rule.button2Title,
+      button2Url: tracked.button2Url,
+      publicReplyText,
       status: "PENDING",
     },
     include: { account: true },
   });
+
+  // Keep sends within Meta's 750 private replies/hour cap by queuing overflow for Cron.
+  if (!isSimulated) {
+    const sentLastHour = await prisma.dmJob.count({
+      where: {
+        accountId: params.account.id,
+        status: "SENT",
+        sentAt: { gte: new Date(Date.now() - 3600_000) },
+      },
+    });
+    if (sentLastHour >= HOURLY_DM_LIMIT) {
+      return {
+        matched: true,
+        jobId: job.id,
+        ruleId: rule.id,
+        status: "PENDING",
+      };
+    }
+  }
 
   const result = await executeDmJob(job);
   return {
@@ -307,6 +409,11 @@ export async function enqueueAndRunAutomation(params: {
     jobId: job.id,
     ruleId: rule.id,
     status: result.ok ? "SENT" : "PENDING",
+    message: personalizedDm,
+    buttonTitle: rule.buttonTitle,
+    buttonUrl: tracked.buttonUrl,
+    button2Title: rule.button2Title,
+    button2Url: tracked.button2Url,
     error: result.error,
   };
 }
@@ -324,6 +431,8 @@ export async function handleFollowCheckPostback(params: {
   buttonLabel?: string;
   buttonTitle?: string | null;
   buttonUrl?: string | null;
+  button2Title?: string | null;
+  button2Url?: string | null;
   error?: string;
 }> {
   const existing = await prisma.dmJob.findUnique({
@@ -349,7 +458,10 @@ export async function handleFollowCheckPostback(params: {
   const buttonLabel = rule.followButtonLabel?.trim() || DEFAULT_FOLLOW_BUTTON;
 
   if (followStatus === false) {
-    const reminder = rule.notFollowingMessage?.trim() || DEFAULT_NOT_FOLLOWING;
+    const reminder = interpolateMessage(
+      rule.notFollowingMessage?.trim() || DEFAULT_NOT_FOLLOWING,
+      null
+    );
     await sendInstagramPostbackButton({
       accessToken,
       recipientId: params.senderId,
@@ -382,12 +494,17 @@ export async function handleFollowCheckPostback(params: {
     };
   }
 
+  const dmText = interpolateMessage(rule.dmMessage, null);
+  const tracked = await resolveTrackedUrls(rule);
+
   await sendInstagramDm({
     accessToken,
     recipientId: params.senderId,
-    message: rule.dmMessage,
+    message: dmText,
     buttonTitle: rule.buttonTitle,
-    buttonUrl: rule.buttonUrl,
+    buttonUrl: tracked.buttonUrl,
+    button2Title: rule.button2Title,
+    button2Url: tracked.button2Url,
   });
 
   await prisma.dmJob.create({
@@ -398,9 +515,11 @@ export async function handleFollowCheckPostback(params: {
       triggerType: "FOLLOW_CHECK",
       recipientId: params.senderId,
       triggerText: buttonLabel,
-      dmMessage: rule.dmMessage,
+      dmMessage: dmText,
       buttonTitle: rule.buttonTitle,
-      buttonUrl: rule.buttonUrl,
+      buttonUrl: tracked.buttonUrl,
+      button2Title: rule.button2Title,
+      button2Url: tracked.button2Url,
       status: "SENT",
       attempts: 1,
       sentAt: new Date(),
@@ -411,8 +530,10 @@ export async function handleFollowCheckPostback(params: {
     matched: true,
     status: "SENT",
     isFollowing: true,
-    message: rule.dmMessage,
+    message: dmText,
     buttonTitle: rule.buttonTitle,
-    buttonUrl: rule.buttonUrl,
+    buttonUrl: tracked.buttonUrl,
+    button2Title: rule.button2Title,
+    button2Url: tracked.button2Url,
   };
 }

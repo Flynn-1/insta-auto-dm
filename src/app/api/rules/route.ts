@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { makeShortCode } from "@/lib/automation";
 import { demoCreateRule, demoListRules, isDemoUser } from "@/lib/demoStore";
 
 export const dynamic = "force-dynamic";
@@ -18,14 +19,32 @@ const createRuleSchema = z.object({
   dmMessage: z.string().min(1).max(1000),
   buttonTitle: z.string().max(20).optional().nullable(),
   buttonUrl: z.string().url().optional().or(z.literal("")).nullable(),
+  button2Title: z.string().max(20).optional().nullable(),
+  button2Url: z.string().url().optional().or(z.literal("")).nullable(),
+  trackLinks: z.boolean().default(true),
   publicReplyEnabled: z.boolean().default(false),
-  publicReplyText: z.string().max(300).optional().nullable(),
+  publicReplyText: z.string().max(1000).optional().nullable(),
   requireFollow: z.boolean().default(false),
   followPromptMessage: z.string().max(640).optional().nullable(),
   followButtonLabel: z.string().max(20).optional().nullable(),
   notFollowingMessage: z.string().max(640).optional().nullable(),
   isActive: z.boolean().default(true),
 });
+
+async function ensureTrackedLinks(ruleId: string, urls: Array<string | null>) {
+  const existing = await prisma.trackedLink.findMany({ where: { ruleId } });
+  for (const raw of urls) {
+    if (!raw) continue;
+    if (existing.some((l) => l.targetUrl === raw)) continue;
+    await prisma.trackedLink.create({
+      data: {
+        code: makeShortCode(),
+        ruleId,
+        targetUrl: raw,
+      },
+    });
+  }
+}
 
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
@@ -43,9 +62,16 @@ export async function GET(request: NextRequest) {
     orderBy: { createdAt: "desc" },
     include: {
       account: { select: { id: true, username: true } },
+      trackedLinks: { select: { clicks: true } },
     },
   });
-  return NextResponse.json({ rules });
+
+  return NextResponse.json({
+    rules: rules.map(({ trackedLinks, ...rest }) => ({
+      ...rest,
+      clicks: trackedLinks.reduce((sum, l) => sum + l.clicks, 0),
+    })),
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -69,6 +95,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ rule: demoCreateRule(data) }, { status: 201 });
     }
 
+    const btn1Url = data.buttonUrl?.trim() || null;
+    const btn2Url = data.button2Url?.trim() || null;
+
     const rule = await prisma.automationRule.create({
       data: {
         accountId: data.accountId,
@@ -81,7 +110,10 @@ export async function POST(request: NextRequest) {
         matchMode: data.matchMode,
         dmMessage: data.dmMessage,
         buttonTitle: data.buttonTitle?.trim() || null,
-        buttonUrl: data.buttonUrl?.trim() || null,
+        buttonUrl: btn1Url,
+        button2Title: data.button2Title?.trim() || null,
+        button2Url: btn2Url,
+        trackLinks: data.trackLinks,
         publicReplyEnabled: data.publicReplyEnabled,
         publicReplyText: data.publicReplyText?.trim() || null,
         requireFollow: data.requireFollow,
@@ -92,7 +124,11 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ rule }, { status: 201 });
+    if (data.trackLinks) {
+      await ensureTrackedLinks(rule.id, [btn1Url, btn2Url]);
+    }
+
+    return NextResponse.json({ rule: { ...rule, clicks: 0 } }, { status: 201 });
   } catch (err) {
     console.error("Create rule error:", err);
     return NextResponse.json(

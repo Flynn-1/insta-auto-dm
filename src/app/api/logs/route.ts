@@ -14,32 +14,46 @@ export async function GET() {
     return NextResponse.json(demoGetLogs());
   }
 
-  const [jobs, webhooks, sentCount, pendingCount, failedCount, activeRules] =
-    await Promise.all([
-      prisma.dmJob.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 40,
-        include: {
-          rule: { select: { id: true, name: true } },
-          account: { select: { id: true, username: true } },
-        },
-      }),
-      prisma.webhookLog.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 25,
-      }),
-      prisma.dmJob.count({ where: { status: "SENT" } }),
-      prisma.dmJob.count({ where: { status: "PENDING" } }),
-      prisma.dmJob.count({ where: { status: "FAILED" } }),
-      prisma.automationRule.count({ where: { isActive: true } }),
-    ]);
+  const [
+    jobs,
+    webhooks,
+    sentCount,
+    pendingCount,
+    awaitingFollowCount,
+    failedCount,
+    activeRules,
+    clickAgg,
+  ] = await Promise.all([
+    prisma.dmJob.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 40,
+      include: {
+        rule: { select: { id: true, name: true } },
+        account: { select: { id: true, username: true } },
+      },
+    }),
+    prisma.webhookLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 25,
+    }),
+    prisma.dmJob.count({ where: { status: "SENT" } }),
+    prisma.dmJob.count({
+      where: { status: { in: ["PENDING", "AWAITING_FOLLOW"] } },
+    }),
+    prisma.dmJob.count({ where: { status: "AWAITING_FOLLOW" } }),
+    prisma.dmJob.count({ where: { status: "FAILED" } }),
+    prisma.automationRule.count({ where: { isActive: true } }),
+    prisma.trackedLink.aggregate({ _sum: { clicks: true } }),
+  ]);
 
   return NextResponse.json({
     stats: {
       sentCount,
       pendingCount,
+      awaitingFollowCount,
       failedCount,
       activeRules,
+      totalClicks: clickAgg._sum.clicks ?? 0,
     },
     jobs,
     webhooks,
