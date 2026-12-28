@@ -1,0 +1,57 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { encryptToken } from "@/lib/crypto";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const accounts = await prisma.instagramAccount.findMany({
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      igUserId: true,
+      username: true,
+      name: true,
+      profilePictureUrl: true,
+      tokenExpiresAt: true,
+      isActive: true,
+      createdAt: true,
+      _count: { select: { rules: true, dmJobs: true } },
+    },
+  });
+  return NextResponse.json({ accounts });
+}
+
+// Create a demo account so the user can test rules & the simulator before connecting Meta
+export async function POST(request: NextRequest) {
+  const body = await request.json().catch(() => ({}));
+  const username =
+    typeof body.username === "string" && body.username.trim()
+      ? body.username.trim().replace(/^@/, "")
+      : "demo_creator";
+
+  const igUserId = `demo_${username.toLowerCase()}`;
+
+  const account = await prisma.instagramAccount.upsert({
+    where: { igUserId },
+    update: { isActive: true },
+    create: {
+      igUserId,
+      username,
+      name: `${username} (Demo)`,
+      accessTokenEnc: encryptToken("demo_token_not_for_live_api"),
+      tokenExpiresAt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000),
+      isActive: true,
+    },
+    select: {
+      id: true,
+      igUserId: true,
+      username: true,
+      name: true,
+      tokenExpiresAt: true,
+      isActive: true,
+    },
+  });
+
+  return NextResponse.json({ account }, { status: 201 });
+}

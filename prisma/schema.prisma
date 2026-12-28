@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model InstagramAccount {
+  id                String           @id @default(cuid())
+  igUserId          String           @unique
+  username          String
+  name              String?
+  profilePictureUrl String?          @db.Text
+  accessTokenEnc    String           @db.Text
+  tokenExpiresAt    DateTime
+  isActive          Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  rules             AutomationRule[]
+  dmJobs            DmJob[]
+}
+
+model AutomationRule {
+  id                 String           @id @default(cuid())
+  accountId          String
+  account            InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  name               String
+  triggerType        String           @default("COMMENT") // COMMENT | DM | STORY_REPLY
+  mediaId            String           @default("ALL")     // "ALL" or specific IG media ID
+  mediaCaption       String?          @db.Text
+  mediaThumbnail     String?          @db.Text
+  keywords           String           @db.Text            // comma-separated keywords (e.g. "link, guide, send")
+  matchMode          String           @default("CONTAINS") // CONTAINS | EXACT | ANY
+
+  dmMessage          String           @db.Text
+  buttonTitle        String?
+  buttonUrl          String?          @db.Text
+
+  publicReplyEnabled Boolean          @default(false)
+  publicReplyText    String?          @db.Text
+
+  isActive           Boolean          @default(true)
+  triggerCount       Int              @default(0)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  dmJobs             DmJob[]
+
+  @@index([accountId, triggerType, isActive])
+}
+
+model DmJob {
+  id                String            @id @default(cuid())
+  accountId         String
+  account           InstagramAccount  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  ruleId            String?
+  rule              AutomationRule?   @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+
+  eventKey          String            @unique // Deduplication key (e.g., comment:<commentId> or msg:<mid>)
+  triggerType       String            // COMMENT | DM | STORY_REPLY
+  recipientId       String
+  recipientUsername String?
+  commentId         String?
+  triggerText       String?           @db.Text
+
+  dmMessage         String            @db.Text
+  buttonTitle       String?
+  buttonUrl         String?           @db.Text
+  publicReplyText   String?           @db.Text
+
+  status            String            @default("PENDING") // PENDING | SENT | FAILED
+  attempts          Int               @default(0)
+  errorMessage      String?           @db.Text
+  sentAt            DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([status, attempts])
+  @@index([createdAt])
+}
+
+model WebhookLog {
+  id          String   @id @default(cuid())
+  eventType   String
+  summary     String   @db.Text
+  payloadJson String   @db.LongText
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}

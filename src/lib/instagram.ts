@@ -1,0 +1,240 @@
+const IG_GRAPH_BASE = "https://graph.instagram.com/v22.0";
+
+export interface IgProfile {
+  id: string;
+  user_id?: string;
+  username: string;
+  name?: string;
+  profile_picture_url?: string;
+}
+
+export interface IgMediaItem {
+  id: string;
+  caption?: string;
+  media_type: "IMAGE" | "VIDEO" | "CAROUSEL_ALBUM";
+  media_url?: string;
+  thumbnail_url?: string;
+  permalink?: string;
+  timestamp?: string;
+}
+
+export function getInstagramOAuthUrl(): string {
+  const appId = process.env.INSTAGRAM_APP_ID;
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  if (!appId) {
+    throw new Error("INSTAGRAM_APP_ID is not configured in .env");
+  }
+
+  const redirectUri = `${appUrl}/api/auth/instagram/callback`;
+  const scopes = [
+    "instagram_business_basic",
+    "instagram_business_manage_messages",
+    "instagram_business_manage_comments",
+  ].join(",");
+
+  const params = new URLSearchParams({
+    enable_fb_login: "0",
+    force_authentication: "1",
+    client_id: appId,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    scope: scopes,
+  });
+
+  return `https://www.instagram.com/oauth/authorize?${params.toString()}`;
+}
+
+export async function exchangeCodeForLongLivedToken(code: string): Promise<{
+  accessToken: string;
+  expiresIn: number;
+  igUserId: string;
+}> {
+  const appId = process.env.INSTAGRAM_APP_ID;
+  const appSecret = process.env.INSTAGRAM_APP_SECRET;
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+
+  if (!appId || !appSecret) {
+    throw new Error("INSTAGRAM_APP_ID or INSTAGRAM_APP_SECRET is missing");
+  }
+
+  // Step 1: Exchange auth code for short-lived token
+  const form = new URLSearchParams({
+    client_id: appId,
+    client_secret: appSecret,
+    grant_type: "authorization_code",
+    redirect_uri: `${appUrl}/api/auth/instagram/callback`,
+    code,
+  });
+
+  const shortRes = await fetch("https://api.instagram.com/oauth/access_token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: form.toString(),
+  });
+
+  const shortData = await shortRes.json();
+  if (!shortRes.ok || !shortData.access_token) {
+    throw new Error(
+      `Short-lived token exchange failed: ${JSON.stringify(shortData)}`
+    );
+  }
+
+  // Step 2: Exchange short-lived token for 60-day long-lived token
+  const longParams = new URLSearchParams({
+    grant_type: "ig_exchange_token",
+    client_secret: appSecret,
+    access_token: shortData.access_token,
+  });
+
+  const longRes = await fetch(
+    `https://graph.instagram.com/access_token?${longParams.toString()}`
+  );
+  const longData = await longRes.json();
+
+  if (!longRes.ok || !longData.access_token) {
+    // Fall back to short-lived token if long-lived exchange fails
+    return {
+      accessToken: shortData.access_token,
+      expiresIn: 3600,
+      igUserId: String(shortData.user_id || ""),
+    };
+  }
+
+  return {
+    accessToken: longData.access_token,
+    expiresIn: Number(longData.expires_in || 5184000),
+    igUserId: String(shortData.user_id || ""),
+  };
+}
+
+export async function refreshLongLivedToken(currentToken: string): Promise<{
+  accessToken: string;
+  expiresIn: number;
+}> {
+  const params = new URLSearchParams({
+    grant_type: "ig_refresh_token",
+    access_token: currentToken,
+  });
+  const res = await fetch(
+    `https://graph.instagram.com/refresh_access_token?${params.toString()}`
+  );
+  const data = await res.json();
+  if (!res.ok || !data.access_token) {
+    throw new Error(`Token refresh failed: ${JSON.stringify(data)}`);
+  }
+  return {
+    accessToken: data.access_token,
+    expiresIn: Number(data.expires_in || 5184000),
+  };
+}
+
+export async function fetchInstagramProfile(
+  accessToken: string
+): Promise<IgProfile> {
+  const params = new URLSearchParams({
+    fields: "user_id,username,name,profile_picture_url",
+    access_token: accessToken,
+  });
+  const res = await fetch(`${IG_GRAPH_BASE}/me?${params.toString()}`);
+  const data = await res.json();
+  if (!res.ok || !data.username) {
+    throw new Error(`Failed to fetch IG profile: ${JSON.stringify(data)}`);
+  }
+  return {
+    id: String(data.user_id || data.id),
+    user_id: data.user_id ? String(data.user_id) : undefined,
+    username: data.username,
+    name: data.name,
+    profile_picture_url: data.profile_picture_url,
+  };
+}
+
+export async function fetchInstagramMedia(
+  accessToken: string,
+  limit = 24
+): Promise<IgMediaItem[]> {
+  const params = new URLSearchParams({
+    fields:
+      "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp",
+    limit: String(limit),
+    access_token: accessToken,
+  });
+  const res = await fetch(`${IG_GRAPH_BASE}/me/media?${params.toString()}`);
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(`Failed to fetch IG media: ${JSON.stringify(data)}`);
+  }
+  return (data.data || []) as IgMediaItem[];
+}
+
+export async function sendInstagramDm(opts: {
+  accessToken: string;
+  recipientId?: string;
+  commentId?: string;
+  message: string;
+  buttonTitle?: string | null;
+  buttonUrl?: string | null;
+}): Promise<unknown> {
+  const recipient = opts.commentId
+    ? { comment_id: opts.commentId }
+    : { id: opts.recipientId };
+
+  // Use Button Template when both buttonTitle & buttonUrl are provided; otherwise plain text
+  const messagePayload =
+    opts.buttonTitle && opts.buttonUrl
+      ? {
+          attachment: {
+            type: "template",
+            payload: {
+              template_type: "button",
+              text: opts.message,
+              buttons: [
+                {
+                  type: "web_url",
+                  url: opts.buttonUrl,
+                  title: opts.buttonTitle.slice(0, 20),
+                },
+              ],
+            },
+          },
+        }
+      : { text: opts.message };
+
+  const res = await fetch(`${IG_GRAPH_BASE}/me/messages`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${opts.accessToken}`,
+    },
+    body: JSON.stringify({
+      recipient,
+      message: messagePayload,
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(`Instagram DM send failed: ${JSON.stringify(data)}`);
+  }
+  return data;
+}
+
+export async function replyToInstagramComment(opts: {
+  accessToken: string;
+  commentId: string;
+  message: string;
+}): Promise<unknown> {
+  const params = new URLSearchParams({
+    message: opts.message,
+    access_token: opts.accessToken,
+  });
+  const res = await fetch(
+    `${IG_GRAPH_BASE}/${opts.commentId}/replies?${params.toString()}`,
+    { method: "POST" }
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(`Public comment reply failed: ${JSON.stringify(data)}`);
+  }
+  return data;
+}
