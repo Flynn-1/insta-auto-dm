@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import FlowComposer from "./FlowComposer";
 import PhoneSimulator from "./PhoneSimulator";
+import JellySelect from "@/components/ui/JellySelect";
 import type {
   AutomationRuleItem,
   DashboardStats,
@@ -261,19 +262,16 @@ export default function ReelStudio() {
 
         <div className="flex flex-wrap items-center gap-2">
           {accounts.length > 0 && (
-            <select
-              aria-label="Active Instagram account"
+            <JellySelect
+              ariaLabel="Active Instagram account"
               value={selectedAccountId}
-              onChange={(e) => setSelectedAccountId(e.target.value)}
-              className="hairline h-11 rounded-[10px] bg-surface px-3 text-sm font-medium text-ink focus:border-cobalt"
-            >
-              {accounts.map((acc) => (
-                <option key={acc.id} value={acc.id}>
-                  @{acc.username}
-                  {acc.igUserId.startsWith("demo_") ? " (Demo)" : ""}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedAccountId}
+              className="min-w-[190px]"
+              options={accounts.map((acc) => ({
+                value: acc.id,
+                label: `@${acc.username}${acc.igUserId.startsWith("demo_") ? " (Demo)" : ""}`,
+              }))}
+            />
           )}
           <button
             type="button"

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Play, RefreshCw, Send } from "lucide-react";
 import JellyTabs from "@/components/ui/JellyTabs";
+import JellySelect from "@/components/ui/JellySelect";
 import type { DmJobItem, IgAccount, TriggerType, WebhookLogItem } from "./types";
 
 type StatusFilter = "ALL" | "SENT" | "PENDING" | "FAILED";
@@ -159,19 +160,18 @@ export default function ActivityView() {
             >
               Account
             </label>
-            <select
+            <JellySelect
               id="act-sim-account"
               value={selectedAccountId}
-              onChange={(e) => setSelectedAccountId(e.target.value)}
-              className="hairline h-11 w-full rounded-[10px] bg-canvas/60 px-3 text-sm text-ink focus:border-cobalt"
-            >
-              {accounts.length === 0 && <option value="">No account</option>}
-              {accounts.map((acc) => (
-                <option key={acc.id} value={acc.id}>
-                  @{acc.username}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedAccountId}
+              placeholder="No account"
+              disabled={accounts.length === 0}
+              triggerClassName="bg-canvas/60 font-normal"
+              options={accounts.map((acc) => ({
+                value: acc.id,
+                label: `@${acc.username}`,
+              }))}
+            />
           </div>
 
           <div className="md:col-span-2">
@@ -181,16 +181,17 @@ export default function ActivityView() {
             >
               Event
             </label>
-            <select
+            <JellySelect
               id="act-sim-type"
               value={simType}
-              onChange={(e) => setSimType(e.target.value as TriggerType)}
-              className="hairline h-11 w-full rounded-[10px] bg-canvas/60 px-3 text-sm text-ink focus:border-cobalt"
-            >
-              <option value="COMMENT">Comment</option>
-              <option value="DM">DM</option>
-              <option value="STORY_REPLY">Story</option>
-            </select>
+              onChange={(v) => setSimType(v as TriggerType)}
+              triggerClassName="bg-canvas/60 font-normal"
+              options={[
+                { value: "COMMENT", label: "Comment" },
+                { value: "DM", label: "DM" },
+                { value: "STORY_REPLY", label: "Story" },
+              ]}
+            />
           </div>
 
           <div className="md:col-span-2">

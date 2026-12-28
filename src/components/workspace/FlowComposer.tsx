@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
 import JellyTabs from "@/components/ui/JellyTabs";
+import JellySelect from "@/components/ui/JellySelect";
 import type { MatchMode, TriggerType } from "./types";
 
 interface FlowComposerProps {
@@ -122,16 +123,17 @@ export default function FlowComposer({
               >
                 Trigger event
               </label>
-              <select
+              <JellySelect
                 id="flow-trigger"
                 value={triggerType}
-                onChange={(e) => setTriggerType(e.target.value as TriggerType)}
-                className="hairline h-11 w-full rounded-[10px] bg-canvas/60 px-3 text-sm text-ink focus:border-cobalt"
-              >
-                <option value="COMMENT">Comment on Post / Reel</option>
-                <option value="DM">Incoming Direct Message</option>
-                <option value="STORY_REPLY">Instagram Story Reply</option>
-              </select>
+                onChange={(v) => setTriggerType(v as TriggerType)}
+                triggerClassName="bg-canvas/60 font-normal"
+                options={[
+                  { value: "COMMENT", label: "Comment on Post / Reel" },
+                  { value: "DM", label: "Incoming Direct Message" },
+                  { value: "STORY_REPLY", label: "Instagram Story Reply" },
+                ]}
+              />
             </div>
           </div>
 
@@ -143,16 +145,17 @@ export default function FlowComposer({
               >
                 Match mode
               </label>
-              <select
+              <JellySelect
                 id="flow-match"
                 value={matchMode}
-                onChange={(e) => setMatchMode(e.target.value as MatchMode)}
-                className="hairline h-11 w-full rounded-[10px] bg-canvas/60 px-3 text-sm text-ink focus:border-cobalt"
-              >
-                <option value="CONTAINS">Contains</option>
-                <option value="EXACT">Exact match</option>
-                <option value="ANY">Any text</option>
-              </select>
+                onChange={(v) => setMatchMode(v as MatchMode)}
+                triggerClassName="bg-canvas/60 font-normal"
+                options={[
+                  { value: "CONTAINS", label: "Contains" },
+                  { value: "EXACT", label: "Exact match" },
+                  { value: "ANY", label: "Any text" },
+                ]}
+              />
             </div>
             <div className="sm:col-span-2">
               <label
