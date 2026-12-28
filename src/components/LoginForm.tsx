@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 
@@ -8,6 +8,8 @@ type AuthMode = "login" | "register";
 
 export default function LoginForm() {
   const router = useRouter();
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<AuthMode>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -19,6 +21,14 @@ export default function LoginForm() {
   const switchMode = (next: AuthMode) => {
     setMode(next);
     setError(null);
+    // Defer focus until after the target field enters the active tab order
+    window.requestAnimationFrame(() => {
+      if (next === "register") {
+        nameInputRef.current?.focus({ preventScroll: true });
+      } else {
+        emailInputRef.current?.focus({ preventScroll: true });
+      }
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -65,8 +75,8 @@ export default function LoginForm() {
   const errorId = "auth-form-error";
 
   return (
-    <div>
-      <div className="mb-7">
+    <div className="flex min-h-[430px] flex-col justify-start">
+      <div key={mode} className="animate-auth-fade mb-7">
         <h1 className="heading-balance text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-[28px]">
           {mode === "login" ? "Sign in" : "Create your account"}
         </h1>
@@ -81,39 +91,55 @@ export default function LoginForm() {
         <div
           id={errorId}
           role="alert"
-          className="mb-5 flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-3 text-sm text-[#991B1B]"
+          className="animate-auth-fade mb-5 flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-3 text-sm text-[#991B1B]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {mode === "register" && (
-          <div>
-            <label
-              htmlFor="auth-name"
-              className="mb-1.5 block text-sm font-medium text-ink"
+      <form onSubmit={handleSubmit} noValidate>
+        {/* Keep mounted for smooth grid-row accordion glide without vertical snap */}
+        <div
+          aria-hidden={mode !== "register"}
+          className={`grid transition-[grid-template-rows,opacity,margin] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            mode === "register"
+              ? "mb-4 grid-rows-[1fr] opacity-100"
+              : "pointer-events-none mb-0 grid-rows-[0fr] opacity-0"
+          }`}
+        >
+          <div className="-m-0.5 overflow-hidden p-0.5">
+            <div
+              className={`transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                mode === "register" ? "translate-y-0" : "-translate-y-1.5"
+              }`}
             >
-              Full name
-            </label>
-            <input
-              id="auth-name"
-              name="name"
-              type="text"
-              required
-              autoComplete="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              aria-invalid={Boolean(error && !name.trim())}
-              aria-describedby={error ? errorId : undefined}
-              placeholder="Alex Rivera"
-              className="hairline-border h-11 w-full rounded-lg bg-surface px-3.5 text-base text-ink placeholder:text-[#6B7280] focus:border-[#1D4ED8] sm:text-sm"
-            />
+              <label
+                htmlFor="auth-name"
+                className="mb-1.5 block text-sm font-medium text-ink"
+              >
+                Full name
+              </label>
+              <input
+                ref={nameInputRef}
+                id="auth-name"
+                name="name"
+                type="text"
+                required={mode === "register"}
+                tabIndex={mode === "register" ? 0 : -1}
+                autoComplete="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-invalid={Boolean(error && mode === "register" && !name.trim())}
+                aria-describedby={error && mode === "register" ? errorId : undefined}
+                placeholder="Alex Rivera"
+                className="hairline-border h-11 w-full rounded-lg bg-surface px-3.5 text-base text-ink placeholder:text-[#6B7280] focus:border-[#1D4ED8] sm:text-sm"
+              />
+            </div>
           </div>
-        )}
+        </div>
 
-        <div>
+        <div className="mb-4">
           <label
             htmlFor="auth-email"
             className="mb-1.5 block text-sm font-medium text-ink"
@@ -121,6 +147,7 @@ export default function LoginForm() {
             Email
           </label>
           <input
+            ref={emailInputRef}
             id="auth-email"
             name="email"
             type="email"
@@ -137,7 +164,7 @@ export default function LoginForm() {
           />
         </div>
 
-        <div>
+        <div className="mb-4">
           <label
             htmlFor="auth-password"
             className="mb-1.5 block text-sm font-medium text-ink"
@@ -181,7 +208,7 @@ export default function LoginForm() {
         <button
           type="submit"
           disabled={submitting}
-          className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#111827] px-5 text-sm font-semibold text-white transition hover:bg-[#1F2937] active:scale-[0.98] disabled:opacity-60"
+          className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#111827] px-5 text-sm font-semibold text-white transition duration-150 hover:bg-[#1F2937] active:scale-[0.97] disabled:opacity-60"
         >
           {submitting ? (
             <>
@@ -196,14 +223,14 @@ export default function LoginForm() {
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-muted">
+      <p className="mt-4 text-center text-sm text-muted">
         {mode === "login" ? (
           <>
             Don&apos;t have an account?{" "}
             <button
               type="button"
               onClick={() => switchMode("register")}
-              className="inline-flex min-h-[44px] items-center px-1 font-semibold text-[#1D4ED8] hover:underline"
+              className="inline-flex min-h-[44px] items-center px-1 font-semibold text-[#1D4ED8] underline-offset-4 transition-colors hover:underline"
             >
               Sign up
             </button>
@@ -214,7 +241,7 @@ export default function LoginForm() {
             <button
               type="button"
               onClick={() => switchMode("login")}
-              className="inline-flex min-h-[44px] items-center px-1 font-semibold text-[#1D4ED8] hover:underline"
+              className="inline-flex min-h-[44px] items-center px-1 font-semibold text-[#1D4ED8] underline-offset-4 transition-colors hover:underline"
             >
               Sign in
             </button>
