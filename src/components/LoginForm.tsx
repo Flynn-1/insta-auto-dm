@@ -73,7 +73,7 @@ export default function LoginForm() {
         <p className="mt-1.5 text-sm text-muted">
           {mode === "login"
             ? "Sign in to manage your Instagram automations and logs."
-            : "Set up an owner login for your AutoDM Studio dashboard."}
+            : "Start automating your Instagram comments and DMs in minutes."}
         </p>
       </div>
 
@@ -212,7 +212,7 @@ export default function LoginForm() {
           </div>
           {mode === "register" && (
             <p className="mt-1.5 text-xs text-muted">
-              Use at least 8 characters. Stored securely with scrypt hashing.
+              Use at least 8 characters.
             </p>
           )}
         </div>
