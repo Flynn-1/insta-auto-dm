@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 
 type AuthMode = "login" | "register";
 
@@ -65,55 +65,23 @@ export default function LoginForm() {
   const errorId = "auth-form-error";
 
   return (
-    <div className="hairline-border card-elevation rounded-2xl bg-surface p-6 sm:p-8">
-      <div className="mb-6">
-        <h2 className="heading-balance font-serif text-3xl leading-tight tracking-[-0.015em] text-ink">
-          {mode === "login" ? "Welcome back" : "Create your workspace"}
-        </h2>
-        <p className="mt-1.5 text-sm text-muted">
+    <div>
+      <div className="mb-7">
+        <h1 className="heading-balance text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-[28px]">
+          {mode === "login" ? "Sign in" : "Create your account"}
+        </h1>
+        <p className="mt-2 text-sm text-muted">
           {mode === "login"
-            ? "Sign in to manage your Instagram automations and logs."
-            : "Set up an owner login for your AutoDM Studio dashboard."}
+            ? "Welcome back. Enter your details to continue."
+            : "Start automating your Instagram replies in minutes."}
         </p>
-      </div>
-
-      {/* Concentric outer 12px / padding 4px -> inner 8px */}
-      <div
-        role="tablist"
-        aria-label="Authentication mode"
-        className="mb-6 grid grid-cols-2 rounded-xl bg-sidebar p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "login"}
-          onClick={() => switchMode("login")}
-          className={`min-h-[44px] whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition active:scale-[0.98] ${mode === "login"
-            ? "bg-surface text-ink shadow-sm"
-            : "text-muted hover:text-ink"
-            }`}
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "register"}
-          onClick={() => switchMode("register")}
-          className={`min-h-[44px] whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition active:scale-[0.98] ${mode === "register"
-            ? "bg-surface text-ink shadow-sm"
-            : "text-muted hover:text-ink"
-            }`}
-        >
-          Create account
-        </button>
       </div>
 
       {error && (
         <div
           id={errorId}
           role="alert"
-          className="mb-5 flex items-start gap-2.5 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-3 text-sm text-[#991B1B]"
+          className="mb-5 flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-3 text-sm text-[#991B1B]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
@@ -140,7 +108,7 @@ export default function LoginForm() {
               aria-invalid={Boolean(error && !name.trim())}
               aria-describedby={error ? errorId : undefined}
               placeholder="Smit Mandaliya"
-              className="hairline-border h-11 w-full rounded-[10px] bg-surface px-3.5 text-sm text-ink placeholder:text-stone-400 focus:border-accent"
+              className="hairline-border h-11 w-full rounded-lg bg-surface px-3.5 text-base text-ink placeholder:text-[#6B7280] focus:border-[#1D4ED8] sm:text-sm"
             />
           </div>
         )}
@@ -150,7 +118,7 @@ export default function LoginForm() {
             htmlFor="auth-email"
             className="mb-1.5 block text-sm font-medium text-ink"
           >
-            Email address
+            Email
           </label>
           <input
             id="auth-email"
@@ -165,7 +133,7 @@ export default function LoginForm() {
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
             placeholder="you@yourdomain.com"
-            className="hairline-border h-11 w-full rounded-[10px] bg-surface px-3.5 text-sm text-ink placeholder:text-stone-400 focus:border-accent"
+            className="hairline-border h-11 w-full rounded-lg bg-surface px-3.5 text-base text-ink placeholder:text-[#6B7280] focus:border-[#1D4ED8] sm:text-sm"
           />
         </div>
 
@@ -193,13 +161,13 @@ export default function LoginForm() {
               placeholder={
                 mode === "login" ? "Enter your password" : "Minimum 8 characters"
               }
-              className="hairline-border h-11 w-full rounded-[10px] bg-surface pl-3.5 pr-12 text-sm text-ink placeholder:text-stone-400 focus:border-accent"
+              className="hairline-border h-11 w-full rounded-lg bg-surface pl-3.5 pr-12 text-base text-ink placeholder:text-[#6B7280] focus:border-[#1D4ED8] sm:text-sm"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[10px] text-muted transition hover:text-ink"
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-muted transition hover:text-ink"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -210,7 +178,7 @@ export default function LoginForm() {
           </div>
           {mode === "register" && (
             <p className="mt-1.5 text-xs text-muted">
-              Use at least 8 characters. Stored securely with scrypt hashing.
+              Use at least 8 characters.
             </p>
           )}
         </div>
@@ -218,21 +186,46 @@ export default function LoginForm() {
         <button
           type="submit"
           disabled={submitting}
-          className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-accent px-5 text-sm font-semibold text-white transition hover:bg-accent-hover active:scale-[0.98] disabled:opacity-60"
+          className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#111827] px-5 text-sm font-semibold text-white transition hover:bg-[#1F2937] active:scale-[0.98] disabled:opacity-60"
         >
           {submitting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               {mode === "login" ? "Signing in..." : "Creating account..."}
             </>
+          ) : mode === "login" ? (
+            "Sign in"
           ) : (
-            <>
-              {mode === "login" ? "Sign in" : "Create account"}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </>
+            "Create account"
           )}
         </button>
       </form>
+
+      <p className="mt-6 text-center text-sm text-muted">
+        {mode === "login" ? (
+          <>
+            Don&apos;t have an account?{" "}
+            <button
+              type="button"
+              onClick={() => switchMode("register")}
+              className="inline-flex min-h-[44px] items-center px-1 font-semibold text-[#1D4ED8] hover:underline"
+            >
+              Sign up
+            </button>
+          </>
+        ) : (
+          <>
+            Already have an account?{" "}
+            <button
+              type="button"
+              onClick={() => switchMode("login")}
+              className="inline-flex min-h-[44px] items-center px-1 font-semibold text-[#1D4ED8] hover:underline"
+            >
+              Sign in
+            </button>
+          </>
+        )}
+      </p>
     </div>
   );
 }
