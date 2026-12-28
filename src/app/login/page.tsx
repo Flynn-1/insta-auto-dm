@@ -14,7 +14,7 @@ export default async function LoginPage() {
     <div className="grid min-h-[100svh] lg:grid-cols-2">
       {/* Left auth column */}
       <main className="flex flex-col justify-between bg-surface px-6 py-8 sm:px-12 lg:px-16">
-        <div className="flex items-center gap-2.5">
+        <div className="flex h-8 items-center gap-2.5">
           <img
             src="/logo.png"
             alt="AutoDM Studio logo"
@@ -31,57 +31,46 @@ export default async function LoginPage() {
           <LoginForm />
         </div>
 
-        <p className="text-xs text-muted">
-          Official Meta Instagram API · Protected session
-        </p>
+        <p className="text-xs text-muted">&copy; 2026 AutoDM Studio</p>
       </main>
 
-      {/* Right calm statement panel */}
-      <aside className="subtle-grid-bg hidden border-l border-black/[0.08] bg-[#F3F4F6] p-12 lg:flex lg:flex-col lg:justify-between xl:p-16">
-        <div>
-          <span className="hairline-border inline-flex items-center rounded-full bg-surface px-3 py-1 text-xs font-medium text-muted">
-            Instagram Automation
-          </span>
+      {/* Right dark contrast statement panel */}
+      <aside className="subtle-grid-dark hidden bg-[#0F1115] px-12 py-8 text-white lg:flex lg:flex-col lg:justify-between xl:px-16">
+        <div className="flex h-8 items-center gap-2 text-xs font-medium text-[#A1A1AA]">
+          <span
+            aria-hidden="true"
+            className="h-1.5 w-1.5 rounded-full bg-[#4ADE80]"
+          />
+          <span>Official Meta Instagram API</span>
         </div>
 
         <div className="max-w-md">
-          <div className="hairline-border card-elevation inline-flex rounded-2xl bg-surface p-3">
-            <img
-              src="/logo.png"
-              alt=""
-              width={56}
-              height={56}
-              aria-hidden="true"
-              className="h-14 w-14 object-contain"
-            />
-          </div>
-
-          <h2 className="heading-balance mt-6 text-[clamp(1.65rem,2.4vw,2.15rem)] font-semibold leading-[1.2] tracking-[-0.025em] text-ink">
+          <h2 className="heading-balance text-[clamp(1.85rem,2.6vw,2.4rem)] font-semibold leading-[1.15] tracking-[-0.025em] text-white">
             Reply to every Instagram comment and Story automatically.
           </h2>
-          <p className="mt-3 text-[15px] leading-relaxed text-muted">
+          <p className="mt-4 text-[15px] leading-relaxed text-[#A1A1AA]">
             Connect your Instagram Business or Creator account once, set your
             keyword triggers, and deliver links straight to DMs.
           </p>
 
-          <div className="hairline-border card-elevation mt-8 divide-y divide-black/[0.07] rounded-xl bg-surface px-4">
+          <div className="mt-8 divide-y divide-white/[0.08] rounded-xl border border-white/10 bg-[#171A21] px-5">
             <div className="flex items-center justify-between gap-4 py-3.5 text-sm">
-              <span className="text-muted">Trigger</span>
-              <span className="font-medium text-ink">
+              <span className="text-[#A1A1AA]">Trigger</span>
+              <span className="font-medium text-white">
                 Comment contains &quot;LINK&quot;
               </span>
             </div>
             <div className="flex items-center justify-between gap-4 py-3.5 text-sm">
-              <span className="text-muted">Action</span>
-              <span className="font-medium text-ink">
+              <span className="text-[#A1A1AA]">Action</span>
+              <span className="font-medium text-white">
                 Send private DM with button link
               </span>
             </div>
           </div>
         </div>
 
-        <p className="text-xs text-muted">
-          Official Meta OAuth · Zero password sharing
+        <p className="text-xs text-[#A1A1AA]">
+          Zero password sharing · Official Meta OAuth
         </p>
       </aside>
     </div>
