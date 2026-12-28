@@ -1,54 +1,74 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Lock, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Database,
+  Lock,
+  RefreshCw,
+  ShieldCheck,
+  Webhook,
+  Zap,
+} from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
-import BrandLogo from "@/components/BrandLogo";
+import SiteNavbar from "@/components/landing/SiteNavbar";
 import LandingHeroDemo from "@/components/landing/LandingHeroDemo";
 import SiteFooter from "@/components/landing/SiteFooter";
 
 export const dynamic = "force-dynamic";
 
-const STEPS = [
+const PROOF_METRICS = [
+  { value: "< 400 ms", label: "Webhook ack" },
+  { value: "AES-256", label: "Token vault" },
+  { value: "0%", label: "Per-DM fee" },
+];
+
+const PIPELINE_STEPS = [
   {
-    num: "01",
-    title: "Pick a Reel or Post",
-    body: "Browse your connected Instagram media inside a visual grid and attach rules to one Reel, specific posts, Stories, or every incoming DM.",
+    step: "01",
+    title: "Webhook ingest",
+    detail:
+      "Meta posts signed comment, Story reply, and DM events to /api/webhook where X-Hub-Signature-256 is verified immediately.",
+    icon: Webhook,
   },
   {
-    num: "02",
-    title: "Build a 3-step flow",
-    body: "Choose trigger keywords, craft your Private Reply with a clickable CTA button, and test it live inside the interactive phone simulator.",
+    step: "02",
+    title: "Rule & dedup engine",
+    detail:
+      "Active MySQL rules match exact or partial keywords against the target Reel while unique event keys prevent duplicate replies.",
+    icon: Database,
   },
   {
-    num: "03",
-    title: "Meta delivers 24/7",
-    body: "Signed webhooks hit your own Hostinger Node.js server, deduplicate repeated comments, and queue retries in MySQL via Cron.",
+    step: "03",
+    title: "Private reply & Cron retry",
+    detail:
+      "Sends your Private Reply and CTA link via Meta Graph API, while /api/cron/process retries spikes and refreshes 60-day tokens.",
+    icon: RefreshCw,
   },
 ];
 
-const PLATFORM_POINTS = [
+const PLATFORM_SPECS = [
   {
     title: "Official Instagram Login OAuth",
     detail:
-      "Connect Creator or Business accounts without sharing your Instagram password or risking browser-bot bans.",
+      "Authenticate Creator or Business accounts directly through Meta with zero password sharing or risky browser automation.",
     icon: ShieldCheck,
   },
   {
-    title: "AES-256-GCM token encryption",
+    title: "Encrypted credential storage",
     detail:
-      "Long-lived 60-day access tokens are encrypted before hitting MySQL and refreshed automatically by your cron endpoint.",
+      "Long-lived tokens are encrypted with AES-256-GCM before storage in MySQL and never exposed to client-side scripts.",
     icon: Lock,
   },
   {
-    title: "MySQL retry queue (no daemon needed)",
+    title: "Hostinger-native architecture",
     detail:
-      "Built for Hostinger Unlimited plans using /api/cron/process — zero always-running Redis workers or VPS upgrades required.",
-    icon: RefreshCw,
+      "Runs cleanly as a single Next.js + MySQL app using scheduled Cron jobs — no Redis daemon or separate VPS required to launch.",
+    icon: Zap,
   },
   {
-    title: "Zero per-DM platform fees",
+    title: "Full data ownership",
     detail:
-      "Own your automation rules, contact logs, and dashboard login with no monthly subscriber tiers eating your margin.",
-    icon: CheckCircle2,
+      "Every automation rule, contact record, delivery status, and raw webhook log stays inside your own database.",
+    icon: Database,
   },
 ];
 
@@ -56,177 +76,159 @@ export default async function LandingPage() {
   const user = await getCurrentUser();
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
-      {/* Sticky navbar */}
-      <header className="sticky top-0 z-10 border-b border-black/[0.08] bg-canvas/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-5 md:px-8">
-          <Link
-            href="/"
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-2.5"
-          >
-            <BrandLogo size={36} />
-            <span className="font-display text-base font-semibold tracking-tight text-ink">
-              AutoDM Studio
-            </span>
-          </Link>
-
-          <nav
-            aria-label="Main navigation"
-            className="hidden items-center gap-6 text-sm font-medium text-muted md:flex"
-          >
-            <a
-              href="#how-it-works"
-              className="whitespace-nowrap transition hover:text-ink"
-            >
-              How it works
-            </a>
-            <a
-              href="#platform"
-              className="whitespace-nowrap transition hover:text-ink"
-            >
-              Platform
-            </a>
-            <Link
-              href="/dashboard/setup"
-              className="whitespace-nowrap transition hover:text-ink"
-            >
-              Setup guide
-            </Link>
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {!user && (
-              <Link
-                href="/login"
-                className="hidden min-h-[44px] items-center whitespace-nowrap rounded-[10px] px-3 text-sm font-medium text-ink transition hover:bg-rail sm:inline-flex"
-              >
-                Sign in
-              </Link>
-            )}
-            <Link
-              href={user ? "/dashboard" : "/login"}
-              className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-cobalt px-4 text-sm font-semibold text-white transition hover:bg-cobalt-hover active:scale-[0.98]"
-            >
-              {user ? "Open Studio" : "Get started"}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#090B0F] text-[#F5F7FA] selection:bg-[#38BDF8]/30 selection:text-white">
+      <SiteNavbar isSignedIn={Boolean(user)} />
 
       <main>
-        {/* Split 2-column hero sized for 1280x720 */}
-        <section className="mx-auto max-w-[1200px] px-5 pb-16 pt-12 md:px-8 md:pb-24 md:pt-16">
-          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
-            <div className="lg:col-span-7">
-              <p className="text-sm font-semibold text-cobalt">
-                Self-hosted Instagram Auto-DM
-              </p>
-              <h1 className="heading-balance mt-3 font-display text-[clamp(2.35rem,5vw,3.9rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-ink">
-                Reply to every Reel comment in under a second.
-              </h1>
-              <p className="mt-5 max-w-[54ch] text-base leading-relaxed text-muted sm:text-lg">
-                Pick a Reel, set your keyword trigger, and deliver links
-                automatically through Meta&apos;s official API — running right
-                on your own Hostinger hosting and MySQL database.
-              </p>
+        {/* Hero section */}
+        <section
+          id="live-demo"
+          className="relative overflow-hidden border-b border-white/[0.08]"
+        >
+          <div
+            aria-hidden="true"
+            className="saas-grid-bg pointer-events-none absolute inset-0"
+          />
+          <div className="relative mx-auto max-w-[1240px] px-5 pb-16 pt-12 md:px-8 md:pb-24 md:pt-16">
+            <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+              <div className="lg:col-span-6">
+                <p className="font-mono text-xs font-medium uppercase tracking-wider text-[#38BDF8]">
+                  Meta Graph API v22 · Self-Hosted
+                </p>
+                <h1 className="heading-balance mt-4 font-display text-[clamp(2.35rem,4.8vw,3.8rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-[#F5F7FA]">
+                  Automate every Instagram comment into a live DM.
+                </h1>
+                <p className="mt-5 max-w-[52ch] text-base leading-relaxed text-[#94A3B8] sm:text-lg">
+                  Ship Comment-to-DM, Story reply, and keyword flows on your own
+                  Next.js + MySQL stack — zero platform taxes, official OAuth
+                  security, and real-time webhook visibility.
+                </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link
-                  href={user ? "/dashboard" : "/login"}
-                  className="inline-flex min-h-[50px] items-center justify-center gap-2 whitespace-nowrap rounded-[12px] bg-cobalt px-6 text-sm font-semibold text-white transition hover:bg-cobalt-hover active:scale-[0.98]"
-                >
-                  {user ? "Open Reel Studio" : "Launch your studio"}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <a
-                  href="#how-it-works"
-                  className="hairline inline-flex min-h-[50px] items-center justify-center whitespace-nowrap rounded-[12px] bg-surface px-6 text-sm font-semibold text-ink transition hover:bg-surface-hover active:scale-[0.98]"
-                >
-                  See how it works
-                </a>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <Link
+                    href={user ? "/dashboard" : "/login"}
+                    className="inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#38BDF8] px-6 text-sm font-semibold text-[#090B0F] transition hover:bg-[#7DD3FC] active:scale-[0.98]"
+                  >
+                    {user ? "Open Reel Studio" : "Start free"}
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                  <a
+                    href="#architecture"
+                    className="inline-flex min-h-[48px] items-center justify-center whitespace-nowrap rounded-xl border border-white/[0.14] bg-[#11141B] px-6 text-sm font-semibold text-[#F5F7FA] transition hover:bg-[#181C26] active:scale-[0.98]"
+                  >
+                    View architecture
+                  </a>
+                </div>
+
+                {/* Hairline technical proof strip */}
+                <dl className="mt-10 grid max-w-md grid-cols-3 divide-x divide-white/[0.1] border-y border-white/[0.1]">
+                  {PROOF_METRICS.map((metric) => (
+                    <div key={metric.label} className="px-3 py-3.5 first:pl-0">
+                      <dt className="text-[11px] font-medium text-[#94A3B8]">
+                        {metric.label}
+                      </dt>
+                      <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#F5F7FA] sm:text-base">
+                        {metric.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
-            </div>
 
-            <div className="lg:col-span-5">
-              <LandingHeroDemo />
+              <div className="lg:col-span-6">
+                <LandingHeroDemo />
+              </div>
             </div>
           </div>
         </section>
 
-        {/* How it works — clean numbered editorial flow */}
+        {/* Architecture pipeline */}
         <section
-          id="how-it-works"
-          className="border-t border-black/[0.08] bg-surface py-16 md:py-24"
+          id="architecture"
+          className="border-b border-white/[0.08] bg-[#0D1017] py-16 md:py-24"
         >
-          <div className="mx-auto max-w-[1200px] px-5 md:px-8">
+          <div className="mx-auto max-w-[1240px] px-5 md:px-8">
             <div className="max-w-2xl">
-              <h2 className="heading-balance font-display text-[clamp(1.75rem,3vw,2.5rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-ink">
-                Built around Reels, not messy flowchart builders.
-              </h2>
-              <p className="mt-3 text-base text-muted">
-                Go from a new Reel to a live, tested DM automation in three
-                focused steps.
+              <p className="font-mono text-xs font-medium uppercase tracking-wider text-[#38BDF8]">
+                Execution pipeline
               </p>
+              <h2 className="heading-balance mt-3 font-display text-[clamp(1.75rem,3vw,2.5rem)] font-semibold leading-[1.14] tracking-[-0.02em] text-[#F5F7FA]">
+                Built for viral spikes and clean observability.
+              </h2>
             </div>
 
-            <ol className="mt-12 grid gap-10 border-t border-black/[0.08] pt-10 md:grid-cols-3 md:gap-8">
-              {STEPS.map((item) => (
-                <li key={item.num} className="space-y-3">
-                  <span className="font-mono text-xs font-medium tabular-nums text-cobalt">
-                    STEP {item.num}
-                  </span>
-                  <h3 className="font-display text-xl font-semibold tracking-tight text-ink">
-                    {item.title}
-                  </h3>
-                  <p className="max-w-[38ch] text-sm leading-relaxed text-muted">
-                    {item.body}
-                  </p>
-                </li>
-              ))}
+            <ol className="mt-12 grid gap-6 md:grid-cols-3">
+              {PIPELINE_STEPS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li
+                    key={item.step}
+                    className="rounded-2xl border border-white/[0.08] bg-[#11141B] p-6"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs font-semibold tabular-nums text-[#38BDF8]">
+                        STEP {item.step}
+                      </span>
+                      <Icon
+                        className="h-4 w-4 text-[#94A3B8]"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <h3 className="mt-5 font-display text-lg font-semibold tracking-tight text-[#F5F7FA]">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
+                      {item.detail}
+                    </p>
+                  </li>
+                );
+              })}
             </ol>
           </div>
         </section>
 
-        {/* Platform ledger */}
-        <section id="platform" className="border-t border-black/[0.08] py-16 md:py-24">
-          <div className="mx-auto max-w-[1200px] px-5 md:px-8">
+        {/* Platform spec ledger */}
+        <section id="platform" className="py-16 md:py-24">
+          <div className="mx-auto max-w-[1240px] px-5 md:px-8">
             <div className="grid gap-12 lg:grid-cols-12">
               <div className="lg:col-span-5">
-                <h2 className="heading-balance font-display text-[clamp(1.75rem,3vw,2.5rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-ink">
-                  Official API compliance on your own infrastructure.
+                <p className="font-mono text-xs font-medium uppercase tracking-wider text-[#38BDF8]">
+                  Infrastructure
+                </p>
+                <h2 className="heading-balance mt-3 font-display text-[clamp(1.75rem,3vw,2.5rem)] font-semibold leading-[1.14] tracking-[-0.02em] text-[#F5F7FA]">
+                  SaaS polish with self-hosted control.
                 </h2>
-                <p className="mt-4 max-w-[44ch] text-base leading-relaxed text-muted">
-                  Everything runs inside a single Next.js + MySQL app tuned for
-                  shared Node.js hosting and Cron jobs — ready for your personal
-                  account or future SaaS launch.
+                <p className="mt-4 max-w-[44ch] text-base leading-relaxed text-[#94A3B8]">
+                  Deploy directly on Hostinger Unlimited with Git + SSH, secure
+                  your webhooks with Meta HMAC verification, and manage every
+                  automation from one workspace.
                 </p>
                 <div className="mt-7">
                   <Link
                     href={user ? "/dashboard" : "/login"}
-                    className="inline-flex min-h-[46px] items-center gap-2 whitespace-nowrap rounded-[10px] bg-ink px-5 text-sm font-semibold text-canvas transition hover:bg-stone-800 active:scale-[0.98]"
+                    className="inline-flex min-h-[46px] items-center gap-2 whitespace-nowrap rounded-xl bg-[#0369A1] px-5 text-sm font-semibold text-white transition hover:bg-[#0284C7] active:scale-[0.98]"
                   >
-                    {user ? "Go to dashboard" : "Create owner account"}
+                    {user ? "Open Dashboard" : "Create owner account"}
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </div>
               </div>
 
-              <div className="divide-y divide-black/[0.09] border-y border-black/[0.09] lg:col-span-7">
-                {PLATFORM_POINTS.map((point) => {
-                  const Icon = point.icon;
+              <div className="divide-y divide-white/[0.08] border-y border-white/[0.08] lg:col-span-7">
+                {PLATFORM_SPECS.map((spec) => {
+                  const Icon = spec.icon;
                   return (
-                    <div key={point.title} className="flex gap-4 py-5">
+                    <div key={spec.title} className="flex gap-4 py-5">
                       <Icon
-                        className="mt-0.5 h-5 w-5 shrink-0 text-cobalt"
+                        className="mt-0.5 h-5 w-5 shrink-0 text-[#38BDF8]"
                         aria-hidden="true"
                       />
                       <div>
-                        <h3 className="text-sm font-semibold text-ink">
-                          {point.title}
+                        <h3 className="text-sm font-semibold text-[#F5F7FA]">
+                          {spec.title}
                         </h3>
-                        <p className="mt-1 text-sm leading-relaxed text-muted">
-                          {point.detail}
+                        <p className="mt-1 text-sm leading-relaxed text-[#94A3B8]">
+                          {spec.detail}
                         </p>
                       </div>
                     </div>

@@ -1,234 +1,192 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Film, Link2, MessageCircle, Send } from "lucide-react";
+import { CheckCircle2, CornerDownRight, Link2, Send, Terminal } from "lucide-react";
 
-interface DemoEntry {
-  id: string;
-  user: string;
-  text: string;
+const QUICK_KEYWORDS = ["LINK", "GUIDE", "PRICING"];
+
+interface EventRun {
+  comment: string;
+  keyword: string | null;
   matched: boolean;
+  latencyMs: number;
 }
 
-const QUICK_CHIPS = ["LINK", "GUIDE", "Send it please"];
-
 export default function LandingHeroDemo() {
-  const [view, setView] = useState<"reel" | "dm">("reel");
   const [draft, setDraft] = useState("");
-  const [entries, setEntries] = useState<DemoEntry[]>([
-    {
-      id: "seed-1",
-      user: "maya_designs",
-      text: "LINK please!",
-      matched: true,
-    },
-  ]);
+  const [run, setRun] = useState<EventRun>({
+    comment: "LINK please!",
+    keyword: "link",
+    matched: true,
+    latencyMs: 142,
+  });
 
-  const submitComment = (raw: string) => {
+  const executeTest = (raw: string) => {
     const clean = raw.trim();
     if (!clean) return;
     const lower = clean.toLowerCase();
-    const matched =
-      lower.includes("link") ||
-      lower.includes("guide") ||
-      lower.includes("send");
-
-    setEntries((prev) => [
-      ...prev.slice(-2),
-      {
-        id: `${Date.now()}`,
-        user: "you_preview",
-        text: clean,
-        matched,
-      },
-    ]);
+    const hit = ["link", "guide", "pricing", "send"].find((kw) =>
+      lower.includes(kw)
+    );
+    setRun({
+      comment: clean,
+      keyword: hit || null,
+      matched: Boolean(hit),
+      latencyMs: hit ? 118 + (clean.length % 49) : 64,
+    });
     setDraft("");
-    if (matched) {
-      setView("dm");
-    }
   };
 
-  const latestMatch = [...entries].reverse().find((e) => e.matched);
-
   return (
-    <div className="hairline card-shadow mx-auto w-full max-w-[390px] rounded-[24px] bg-surface p-3">
-      {/* Inner concentric radius: 24 - 12 = 12px */}
-      <div className="overflow-hidden rounded-[14px] bg-canvas">
-        {/* Top segmented view switcher */}
-        <div
-          role="tablist"
-          aria-label="Preview view"
-          className="grid grid-cols-2 border-b border-black/[0.08] bg-rail p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "reel"}
-            onClick={() => setView("reel")}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition ${
-              view === "reel"
-                ? "bg-surface text-ink shadow-sm"
-                : "text-muted hover:text-ink"
-            }`}
-          >
-            <Film className="h-3.5 w-3.5" aria-hidden="true" />
-            Reel comments
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "dm"}
-            onClick={() => setView("dm")}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition ${
-              view === "dm"
-                ? "bg-surface text-ink shadow-sm"
-                : "text-muted hover:text-ink"
-            }`}
-          >
-            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            DM delivered
-            {latestMatch && (
-              <span className="h-2 w-2 rounded-full bg-mint" aria-hidden="true" />
-            )}
-          </button>
+    <div className="relative mx-auto w-full max-w-[540px]">
+      {/* Subtle single focal radial tint behind console */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-6 -z-10 rounded-[32px]"
+        style={{
+          background:
+            "radial-gradient(60% 60% at 50% 45%, rgba(56, 189, 248, 0.14), transparent 72%)",
+        }}
+      />
+
+      <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#11141B] shadow-2xl shadow-black/50">
+        {/* Console window bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#181C26] px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2 text-xs">
+            <Terminal className="h-3.5 w-3.5 shrink-0 text-[#38BDF8]" aria-hidden="true" />
+            <code className="font-mono-code truncate font-medium text-[#F5F7FA]">
+              POST /api/webhook
+            </code>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums">
+            <span className="rounded-md bg-[#15803D]/20 px-2 py-0.5 font-semibold text-[#86EFAC]">
+              200 OK
+            </span>
+            <span className="text-[#94A3B8]">{run.latencyMs} ms</span>
+          </div>
         </div>
 
-        {view === "reel" ? (
-          <div className="space-y-3 p-4">
-            {/* Reel frame preview */}
-            <div className="relative overflow-hidden rounded-xl bg-ink p-4 text-canvas">
-              <div className="flex items-center justify-between text-[11px] text-stone-300">
-                <span className="font-semibold text-canvas">@studio_creator</span>
-                <span className="font-mono uppercase">Reel</span>
-              </div>
-              <p className="mt-6 font-display text-lg font-semibold leading-snug">
-                Comment &ldquo;LINK&rdquo; for my free Notion Creator Kit.
-              </p>
-              <p className="mt-1.5 text-xs text-stone-400">
-                Rule active: contains link, guide, send
-              </p>
-            </div>
-
-            {/* Live comment thread */}
-            <ul className="space-y-2.5 text-xs" aria-live="polite">
-              {entries.map((entry) => (
-                <li key={entry.id} className="space-y-1">
-                  <p className="text-ink">
-                    <span className="font-semibold">@{entry.user}</span>{" "}
-                    {entry.text}
-                  </p>
-                  {entry.matched ? (
-                    <p className="pl-3 text-muted">
-                      <span className="font-semibold text-ink">
-                        @studio_creator
-                      </span>{" "}
-                      Just sent it to your DMs!
-                    </p>
-                  ) : (
-                    <p className="pl-3 text-muted">
-                      No rule keyword matched.
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-
-            {/* Quick chips */}
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {QUICK_CHIPS.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => submitComment(chip)}
-                  className="hairline min-h-[34px] rounded-full bg-surface px-3 text-xs font-medium text-ink transition hover:bg-surface-hover active:scale-[0.98]"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
-
-            {/* Interactive comment input */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                submitComment(draft);
-              }}
-              className="flex items-center gap-2 pt-1"
-            >
-              <label htmlFor="hero-demo-comment" className="sr-only">
-                Test comment
-              </label>
-              <input
-                id="hero-demo-comment"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Type a comment..."
-                className="hairline h-11 min-w-0 flex-1 rounded-[10px] bg-surface px-3 text-sm text-ink placeholder:text-stone-400 focus:border-cobalt"
-              />
-              <button
-                type="submit"
-                aria-label="Send test comment"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-cobalt text-white transition hover:bg-cobalt-hover active:scale-[0.98]"
-              >
-                <Send className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </form>
+        {/* Pane 1: Incoming comment & rule evaluation */}
+        <div className="space-y-4 border-b border-white/[0.08] p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[#F5F7FA]">
+              1. Incoming comment trigger
+            </span>
+            <span className="font-mono text-[11px] text-[#94A3B8]">
+              Reel · @studio_creator
+            </span>
           </div>
-        ) : (
-          <div className="space-y-4 p-4">
-            <div className="flex items-center justify-between border-b border-black/[0.08] pb-3">
-              <div className="flex items-center gap-2.5">
-                <div
-                  aria-hidden="true"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-semibold text-canvas"
-                >
-                  S
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-ink">
-                    @studio_creator
-                  </p>
-                  <p className="text-[11px] text-muted">Automated reply</p>
-                </div>
-              </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-mint-soft px-2.5 py-1 text-[11px] font-semibold text-mint">
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {QUICK_KEYWORDS.map((kw) => (
+              <button
+                key={kw}
+                type="button"
+                onClick={() => executeTest(kw)}
+                className="min-h-[34px] rounded-lg border border-white/[0.1] bg-[#181C26] px-3 font-mono text-xs font-medium text-[#E2E8F0] transition hover:border-[#38BDF8]/50 hover:text-white active:scale-[0.98]"
+              >
+                {kw}
+              </button>
+            ))}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              executeTest(draft);
+            }}
+            className="flex items-center gap-2"
+          >
+            <label htmlFor="saas-hero-comment" className="sr-only">
+              Type a test Instagram comment
+            </label>
+            <input
+              id="saas-hero-comment"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Try any comment (e.g. Send the link!)"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#090B0F] px-3.5 text-sm text-[#F5F7FA] placeholder:text-[#64748B] focus:border-[#38BDF8]"
+            />
+            <button
+              type="submit"
+              aria-label="Run webhook simulation"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#38BDF8] text-[#090B0F] transition hover:bg-[#7DD3FC] active:scale-[0.98]"
+            >
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </form>
+
+          {/* Event trace readout */}
+          <div className="rounded-xl border border-white/[0.07] bg-[#090B0F] px-3.5 py-3 font-mono text-[11px] leading-relaxed">
+            <p className="text-[#94A3B8]">
+              comment:{" "}
+              <span className="text-[#F5F7FA]">&ldquo;{run.comment}&rdquo;</span>
+            </p>
+            <p className="mt-1 text-[#94A3B8]">
+              event: <span className="text-[#E2E8F0]">comments</span> · match:{" "}
+              {run.matched ? (
+                <span className="text-[#86EFAC]">
+                  CONTAINS(&ldquo;{run.keyword}&rdquo;)
+                </span>
+              ) : (
+                <span className="text-[#FCA5A5]">NO_MATCH</span>
+              )}{" "}
+              · dedup: <span className="text-[#38BDF8]">OK</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Pane 2: Dispatched Instagram DM */}
+        <div className="space-y-3 p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[#F5F7FA]">
+              2. Private reply dispatched
+            </span>
+            {run.matched ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                Sent
+                SENT
               </span>
-            </div>
-
-            {latestMatch && (
-              <p className="text-xs text-muted">
-                Triggered by{" "}
-                <span className="font-semibold text-ink">
-                  @{latestMatch.user}
-                </span>{" "}
-                commenting &ldquo;{latestMatch.text}&rdquo;
-              </p>
+            ) : (
+              <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-[#94A3B8]">
+                SKIPPED
+              </span>
             )}
+          </div>
 
-            <div className="hairline max-w-[92%] rounded-2xl rounded-tl-sm bg-surface p-3.5 text-sm leading-relaxed text-ink shadow-sm">
-              <p>
-                Hey! Thanks for commenting. Here is your Notion Creator Kit:
+          {run.matched ? (
+            <div className="space-y-2.5 rounded-xl border border-white/[0.08] bg-[#181C26] p-4">
+              <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
+                <span className="font-semibold text-[#F5F7FA]">
+                  @studio_creator
+                </span>
+                <span>→</span>
+                <span>@test_follower</span>
+              </div>
+              <p className="text-sm leading-relaxed text-[#E2E8F0]">
+                Hey! Thanks for commenting. Here is the resource you requested:
               </p>
               <a
-                href="#how-it-works"
-                className="mt-3 flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-cobalt-soft px-3 text-xs font-semibold text-cobalt transition hover:opacity-90"
+                href="#architecture"
+                className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0369A1] px-3 text-xs font-semibold text-white transition hover:bg-[#0284C7]"
               >
                 <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Open Creator Kit
               </a>
+              <p className="flex items-center gap-1.5 pt-1 text-[11px] text-[#94A3B8]">
+                <CornerDownRight className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
+                Public comment reply: &ldquo;Just sent it to your DMs!&rdquo;
+              </p>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setView("reel")}
-              className="hairline inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] bg-surface px-4 text-xs font-semibold text-ink transition hover:bg-surface-hover"
-            >
-              Try another comment
-            </button>
-          </div>
-        )}
+          ) : (
+            <div className="rounded-xl border border-dashed border-white/[0.12] bg-[#090B0F] p-4 text-xs text-[#94A3B8]">
+              No DM sent because &ldquo;{run.comment}&rdquo; did not match any
+              keyword. Try clicking <strong className="text-[#F5F7FA]">LINK</strong>,{" "}
+              <strong className="text-[#F5F7FA]">GUIDE</strong>, or{" "}
+              <strong className="text-[#F5F7FA]">PRICING</strong> above.
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
