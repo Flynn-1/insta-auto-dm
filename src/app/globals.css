@@ -2,8 +2,49 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  scroll-padding-top: 72px;
+  background-color: #f7f5f0;
+  color: #181613;
+}
+
 body {
-  background-color: #09090b;
-  color: #f4f4f5;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: #f7f5f0;
+  color: #181613;
+  overflow-x: clip;
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 2px solid #b93d17;
+  outline-offset: 2px;
+}
+
+.hairline-border {
+  border: 1px solid rgba(24, 22, 19, 0.09);
+}
+
+.card-elevation {
+  box-shadow:
+    0 1px 2px rgba(24, 22, 19, 0.04),
+    0 6px 20px rgba(24, 22, 19, 0.04);
+}
+
+.font-mono-code {
+  font-variant-numeric: slashed-zero tabular-nums;
+}
+
+.heading-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

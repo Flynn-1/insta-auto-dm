@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { encryptToken } from "@/lib/crypto";
+import { getCurrentUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const accounts = await prisma.instagramAccount.findMany({
     orderBy: { createdAt: "desc" },
     select: {
@@ -22,8 +28,12 @@ export async function GET() {
   return NextResponse.json({ accounts });
 }
 
-// Create a demo account so the user can test rules & the simulator before connecting Meta
 export async function POST(request: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const body = await request.json().catch(() => ({}));
   const username =
     typeof body.username === "string" && body.username.trim()
@@ -34,8 +44,9 @@ export async function POST(request: NextRequest) {
 
   const account = await prisma.instagramAccount.upsert({
     where: { igUserId },
-    update: { isActive: true },
+    update: { isActive: true, userId: user.id },
     create: {
+      userId: user.id,
       igUserId,
       username,
       name: `${username} (Demo)`,

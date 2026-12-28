@@ -7,8 +7,22 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id           String             @id @default(cuid())
+  name         String
+  email        String             @unique
+  passwordHash String
+  role         String             @default("OWNER")
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  accounts     InstagramAccount[]
+}
+
 model InstagramAccount {
   id                String           @id @default(cuid())
+  userId            String?
+  user              User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
   igUserId          String           @unique
   username          String
   name              String?
@@ -21,6 +35,8 @@ model InstagramAccount {
 
   rules             AutomationRule[]
   dmJobs            DmJob[]
+
+  @@index([userId])
 }
 
 model AutomationRule {

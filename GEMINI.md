@@ -1,0 +1,1 @@
+Read `.agents/skills/agent-optimizer/SKILL.md` for execution discipline (batching, minimal comments, targeted reads, concise responses) and `.agents/skills/ui-ux-design-skills/SKILL.md` before any UI/UX changes. Repo conventions live in `AGENTS.md`.

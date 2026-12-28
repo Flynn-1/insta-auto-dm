@@ -1,0 +1,133 @@
+import crypto from "crypto";
+import { cookies } from "next/headers";
+import { prisma } from "./prisma";
+
+export const SESSION_COOKIE_NAME = "autodm_session";
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+
+export interface SessionPayload {
+  userId: string;
+  email: string;
+  name: string;
+  exp: number;
+}
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+function getSessionSecret(): string {
+  return (
+    process.env.SESSION_SECRET ||
+    process.env.TOKEN_ENCRYPTION_KEY ||
+    "dev-session-secret"
+  );
+}
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const parts = stored.split(":");
+  if (parts.length !== 2) return false;
+  const [salt, hashHex] = parts;
+  if (!salt || !hashHex) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  const actual = crypto.scryptSync(password, salt, 64);
+  if (expected.length !== actual.length) return false;
+  return crypto.timingSafeEqual(expected, actual);
+}
+
+function sign(data: string): string {
+  return crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(data)
+    .digest("base64url");
+}
+
+export function createSessionToken(payload: {
+  userId: string;
+  email: string;
+  name: string;
+}): string {
+  const fullPayload: SessionPayload = {
+    ...payload,
+    exp: Date.now() + SESSION_MAX_AGE_SECONDS * 1000,
+  };
+  const encoded = Buffer.from(JSON.stringify(fullPayload), "utf8").toString(
+    "base64url"
+  );
+  return `${encoded}.${sign(encoded)}`;
+}
+
+export function verifySessionToken(token: string): SessionPayload | null {
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [encoded, signature] = parts;
+  if (!encoded || !signature) return null;
+
+  const expectedSig = sign(encoded);
+  const sigBuf = Buffer.from(signature, "utf8");
+  const expBuf = Buffer.from(expectedSig, "utf8");
+  if (sigBuf.length !== expBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(encoded, "base64url").toString("utf8")
+    ) as SessionPayload;
+    if (!parsed.userId || !parsed.exp || parsed.exp <= Date.now()) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export async function setSessionCookie(token: string): Promise<void> {
+  const store = await cookies();
+  store.set(SESSION_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: SESSION_MAX_AGE_SECONDS,
+  });
+}
+
+export async function clearSessionCookie(): Promise<void> {
+  const store = await cookies();
+  store.set(SESSION_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
+}
+
+export async function getCurrentUser(): Promise<AuthUser | null> {
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE_NAME)?.value;
+  if (!token) return null;
+
+  const payload = verifySessionToken(token);
+  if (!payload) return null;
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { id: true, name: true, email: true, role: true },
+    });
+    return user;
+  } catch {
+    return null;
+  }
+}

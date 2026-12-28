@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { enqueueAndRunAutomation } from "@/lib/automation";
+import { getCurrentUser } from "@/lib/auth";
 
 const simulateSchema = z.object({
   accountId: z.string().min(1),
@@ -12,6 +13,11 @@ const simulateSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const body = await request.json();
     const parsed = simulateSchema.safeParse(body);

@@ -5,6 +5,7 @@ import {
 } from "@/lib/instagram";
 import { encryptToken } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   const appUrl = (
@@ -28,6 +29,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const user = await getCurrentUser();
     const tokenResult = await exchangeCodeForLongLivedToken(code);
     const profile = await fetchInstagramProfile(tokenResult.accessToken);
     const igUserId = profile.id || tokenResult.igUserId;
@@ -38,6 +40,7 @@ export async function GET(request: NextRequest) {
     await prisma.instagramAccount.upsert({
       where: { igUserId },
       update: {
+        userId: user?.id ?? null,
         username: profile.username,
         name: profile.name || null,
         profilePictureUrl: profile.profile_picture_url || null,
@@ -46,6 +49,7 @@ export async function GET(request: NextRequest) {
         isActive: true,
       },
       create: {
+        userId: user?.id ?? null,
         igUserId,
         username: profile.username,
         name: profile.name || null,
