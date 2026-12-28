@@ -2,7 +2,14 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
 import JellyTabs from "@/components/ui/JellyTabs";
 
 type AuthMode = "login" | "register";
@@ -16,6 +23,7 @@ export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [enteringDemo, setEnteringDemo] = useState(false);
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
@@ -60,6 +68,25 @@ export default function LoginForm() {
       setError("Network error. Check your connection and try again.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDemoMode = async () => {
+    setError(null);
+    setEnteringDemo(true);
+    try {
+      const res = await fetch("/api/auth/demo", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Demo mode is currently unavailable.");
+        return;
+      }
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Network error while starting demo mode.");
+    } finally {
+      setEnteringDemo(false);
     }
   };
 
@@ -199,7 +226,7 @@ export default function LoginForm() {
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || enteringDemo}
           className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-cobalt px-5 text-sm font-semibold text-white transition hover:bg-cobalt-hover active:scale-[0.98] disabled:opacity-60"
         >
           {submitting ? (
@@ -215,6 +242,34 @@ export default function LoginForm() {
           )}
         </button>
       </form>
+
+      <div className="my-5 flex items-center gap-3 text-xs text-muted">
+        <span className="h-px flex-1 bg-black/[0.09]" aria-hidden="true" />
+        <span>or</span>
+        <span className="h-px flex-1 bg-black/[0.09]" aria-hidden="true" />
+      </div>
+
+      <button
+        type="button"
+        onClick={handleDemoMode}
+        disabled={enteringDemo || submitting}
+        className="hairline inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-rail px-4 text-sm font-semibold text-ink transition hover:bg-surface-hover active:scale-[0.98] disabled:opacity-60"
+      >
+        {enteringDemo ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            Opening Demo Mode...
+          </>
+        ) : (
+          <>
+            <Sparkles className="h-4 w-4 text-cobalt" aria-hidden="true" />
+            Continue in Demo Mode
+          </>
+        )}
+      </button>
+      <p className="mt-2 text-center text-xs text-muted">
+        Explore sample Reels, rules, and simulator without MySQL.
+      </p>
     </div>
   );
 }

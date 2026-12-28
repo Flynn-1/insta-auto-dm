@@ -23,7 +23,10 @@ export const DEMO_USER = {
 };
 
 export function isDemoModeEnabled(): boolean {
-  return process.env.NODE_ENV !== "production";
+  return (
+    process.env.NODE_ENV !== "production" ||
+    process.env.ALLOW_DEMO_MODE === "true"
+  );
 }
 
 export function isDemoUser(user: { id: string } | null | undefined): boolean {
