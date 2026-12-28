@@ -6,6 +6,8 @@ import {
   FOLLOW_CHECK_PREFIX,
   handleFollowCheckPostback,
 } from "@/lib/automation";
+import { upsertContact } from "@/lib/contacts";
+import { handleFlowReply } from "@/lib/flows";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +63,7 @@ export async function POST(request: NextRequest) {
           text?: string;
           is_echo?: boolean;
           reply_to?: { story?: { id?: string } };
+          attachments?: Array<{ type?: string; payload?: { url?: string } }>;
         };
       }>;
     }>;
@@ -84,6 +87,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true });
   }
 
+  const totalEvents = body.entry.reduce((sum, entry) => {
+    const changeCount = Array.isArray(entry.changes) ? entry.changes.length : 0;
+    const msgCount = Array.isArray(entry.messaging) ? entry.messaging.length : 0;
+    return sum + changeCount + msgCount;
+  }, 0);
+  const enqueueOnly = process.env.WEBHOOK_FAST_ACK === "true" || totalEvents > 5;
+
   for (const entry of body.entry) {
     const igAccountId = String(entry.id || "");
     if (!igAccountId) continue;
@@ -102,17 +112,29 @@ export async function POST(request: NextRequest) {
           change.value?.text &&
           change.value?.from?.id
         ) {
+          const recipientId = String(change.value.from.id);
+          try {
+            await upsertContact({
+              accountId: account.id,
+              igUserId: recipientId,
+              username: change.value.from.username,
+            });
+          } catch (contactErr) {
+            console.warn("Contact upsert warning:", contactErr);
+          }
+
           await enqueueAndRunAutomation({
             account,
             triggerType: "COMMENT",
             eventKey: `comment:${change.value.id}`,
-            recipientId: String(change.value.from.id),
+            recipientId,
             recipientUsername: change.value.from.username,
             commentId: String(change.value.id),
             mediaId: change.value.media?.id
               ? String(change.value.media.id)
               : undefined,
             text: change.value.text,
+            enqueueOnly,
           });
         }
       }
@@ -138,17 +160,62 @@ export async function POST(request: NextRequest) {
         }
 
         const message = msgEvent.message;
-        if (!message || message.is_echo || !message.text || !senderId) {
+        if (!message || message.is_echo || !senderId) {
           continue;
+        }
+
+        const isStoryMention = Boolean(
+          message.attachments?.some((att) => att.type === "story_mention")
+        );
+        if (!message.text && !isStoryMention) {
+          continue;
+        }
+
+        const recipientId = String(senderId);
+        let isNewContact = false;
+        try {
+          const existingContact = await prisma.contact.findUnique({
+            where: {
+              accountId_igUserId: {
+                accountId: account.id,
+                igUserId: recipientId,
+              },
+            },
+            select: { id: true },
+          });
+          isNewContact = !existingContact;
+          await upsertContact({
+            accountId: account.id,
+            igUserId: recipientId,
+          });
+        } catch (contactErr) {
+          console.warn("Contact upsert warning:", contactErr);
+        }
+
+        if (message.text && !isStoryMention) {
+          const consumed = await handleFlowReply({
+            account,
+            recipientId,
+            text: message.text,
+          });
+          if (consumed) {
+            continue;
+          }
         }
 
         const isStoryReply = Boolean(message.reply_to?.story?.id);
         await enqueueAndRunAutomation({
           account,
-          triggerType: isStoryReply ? "STORY_REPLY" : "DM",
+          triggerType: isStoryMention
+            ? "STORY_MENTION"
+            : isStoryReply
+              ? "STORY_REPLY"
+              : "DM",
           eventKey: `msg:${message.mid || `${senderId}:${Date.now()}`}`,
-          recipientId: String(senderId),
-          text: message.text,
+          recipientId,
+          text: message.text || "",
+          enqueueOnly,
+          isNewContact,
         });
       }
     }

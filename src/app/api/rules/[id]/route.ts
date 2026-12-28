@@ -11,7 +11,16 @@ import {
 
 const updateRuleSchema = z.object({
   name: z.string().min(1).max(120).optional(),
-  triggerType: z.enum(["COMMENT", "DM", "STORY_REPLY"]).optional(),
+  triggerType: z
+    .enum([
+      "COMMENT",
+      "DM",
+      "STORY_REPLY",
+      "STORY_MENTION",
+      "WELCOME",
+      "DEFAULT_FALLBACK",
+    ])
+    .optional(),
   mediaId: z.string().optional(),
   mediaCaption: z.string().optional().nullable(),
   keywords: z.string().optional(),
@@ -28,6 +37,9 @@ const updateRuleSchema = z.object({
   followPromptMessage: z.string().max(640).optional().nullable(),
   followButtonLabel: z.string().max(20).optional().nullable(),
   notFollowingMessage: z.string().max(640).optional().nullable(),
+  cooldownHours: z.number().int().min(0).max(720).optional(),
+  outboundWebhookUrl: z.string().url().optional().or(z.literal("")).nullable(),
+  outboundWebhookSecret: z.string().max(200).optional().nullable(),
   isActive: z.boolean().optional(),
 });
 
@@ -54,6 +66,10 @@ export async function PATCH(
     ...parsed.data,
     buttonUrl: parsed.data.buttonUrl === "" ? null : parsed.data.buttonUrl,
     button2Url: parsed.data.button2Url === "" ? null : parsed.data.button2Url,
+    outboundWebhookUrl:
+      parsed.data.outboundWebhookUrl === ""
+        ? null
+        : parsed.data.outboundWebhookUrl,
   };
 
   if (isDemoUser(user)) {

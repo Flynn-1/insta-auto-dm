@@ -24,11 +24,48 @@ export interface MediaItem {
   media_url?: string;
 }
 
+export type TriggerType =
+  | "COMMENT"
+  | "DM"
+  | "STORY_REPLY"
+  | "STORY_MENTION"
+  | "WELCOME"
+  | "DEFAULT_FALLBACK";
+
+export const TRIGGER_TYPE_OPTIONS: Array<{
+  value: TriggerType;
+  label: string;
+  shortLabel: string;
+}> = [
+  { value: "COMMENT", label: "Comment on Post / Reel", shortLabel: "Comment" },
+  { value: "DM", label: "Incoming Direct Message", shortLabel: "DM" },
+  { value: "STORY_REPLY", label: "Instagram Story Reply", shortLabel: "Story Reply" },
+  { value: "STORY_MENTION", label: "Instagram Story Mention", shortLabel: "Story Mention" },
+  { value: "WELCOME", label: "Welcome Message (New Thread)", shortLabel: "Welcome" },
+  { value: "DEFAULT_FALLBACK", label: "Default Fallback Reply", shortLabel: "Fallback" },
+];
+
+export type StepType =
+  | "MESSAGE"
+  | "QUICK_REPLY"
+  | "DELAY"
+  | "WAIT_FOR_INPUT"
+  | "CONDITION"
+  | "WEBHOOK"
+  | "FOLLOW_UP_NUDGE";
+
+export interface AutomationStepItem {
+  id?: string;
+  order: number;
+  stepType: StepType;
+  config: Record<string, unknown>;
+}
+
 export interface Rule {
   id: string;
   accountId: string;
   name: string;
-  triggerType: "COMMENT" | "DM" | "STORY_REPLY";
+  triggerType: TriggerType;
   mediaId: string;
   mediaCaption: string | null;
   keywords: string;
@@ -45,6 +82,9 @@ export interface Rule {
   followPromptMessage?: string | null;
   followButtonLabel?: string | null;
   notFollowingMessage?: string | null;
+  cooldownHours?: number;
+  outboundWebhookUrl?: string | null;
+  outboundWebhookSecret?: string | null;
   isActive: boolean;
   triggerCount: number;
   clicks?: number;
@@ -80,11 +120,62 @@ export interface Stats {
   failedCount: number;
   activeRules: number;
   totalClicks: number;
+  flowsWaitingCount?: number;
+  flowsDelayedCount?: number;
+}
+
+export interface RuleFunnelStat {
+  ruleId: string;
+  name: string;
+  triggerType: string;
+  isActive: boolean;
+  triggered: number;
+  followPrompted: number;
+  sent: number;
+  failed: number;
+  clicks: number;
+  ctrPercent: number;
+}
+
+export interface DailyClickPoint {
+  date: string;
+  clicks: number;
+}
+
+export interface AnalyticsTotals {
+  triggered: number;
+  followPrompted: number;
+  sent: number;
+  failed: number;
+  clicks: number;
+  ctrPercent: number;
+}
+
+export interface AnalyticsResponse {
+  rules: RuleFunnelStat[];
+  dailyClicks: DailyClickPoint[];
+  totals: AnalyticsTotals;
+}
+
+export interface ContactItem {
+  id: string;
+  accountId: string;
+  igUserId: string;
+  username: string | null;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  tags: string[];
+  customFields: Record<string, unknown>;
+  lastInteractionAt: string;
+  createdAt: string;
+  updatedAt: string;
+  account?: { id: string; username: string };
 }
 
 export interface RuleFormValues {
   name: string;
-  triggerType: "COMMENT" | "DM" | "STORY_REPLY";
+  triggerType: TriggerType;
   mediaId: string;
   keywords: string;
   matchMode: "CONTAINS" | "EXACT" | "ANY";
@@ -100,6 +191,9 @@ export interface RuleFormValues {
   followPromptMessage: string;
   followButtonLabel: string;
   notFollowingMessage: string;
+  cooldownHours: number;
+  outboundWebhookUrl: string;
+  outboundWebhookSecret: string;
 }
 
 export interface RuleTemplate {
@@ -130,6 +224,9 @@ export const DEFAULT_FORM_VALUES: RuleFormValues = {
   followButtonLabel: "Yes, I followed!",
   notFollowingMessage:
     "It looks like you haven't followed yet! Tap Follow on our profile, then press the button below to verify.",
+  cooldownHours: 0,
+  outboundWebhookUrl: "",
+  outboundWebhookSecret: "",
 };
 
 export const STARTER_TEMPLATES: RuleTemplate[] = [
@@ -234,5 +331,8 @@ export function ruleToFormValues(rule: Rule): RuleFormValues {
       rule.followButtonLabel || DEFAULT_FORM_VALUES.followButtonLabel,
     notFollowingMessage:
       rule.notFollowingMessage || DEFAULT_FORM_VALUES.notFollowingMessage,
+    cooldownHours: rule.cooldownHours ?? 0,
+    outboundWebhookUrl: rule.outboundWebhookUrl || "",
+    outboundWebhookSecret: rule.outboundWebhookSecret || "",
   };
 }

@@ -9,21 +9,25 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "ui-sans-serif", "sans-serif"],
+        sans: ["var(--font-sans)", "ui-sans-serif", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       colors: {
-        canvas: "#F8F9FA",
+        canvas: "#FAF8F5",
         surface: "#FFFFFF",
-        sidebar: "#F3F4F6",
-        "surface-hover": "#E5E7EB",
-        ink: "#111827",
-        muted: "#4B5563",
-        accent: {
-          DEFAULT: "#111827",
-          hover: "#1F2937",
+        rail: "#F2EFEA",
+        "surface-hover": "#E9E4DC",
+        ink: "#161412",
+        muted: "#524E48",
+        cobalt: {
+          DEFAULT: "#1D4ED8",
+          hover: "#1E40AF",
           soft: "#EFF6FF",
-          link: "#1D4ED8",
+        },
+        mint: {
+          DEFAULT: "#15803D",
+          soft: "#DCFCE7",
         },
       },
     },

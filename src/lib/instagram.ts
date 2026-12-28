@@ -298,6 +298,104 @@ export async function sendInstagramPostbackButton(opts: {
   return data;
 }
 
+export async function sendInstagramQuickReplies(opts: {
+  accessToken: string;
+  recipientId: string;
+  message: string;
+  quickReplies: Array<{ title: string; payload: string }>;
+}): Promise<unknown> {
+  const quickReplies = opts.quickReplies.slice(0, 13).map((qr) => ({
+    content_type: "text" as const,
+    title: qr.title.slice(0, 20),
+    payload: qr.payload.slice(0, 1000),
+  }));
+
+  const messagePayload: Record<string, unknown> = {
+    text: opts.message.slice(0, 1000),
+  };
+  if (quickReplies.length > 0) {
+    messagePayload.quick_replies = quickReplies;
+  }
+
+  const res = await fetch(`${IG_GRAPH_BASE}/me/messages`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${opts.accessToken}`,
+    },
+    body: JSON.stringify({
+      recipient: { id: opts.recipientId },
+      message: messagePayload,
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(
+      `Instagram quick replies send failed: ${JSON.stringify(data)}`
+    );
+  }
+  return data;
+}
+
+export async function sendInstagramCarousel(opts: {
+  accessToken: string;
+  recipientId: string;
+  elements: Array<{
+    title: string;
+    subtitle?: string;
+    imageUrl?: string;
+    buttons?: Array<{ title: string; url: string }>;
+  }>;
+}): Promise<unknown> {
+  const elements = opts.elements.slice(0, 10).map((el) => {
+    const item: Record<string, unknown> = {
+      title: el.title.slice(0, 80),
+    };
+    if (el.subtitle) {
+      item.subtitle = el.subtitle.slice(0, 80);
+    }
+    if (el.imageUrl) {
+      item.image_url = el.imageUrl;
+    }
+    const buttons = (el.buttons || []).slice(0, 3).map((btn) => ({
+      type: "web_url" as const,
+      title: btn.title.slice(0, 20),
+      url: btn.url,
+    }));
+    if (buttons.length > 0) {
+      item.buttons = buttons;
+    }
+    return item;
+  });
+
+  const res = await fetch(`${IG_GRAPH_BASE}/me/messages`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${opts.accessToken}`,
+    },
+    body: JSON.stringify({
+      recipient: { id: opts.recipientId },
+      message: {
+        attachment: {
+          type: "template",
+          payload: {
+            template_type: "generic",
+            elements,
+          },
+        },
+      },
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(`Instagram carousel send failed: ${JSON.stringify(data)}`);
+  }
+  return data;
+}
+
 /**
  * Checks whether an Instagram user (IGSID) follows the business account.
  * Returns null if Meta does not return the field so callers can fail open safely.

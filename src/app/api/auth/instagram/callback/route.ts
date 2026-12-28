@@ -18,13 +18,13 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     return NextResponse.redirect(
-      `${appUrl}/?error=${encodeURIComponent(error)}`
+      `${appUrl}/dashboard?error=${encodeURIComponent(error)}`
     );
   }
 
   if (!code) {
     return NextResponse.redirect(
-      `${appUrl}/?error=${encodeURIComponent("Missing OAuth code from Instagram")}`
+      `${appUrl}/dashboard?error=${encodeURIComponent("Missing OAuth code from Instagram")}`
     );
   }
 
@@ -61,13 +61,13 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.redirect(
-      `${appUrl}/?connected=${encodeURIComponent(profile.username)}`
+      `${appUrl}/dashboard?connected=${encodeURIComponent(profile.username)}`
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : "OAuth callback failed";
     console.error("Instagram OAuth callback error:", err);
     return NextResponse.redirect(
-      `${appUrl}/?error=${encodeURIComponent(msg)}`
+      `${appUrl}/dashboard?error=${encodeURIComponent(msg)}`
     );
   }
 }

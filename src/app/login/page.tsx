@@ -1,76 +1,109 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ArrowLeft, ArrowRight, Film, MessageCircle, Send } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
-import LoginForm from "@/components/LoginForm";
+import LoginForm from "@/components/auth/LoginForm";
 
 export const dynamic = "force-dynamic";
+
+const FLOW_STEPS = [
+  {
+    step: "01",
+    title: "Select a Reel or Post",
+    detail: "Pick any Reel directly from your visual grid or target all posts.",
+    icon: Film,
+  },
+  {
+    step: "02",
+    title: "Compose a 3-step flow",
+    detail: "Set trigger keywords, your DM reply, CTA button, and public note.",
+    icon: MessageCircle,
+  },
+  {
+    step: "03",
+    title: "Deliver via Meta API",
+    detail: "Signed webhooks trigger instant Private Replies on your own server.",
+    icon: Send,
+  },
+];
 
 export default async function LoginPage() {
   const user = await getCurrentUser();
   if (user) {
-    redirect("/");
+    redirect("/dashboard");
   }
 
   return (
-    <div className="grid min-h-[100svh] lg:grid-cols-2">
-      {/* Left auth column */}
-      <main
-        className="flex min-w-0 flex-col justify-between bg-surface px-5 py-6 sm:px-12 sm:py-8 lg:px-16"
-        style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
-      >
-        <div className="flex h-8 items-center gap-2.5">
-          <img
-            src="/logo.png"
-            alt="AutoDM Studio logo"
-            width={32}
-            height={32}
-            className="h-8 w-8 shrink-0 object-contain"
-          />
-          <span className="text-sm font-semibold tracking-tight text-ink">
-            AutoDM Studio
-          </span>
+    <div className="grid min-h-[100svh] lg:grid-cols-12">
+      <aside className="flex flex-col justify-between bg-ink px-6 py-8 text-canvas sm:px-10 lg:col-span-6 lg:px-14 lg:py-12">
+        <div className="flex items-center justify-between gap-4">
+          <Link
+            href="/"
+            className="inline-flex min-h-[44px] items-center gap-2.5 rounded-lg text-canvas transition hover:opacity-90"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-cobalt text-white">
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="font-display text-base font-semibold tracking-tight">
+              AutoDM Studio
+            </span>
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex min-h-[44px] items-center gap-1.5 text-sm text-stone-300 transition hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back
+          </Link>
         </div>
 
-        <div className="mx-auto my-8 w-full max-w-[380px] sm:my-12 lg:my-0">
-          <LoginForm demoEnabled={process.env.NODE_ENV !== "production"} />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <span>&copy; 2026 AutoDM Studio</span>
-          <span className="lg:hidden">Official Meta OAuth</span>
-        </div>
-      </main>
-
-      {/* Right dark contrast statement panel */}
-      <aside className="subtle-grid-dark hidden min-w-0 bg-[#0F1115] px-12 py-8 text-white lg:flex lg:flex-col lg:justify-between xl:px-16">
-        <div className="my-auto max-w-md">
-          <h2 className="heading-balance text-[clamp(1.85rem,2.6vw,2.4rem)] font-semibold leading-[1.15] tracking-[-0.025em] text-white">
-            Reply to every Instagram comment and Story automatically.
-          </h2>
-          <p className="mt-4 text-[15px] leading-relaxed text-[#A1A1AA]">
-            Connect your Instagram Business or Creator account once, set your
-            keyword triggers, and deliver links straight to DMs.
+        <div className="my-12 max-w-lg lg:my-0">
+          <h1 className="heading-balance font-display text-[clamp(2rem,4.2vw,3.35rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-canvas">
+            Your Reel-first studio for instant Instagram DMs.
+          </h1>
+          <p className="mt-4 max-w-[50ch] text-[15px] leading-relaxed text-stone-300">
+            Self-hosted on Node.js and MySQL. Connect your Instagram Creator or
+            Business account with official OAuth and zero per-message fees.
           </p>
 
-          <div className="mt-8 divide-y divide-white/[0.08] rounded-xl border border-white/10 bg-[#171A21] px-5">
-            <div className="flex items-center justify-between gap-4 py-3.5 text-sm">
-              <span className="text-[#A1A1AA]">Trigger</span>
-              <span className="font-medium text-white">
-                Comment contains &quot;LINK&quot;
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-4 py-3.5 text-sm">
-              <span className="text-[#A1A1AA]">Action</span>
-              <span className="font-medium text-white">
-                Send private DM with button link
-              </span>
-            </div>
-          </div>
+          <ol className="mt-9 divide-y divide-white/10 border-y border-white/10">
+            {FLOW_STEPS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.step} className="flex items-start gap-4 py-4">
+                  <span className="mt-0.5 font-mono text-xs tabular-nums text-stone-400">
+                    {item.step}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-canvas">
+                      {item.title}
+                    </p>
+                    <p className="mt-0.5 text-sm text-stone-400">
+                      {item.detail}
+                    </p>
+                  </div>
+                  <Icon
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#93C5FD]"
+                    aria-hidden="true"
+                  />
+                </li>
+              );
+            })}
+          </ol>
         </div>
 
-        <p className="text-xs text-[#A1A1AA]">
-          Zero password sharing · Official Meta OAuth
-        </p>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-stone-400">
+          <span>AES-256-GCM encrypted tokens</span>
+          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          <span>Official Meta Graph API</span>
+        </div>
       </aside>
+
+      <main className="flex items-center justify-center bg-canvas px-6 py-12 sm:px-10 lg:col-span-6 lg:px-14">
+        <div className="w-full max-w-[420px]">
+          <LoginForm />
+        </div>
+      </main>
     </div>
   );
 }

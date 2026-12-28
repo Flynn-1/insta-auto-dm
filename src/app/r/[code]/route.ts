@@ -9,7 +9,7 @@ function isSafeHttpUrl(url: string): boolean {
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
@@ -43,6 +43,21 @@ export async function GET(
       where: { id: link.id },
       data: { clicks: { increment: 1 } },
     });
+
+    try {
+      const recipientId =
+        request.nextUrl.searchParams.get("rid")?.slice(0, 191) || null;
+      const userAgent = request.headers.get("user-agent")?.slice(0, 500) || null;
+      await prisma.trackedLinkClick.create({
+        data: {
+          trackedLinkId: link.id,
+          recipientId,
+          userAgent,
+        },
+      });
+    } catch {
+      // Never block redirect if click event logging fails
+    }
 
     return NextResponse.redirect(link.targetUrl, 302);
   } catch {

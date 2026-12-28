@@ -11,7 +11,7 @@ export async function GET() {
       process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
     ).replace(/\/$/, "");
     return NextResponse.redirect(
-      `${appUrl}/?error=${encodeURIComponent(msg)}`
+      `${appUrl}/dashboard?error=${encodeURIComponent(msg)}`
     );
   }
 }

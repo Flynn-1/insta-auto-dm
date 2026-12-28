@@ -6,6 +6,12 @@ import {
   makeShortCode,
   matchesKeywords,
 } from "./automation";
+import type {
+  AnalyticsResponse,
+  DailyClickPoint,
+  RuleFunnelStat,
+  TriggerType,
+} from "@/components/portal/types";
 
 export const DEMO_USER_ID = "demo-preview-user";
 
@@ -42,11 +48,16 @@ interface DemoTrackedLink {
   clicks: number;
 }
 
+interface DemoClickEvent {
+  ruleId: string;
+  createdAt: string;
+}
+
 interface DemoRule {
   id: string;
   accountId: string;
   name: string;
-  triggerType: "COMMENT" | "DM" | "STORY_REPLY";
+  triggerType: TriggerType;
   mediaId: string;
   mediaCaption: string | null;
   mediaThumbnail: string | null;
@@ -64,6 +75,9 @@ interface DemoRule {
   followPromptMessage: string | null;
   followButtonLabel: string | null;
   notFollowingMessage: string | null;
+  cooldownHours: number;
+  outboundWebhookUrl: string | null;
+  outboundWebhookSecret: string | null;
   isActive: boolean;
   triggerCount: number;
   clicks: number;
@@ -97,6 +111,7 @@ interface DemoState {
   accounts: DemoAccount[];
   rules: DemoRule[];
   trackedLinks: DemoTrackedLink[];
+  clickEvents: DemoClickEvent[];
   jobs: DemoJob[];
   webhooks: DemoWebhook[];
 }
@@ -118,6 +133,36 @@ const DEMO_MEDIA = [
     media_type: "VIDEO",
   },
 ];
+
+function createSeedClickEvents(now: number): DemoClickEvent[] {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const distribution: Array<{ daysAgo: number; rule1: number; rule2: number }> = [
+    { daysAgo: 6, rule1: 3, rule2: 1 },
+    { daysAgo: 5, rule1: 4, rule2: 2 },
+    { daysAgo: 4, rule1: 2, rule2: 1 },
+    { daysAgo: 3, rule1: 6, rule2: 2 },
+    { daysAgo: 2, rule1: 5, rule2: 1 },
+    { daysAgo: 1, rule1: 4, rule2: 2 },
+    { daysAgo: 0, rule1: 5, rule2: 2 },
+  ];
+  const events: DemoClickEvent[] = [];
+  for (const row of distribution) {
+    const base = now - row.daysAgo * dayMs;
+    for (let i = 0; i < row.rule1; i += 1) {
+      events.push({
+        ruleId: "demo_rule_1",
+        createdAt: new Date(base - i * 1000 * 60).toISOString(),
+      });
+    }
+    for (let i = 0; i < row.rule2; i += 1) {
+      events.push({
+        ruleId: "demo_rule_2",
+        createdAt: new Date(base - (i + 1) * 1000 * 90).toISOString(),
+      });
+    }
+  }
+  return events;
+}
 
 function createSeedState(): DemoState {
   const now = Date.now();
@@ -161,6 +206,9 @@ function createSeedState(): DemoState {
         followPromptMessage: DEFAULT_FOLLOW_PROMPT,
         followButtonLabel: DEFAULT_FOLLOW_BUTTON,
         notFollowingMessage: DEFAULT_NOT_FOLLOWING,
+        cooldownHours: 0,
+        outboundWebhookUrl: null,
+        outboundWebhookSecret: null,
         isActive: true,
         triggerCount: 42,
         clicks: 29,
@@ -189,6 +237,9 @@ function createSeedState(): DemoState {
         followPromptMessage: null,
         followButtonLabel: null,
         notFollowingMessage: null,
+        cooldownHours: 24,
+        outboundWebhookUrl: null,
+        outboundWebhookSecret: null,
         isActive: true,
         triggerCount: 18,
         clicks: 11,
@@ -215,6 +266,7 @@ function createSeedState(): DemoState {
         clicks: 11,
       },
     ],
+    clickEvents: createSeedClickEvents(now),
     jobs: [
       {
         id: "demo_job_1",
@@ -368,7 +420,7 @@ function syncDemoTrackedLinks(rule: DemoRule) {
 export function demoCreateRule(input: {
   accountId: string;
   name: string;
-  triggerType: "COMMENT" | "DM" | "STORY_REPLY";
+  triggerType: TriggerType;
   mediaId: string;
   mediaCaption?: string | null;
   mediaThumbnail?: string | null;
@@ -386,6 +438,9 @@ export function demoCreateRule(input: {
   followPromptMessage?: string | null;
   followButtonLabel?: string | null;
   notFollowingMessage?: string | null;
+  cooldownHours?: number;
+  outboundWebhookUrl?: string | null;
+  outboundWebhookSecret?: string | null;
   isActive: boolean;
 }) {
   const s = getState();
@@ -411,6 +466,9 @@ export function demoCreateRule(input: {
     followPromptMessage: input.followPromptMessage?.trim() || null,
     followButtonLabel: input.followButtonLabel?.trim() || null,
     notFollowingMessage: input.notFollowingMessage?.trim() || null,
+    cooldownHours: input.cooldownHours ?? 0,
+    outboundWebhookUrl: input.outboundWebhookUrl?.trim() || null,
+    outboundWebhookSecret: input.outboundWebhookSecret?.trim() || null,
     isActive: input.isActive,
     triggerCount: 0,
     clicks: 0,
@@ -437,6 +495,9 @@ export function demoDeleteRule(id: string) {
   const s = getState();
   s.rules = s.rules.filter((r) => r.id !== id);
   s.trackedLinks = s.trackedLinks.filter((l) => l.ruleId !== id);
+  if (s.clickEvents) {
+    s.clickEvents = s.clickEvents.filter((e) => e.ruleId !== id);
+  }
 }
 
 export function demoResolveTrackedLink(code: string): string | null {
@@ -446,6 +507,11 @@ export function demoResolveTrackedLink(code: string): string | null {
   link.clicks += 1;
   const rule = s.rules.find((r) => r.id === link.ruleId);
   if (rule) rule.clicks += 1;
+  if (!s.clickEvents) s.clickEvents = [];
+  s.clickEvents.push({
+    ruleId: link.ruleId,
+    createdAt: new Date().toISOString(),
+  });
   return link.targetUrl;
 }
 
@@ -472,15 +538,112 @@ export function demoGetLogs() {
       failedCount: s.jobs.filter((j) => j.status === "FAILED").length,
       activeRules: s.rules.filter((r) => r.isActive).length,
       totalClicks,
+      flowsWaitingCount: 0,
+      flowsDelayedCount: 0,
     },
     jobs,
     webhooks: s.webhooks.slice(0, 25),
   };
 }
 
+export function demoGetAnalytics(accountId?: string | null): AnalyticsResponse {
+  const s = getState();
+  const filteredRules = s.rules.filter(
+    (r) => !accountId || r.accountId === accountId
+  );
+  const ruleIds = new Set(filteredRules.map((r) => r.id));
+
+  const rules: RuleFunnelStat[] = filteredRules.map((rule) => {
+    const ruleJobs = s.jobs.filter((j) => j.ruleId === rule.id);
+    const sentFromJobs = ruleJobs.filter((j) => j.status === "SENT").length;
+    const followFromJobs = ruleJobs.filter(
+      (j) => j.status === "AWAITING_FOLLOW"
+    ).length;
+    const failedFromJobs = ruleJobs.filter((j) => j.status === "FAILED").length;
+    const linkClicks = s.trackedLinks
+      .filter((l) => l.ruleId === rule.id)
+      .reduce((sum, l) => sum + l.clicks, 0);
+    const clicks = Math.max(rule.clicks, linkClicks);
+    // Keep realistic seeded funnel ratios alongside newly simulated jobs
+    const sent =
+      rule.id === "demo_rule_1"
+        ? 28 + sentFromJobs
+        : rule.id === "demo_rule_2"
+          ? 15 + sentFromJobs
+          : sentFromJobs;
+    const followPrompted =
+      rule.id === "demo_rule_1" ? 10 + followFromJobs : followFromJobs;
+    const failed = rule.id === "demo_rule_1" ? 2 + failedFromJobs : failedFromJobs;
+    const ctrPercent =
+      rule.triggerCount > 0
+        ? Math.round((clicks / rule.triggerCount) * 1000) / 10
+        : 0;
+
+    return {
+      ruleId: rule.id,
+      name: rule.name,
+      triggerType: rule.triggerType,
+      isActive: rule.isActive,
+      triggered: rule.triggerCount,
+      followPrompted,
+      sent,
+      failed,
+      clicks,
+      ctrPercent,
+    };
+  });
+
+  const now = new Date();
+  const dayKeys: string[] = [];
+  for (let i = 6; i >= 0; i -= 1) {
+    const d = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i)
+    );
+    dayKeys.push(d.toISOString().slice(0, 10));
+  }
+  const buckets = new Map<string, number>();
+  for (const key of dayKeys) buckets.set(key, 0);
+
+  for (const evt of s.clickEvents || []) {
+    if (accountId && !ruleIds.has(evt.ruleId)) continue;
+    const key = evt.createdAt.slice(0, 10);
+    if (buckets.has(key)) {
+      buckets.set(key, (buckets.get(key) ?? 0) + 1);
+    }
+  }
+  const dailyClicks: DailyClickPoint[] = dayKeys.map((date) => ({
+    date,
+    clicks: buckets.get(date) ?? 0,
+  }));
+
+  const totalsBase = rules.reduce(
+    (acc, r) => {
+      acc.triggered += r.triggered;
+      acc.followPrompted += r.followPrompted;
+      acc.sent += r.sent;
+      acc.failed += r.failed;
+      acc.clicks += r.clicks;
+      return acc;
+    },
+    { triggered: 0, followPrompted: 0, sent: 0, failed: 0, clicks: 0 }
+  );
+
+  return {
+    rules,
+    dailyClicks,
+    totals: {
+      ...totalsBase,
+      ctrPercent:
+        totalsBase.triggered > 0
+          ? Math.round((totalsBase.clicks / totalsBase.triggered) * 1000) / 10
+          : 0,
+    },
+  };
+}
+
 export function demoSimulate(input: {
   accountId: string;
-  triggerType: "COMMENT" | "DM" | "STORY_REPLY";
+  triggerType: TriggerType;
   mediaId?: string;
   username: string;
   text: string;
@@ -518,6 +681,12 @@ export function demoSimulate(input: {
       rule.mediaId !== input.mediaId
     ) {
       return false;
+    }
+    if (
+      rule.triggerType === "WELCOME" ||
+      rule.triggerType === "DEFAULT_FALLBACK"
+    ) {
+      return true;
     }
     return matchesKeywords(input.text, rule.keywords, rule.matchMode);
   });

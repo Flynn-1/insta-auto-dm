@@ -23,6 +23,8 @@ export async function GET() {
     failedCount,
     activeRules,
     clickAgg,
+    flowsWaitingCount,
+    flowsDelayedCount,
   ] = await Promise.all([
     prisma.dmJob.findMany({
       orderBy: { createdAt: "desc" },
@@ -44,6 +46,8 @@ export async function GET() {
     prisma.dmJob.count({ where: { status: "FAILED" } }),
     prisma.automationRule.count({ where: { isActive: true } }),
     prisma.trackedLink.aggregate({ _sum: { clicks: true } }),
+    prisma.flowExecution.count({ where: { status: "WAITING_INPUT" } }),
+    prisma.flowExecution.count({ where: { status: "DELAYED" } }),
   ]);
 
   return NextResponse.json({
@@ -54,6 +58,8 @@ export async function GET() {
       failedCount,
       activeRules,
       totalClicks: clickAgg._sum.clicks ?? 0,
+      flowsWaitingCount,
+      flowsDelayedCount,
     },
     jobs,
     webhooks,

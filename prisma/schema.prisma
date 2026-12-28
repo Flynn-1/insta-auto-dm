@@ -35,6 +35,8 @@ model InstagramAccount {
 
   rules             AutomationRule[]
   dmJobs            DmJob[]
+  contacts          Contact[]
+  flowExecutions    FlowExecution[]
 
   @@index([userId])
 }
@@ -45,7 +47,7 @@ model AutomationRule {
   account             InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   name                String
-  triggerType         String           @default("COMMENT") // COMMENT | DM | STORY_REPLY
+  triggerType         String           @default("COMMENT") // COMMENT | DM | STORY_REPLY | STORY_MENTION | WELCOME | DEFAULT_FALLBACK
   mediaId             String           @default("ALL")     // "ALL" or specific IG media ID
   mediaCaption        String?          @db.Text
   mediaThumbnail      String?          @db.Text
@@ -67,6 +69,10 @@ model AutomationRule {
   followButtonLabel   String?
   notFollowingMessage String?          @db.Text
 
+  cooldownHours         Int              @default(0)
+  outboundWebhookUrl    String?          @db.Text
+  outboundWebhookSecret String?
+
   isActive            Boolean          @default(true)
   triggerCount        Int              @default(0)
   createdAt           DateTime         @default(now())
@@ -74,20 +80,86 @@ model AutomationRule {
 
   dmJobs              DmJob[]
   trackedLinks        TrackedLink[]
+  steps               AutomationStep[]
+  flowExecutions      FlowExecution[]
 
   @@index([accountId, triggerType, isActive])
 }
 
 model TrackedLink {
-  id        String         @id @default(cuid())
-  code      String         @unique
-  ruleId    String
-  rule      AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
-  targetUrl String         @db.Text
-  clicks    Int            @default(0)
-  createdAt DateTime       @default(now())
+  id          String             @id @default(cuid())
+  code        String             @unique
+  ruleId      String
+  rule        AutomationRule     @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  targetUrl   String             @db.Text
+  clicks      Int                @default(0)
+  createdAt   DateTime           @default(now())
+  clickEvents TrackedLinkClick[]
 
   @@index([ruleId])
+}
+
+model TrackedLinkClick {
+  id            String      @id @default(cuid())
+  trackedLinkId String
+  trackedLink   TrackedLink @relation(fields: [trackedLinkId], references: [id], onDelete: Cascade)
+  recipientId   String?
+  userAgent     String?     @db.Text
+  createdAt     DateTime    @default(now())
+
+  @@index([trackedLinkId, createdAt])
+}
+
+model Contact {
+  id                String           @id @default(cuid())
+  accountId         String
+  account           InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  igUserId          String
+  username          String?
+  name              String?
+  email             String?
+  phone             String?
+  tagsJson          String           @default("[]") @db.Text
+  customFieldsJson  String           @default("{}") @db.Text
+  lastInteractionAt DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([accountId, igUserId])
+  @@index([accountId, lastInteractionAt])
+}
+
+model AutomationStep {
+  id         String         @id @default(cuid())
+  ruleId     String
+  rule       AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  order      Int
+  stepType   String         // MESSAGE | QUICK_REPLY | DELAY | WAIT_FOR_INPUT | CONDITION | WEBHOOK | FOLLOW_UP_NUDGE
+  configJson String         @db.LongText
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@index([ruleId, order])
+}
+
+model FlowExecution {
+  id                String           @id @default(cuid())
+  accountId         String
+  account           InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  ruleId            String
+  rule              AutomationRule   @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  recipientId       String
+  recipientUsername String?
+  currentStepOrder  Int              @default(0)
+  status            String           @default("ACTIVE") // ACTIVE | WAITING_INPUT | DELAYED | COMPLETED | EXPIRED | FAILED
+  awaitingField     String?          // email | phone | text
+  contextJson       String           @default("{}") @db.LongText
+  resumeAt          DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([status, resumeAt])
+  @@index([accountId, recipientId, status])
 }
 
 model DmJob {
@@ -113,13 +185,17 @@ model DmJob {
 
   status            String            @default("PENDING") // PENDING | AWAITING_FOLLOW | SENT | FAILED
   attempts          Int               @default(0)
+  nextRetryAt       DateTime?
+  errorCode         String?
   errorMessage      String?           @db.Text
   sentAt            DateTime?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
   @@index([status, attempts])
+  @@index([status, attempts, nextRetryAt])
   @@index([accountId, status, sentAt])
+  @@index([accountId, ruleId, recipientId, createdAt])
   @@index([createdAt])
 }
 

@@ -7,7 +7,17 @@ import {
   sendInstagramDm,
   sendInstagramPostbackButton,
 } from "./instagram";
+import { dispatchOutboundWebhook, upsertContact } from "./contacts";
+import { startFlowExecution } from "./flows";
 import type { AutomationRule, DmJob, InstagramAccount } from "@prisma/client";
+
+export type TriggerType =
+  | "COMMENT"
+  | "DM"
+  | "STORY_REPLY"
+  | "STORY_MENTION"
+  | "WELCOME"
+  | "DEFAULT_FALLBACK";
 
 export const HOURLY_DM_LIMIT = 750;
 export const FOLLOW_CHECK_PREFIX = "FOLLOW_CHECK:";
@@ -33,6 +43,62 @@ export function pickPublicReply(multiline?: string | null): string | null {
     .filter(Boolean);
   if (variants.length === 0) return null;
   return variants[Math.floor(Math.random() * variants.length)];
+}
+
+export function pickDmVariant(multiline: string): string {
+  const variants = multiline
+    .split(/\r?\n---\r?\n/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (variants.length === 0) return multiline.trim();
+  return variants[Math.floor(Math.random() * variants.length)];
+}
+
+const PERMANENT_GRAPH_CODES = new Set(["10", "200", "551", "2022"]);
+const TRANSIENT_GRAPH_CODES = new Set(["4", "17", "32", "613", "429"]);
+
+export function classifyGraphError(msg: string): {
+  permanent: boolean;
+  code: string | null;
+} {
+  let code: string | null = null;
+  const codeMatch = msg.match(/"code"\s*:\s*(\d+)/);
+  if (codeMatch) {
+    code = codeMatch[1];
+  } else if (/\b429\b/.test(msg)) {
+    code = "429";
+  }
+
+  if (code && TRANSIENT_GRAPH_CODES.has(code)) {
+    return { permanent: false, code };
+  }
+  if (code && PERMANENT_GRAPH_CODES.has(code)) {
+    return { permanent: true, code };
+  }
+
+  const lower = msg.toLowerCase();
+  if (
+    lower.includes("rate limit") ||
+    lower.includes("too many requests") ||
+    lower.includes("throttl")
+  ) {
+    return { permanent: false, code };
+  }
+
+  if (
+    lower.includes("outside of allowed window") ||
+    lower.includes("allowed window") ||
+    lower.includes("24-hour") ||
+    lower.includes("24 hour") ||
+    lower.includes("messaging window") ||
+    lower.includes("blocked") ||
+    lower.includes("cannot message") ||
+    lower.includes("not allowed to send")
+  ) {
+    return { permanent: true, code };
+  }
+
+  return { permanent: false, code };
 }
 
 export function makeShortCode(): string {
@@ -67,44 +133,79 @@ export function matchesKeywords(
 
 export async function findMatchingRule(params: {
   accountId: string;
-  triggerType: "COMMENT" | "DM" | "STORY_REPLY";
+  triggerType: TriggerType;
   mediaId?: string;
   text: string;
+  isNewContact?: boolean;
 }): Promise<AutomationRule | null> {
-  const rules = await prisma.automationRule.findMany({
-    where: {
-      accountId: params.accountId,
-      triggerType: params.triggerType,
-      isActive: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const matchRulesForType = async (
+    type: TriggerType
+  ): Promise<AutomationRule | null> => {
+    const rules = await prisma.automationRule.findMany({
+      where: {
+        accountId: params.accountId,
+        triggerType: type,
+        isActive: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
 
-  const sorted = [...rules].sort((a, b) => {
-    if (a.mediaId !== "ALL" && b.mediaId === "ALL") return -1;
-    if (a.mediaId === "ALL" && b.mediaId !== "ALL") return 1;
-    return 0;
-  });
+    const sorted = [...rules].sort((a, b) => {
+      if (a.mediaId !== "ALL" && b.mediaId === "ALL") return -1;
+      if (a.mediaId === "ALL" && b.mediaId !== "ALL") return 1;
+      return 0;
+    });
 
-  for (const rule of sorted) {
-    if (
-      params.triggerType === "COMMENT" &&
-      rule.mediaId !== "ALL" &&
-      params.mediaId &&
-      rule.mediaId !== params.mediaId
-    ) {
-      continue;
+    for (const rule of sorted) {
+      if (
+        type === "COMMENT" &&
+        rule.mediaId !== "ALL" &&
+        params.mediaId &&
+        rule.mediaId !== params.mediaId
+      ) {
+        continue;
+      }
+
+      if (
+        (type === "WELCOME" ||
+          type === "DEFAULT_FALLBACK" ||
+          type === "STORY_MENTION") &&
+        !params.text.trim() &&
+        !rule.keywords.trim()
+      ) {
+        return rule;
+      }
+
+      if (matchesKeywords(params.text, rule.keywords, rule.matchMode)) {
+        return rule;
+      }
     }
 
-    if (matchesKeywords(params.text, rule.keywords, rule.matchMode)) {
-      return rule;
-    }
+    return null;
+  };
+
+  const direct = await matchRulesForType(params.triggerType);
+  if (direct) return direct;
+
+  if (params.isNewContact && params.triggerType === "DM") {
+    const welcome = await matchRulesForType("WELCOME");
+    if (welcome) return welcome;
+  }
+
+  if (
+    params.triggerType !== "WELCOME" &&
+    params.triggerType !== "DEFAULT_FALLBACK"
+  ) {
+    return matchRulesForType("DEFAULT_FALLBACK");
   }
 
   return null;
 }
 
-export async function resolveTrackedUrls(rule: AutomationRule): Promise<{
+export async function resolveTrackedUrls(
+  rule: AutomationRule,
+  recipientId?: string
+): Promise<{
   buttonUrl: string | null;
   button2Url: string | null;
 }> {
@@ -123,10 +224,12 @@ export async function resolveTrackedUrls(rule: AutomationRule): Promise<{
     where: { ruleId: rule.id },
   });
 
+  const ridQuery = recipientId ? `?rid=${encodeURIComponent(recipientId)}` : "";
+
   const mapUrl = (raw: string | null): string | null => {
     if (!raw) return null;
     const match = links.find((l) => l.targetUrl === raw);
-    return match ? `${appUrl}/r/${match.code}` : raw;
+    return match ? `${appUrl}/r/${match.code}${ridQuery}` : raw;
   };
 
   return {
@@ -137,7 +240,7 @@ export async function resolveTrackedUrls(rule: AutomationRule): Promise<{
 
 export async function executeDmJob(
   job: DmJob & { account: InstagramAccount }
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; status?: "SENT" | "PENDING" | "FAILED" }> {
   if (job.eventKey.startsWith("sim:")) {
     await prisma.dmJob.update({
       where: { id: job.id },
@@ -145,10 +248,12 @@ export async function executeDmJob(
         status: "SENT",
         attempts: job.attempts + 1,
         sentAt: new Date(),
+        nextRetryAt: null,
+        errorCode: null,
         errorMessage: null,
       },
     });
-    return { ok: true };
+    return { ok: true, status: "SENT" };
   }
 
   try {
@@ -183,35 +288,46 @@ export async function executeDmJob(
         status: "SENT",
         attempts: job.attempts + 1,
         sentAt: new Date(),
+        nextRetryAt: null,
+        errorCode: null,
         errorMessage: null,
       },
     });
 
-    return { ok: true };
+    return { ok: true, status: "SENT" };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    const { permanent, code } = classifyGraphError(msg);
     const nextAttempts = job.attempts + 1;
+    const isFailed = permanent || nextAttempts >= 3;
+    const nextStatus = isFailed ? "FAILED" : "PENDING";
     await prisma.dmJob.update({
       where: { id: job.id },
       data: {
-        status: nextAttempts >= 3 ? "FAILED" : "PENDING",
+        status: nextStatus,
         attempts: nextAttempts,
+        errorCode: code,
         errorMessage: msg.slice(0, 1000),
+        nextRetryAt: isFailed
+          ? null
+          : new Date(Date.now() + Math.pow(2, nextAttempts) * 60_000),
       },
     });
-    return { ok: false, error: msg };
+    return { ok: false, error: msg, status: nextStatus };
   }
 }
 
 export async function enqueueAndRunAutomation(params: {
   account: InstagramAccount;
-  triggerType: "COMMENT" | "DM" | "STORY_REPLY";
+  triggerType: TriggerType;
   eventKey: string;
   recipientId: string;
   recipientUsername?: string;
   commentId?: string;
   mediaId?: string;
   text: string;
+  enqueueOnly?: boolean;
+  isNewContact?: boolean;
 }): Promise<{
   matched: boolean;
   jobId?: string;
@@ -242,15 +358,46 @@ export async function enqueueAndRunAutomation(params: {
     };
   }
 
+  const isSimulated = params.eventKey.startsWith("sim:");
+  if (!isSimulated) {
+    try {
+      await upsertContact({
+        accountId: params.account.id,
+        igUserId: params.recipientId,
+        username: params.recipientUsername,
+      });
+    } catch (contactErr) {
+      console.warn("Contact upsert warning:", contactErr);
+    }
+  }
+
   const rule = await findMatchingRule({
     accountId: params.account.id,
     triggerType: params.triggerType,
     mediaId: params.mediaId,
     text: params.text,
+    isNewContact: params.isNewContact,
   });
 
   if (!rule) {
     return { matched: false };
+  }
+
+  if (rule.cooldownHours > 0) {
+    const since = new Date(Date.now() - rule.cooldownHours * 3600_000);
+    const recentJob = await prisma.dmJob.findFirst({
+      where: {
+        accountId: params.account.id,
+        ruleId: rule.id,
+        recipientId: params.recipientId,
+        status: { in: ["SENT", "AWAITING_FOLLOW"] },
+        createdAt: { gte: since },
+      },
+      select: { id: true },
+    });
+    if (recentJob) {
+      return { matched: false };
+    }
   }
 
   await prisma.automationRule.update({
@@ -258,7 +405,6 @@ export async function enqueueAndRunAutomation(params: {
     data: { triggerCount: { increment: 1 } },
   });
 
-  const isSimulated = params.eventKey.startsWith("sim:");
   const pickedPublicReply = rule.publicReplyEnabled
     ? pickPublicReply(rule.publicReplyText)
     : null;
@@ -358,10 +504,10 @@ export async function enqueueAndRunAutomation(params: {
   }
 
   const personalizedDm = interpolateMessage(
-    rule.dmMessage,
+    pickDmVariant(rule.dmMessage),
     params.recipientUsername
   );
-  const tracked = await resolveTrackedUrls(rule);
+  const tracked = await resolveTrackedUrls(rule, params.recipientId);
 
   const job = await prisma.dmJob.create({
     data: {
@@ -384,6 +530,20 @@ export async function enqueueAndRunAutomation(params: {
     include: { account: true },
   });
 
+  if (params.enqueueOnly && !isSimulated) {
+    return {
+      matched: true,
+      jobId: job.id,
+      ruleId: rule.id,
+      status: "PENDING",
+      message: personalizedDm,
+      buttonTitle: rule.buttonTitle,
+      buttonUrl: tracked.buttonUrl,
+      button2Title: rule.button2Title,
+      button2Url: tracked.button2Url,
+    };
+  }
+
   // Keep sends within Meta's 750 private replies/hour cap by queuing overflow for Cron.
   if (!isSimulated) {
     const sentLastHour = await prisma.dmJob.count({
@@ -404,11 +564,46 @@ export async function enqueueAndRunAutomation(params: {
   }
 
   const result = await executeDmJob(job);
+
+  if (result.ok && !isSimulated) {
+    try {
+      await startFlowExecution({
+        account: params.account,
+        rule,
+        recipientId: params.recipientId,
+        recipientUsername: params.recipientUsername,
+      });
+    } catch (flowErr) {
+      console.warn("Flow execution start warning:", flowErr);
+    }
+
+    if (rule.outboundWebhookUrl) {
+      try {
+        await dispatchOutboundWebhook({
+          url: rule.outboundWebhookUrl,
+          secret: rule.outboundWebhookSecret,
+          payload: {
+            event: "rule.triggered",
+            ruleId: rule.id,
+            ruleName: rule.name,
+            triggerType: params.triggerType,
+            recipientId: params.recipientId,
+            recipientUsername: params.recipientUsername || null,
+            text: params.text,
+            status: "SENT",
+          },
+        });
+      } catch (hookErr) {
+        console.warn("Outbound webhook warning:", hookErr);
+      }
+    }
+  }
+
   return {
     matched: true,
     jobId: job.id,
     ruleId: rule.id,
-    status: result.ok ? "SENT" : "PENDING",
+    status: result.ok ? "SENT" : result.status || "PENDING",
     message: personalizedDm,
     buttonTitle: rule.buttonTitle,
     buttonUrl: tracked.buttonUrl,
@@ -495,7 +690,7 @@ export async function handleFollowCheckPostback(params: {
   }
 
   const dmText = interpolateMessage(rule.dmMessage, null);
-  const tracked = await resolveTrackedUrls(rule);
+  const tracked = await resolveTrackedUrls(rule, params.senderId);
 
   await sendInstagramDm({
     accessToken,
@@ -525,6 +720,37 @@ export async function handleFollowCheckPostback(params: {
       sentAt: new Date(),
     },
   });
+
+  try {
+    await startFlowExecution({
+      account: params.account,
+      rule,
+      recipientId: params.senderId,
+    });
+  } catch (flowErr) {
+    console.warn("Flow execution start warning:", flowErr);
+  }
+
+  if (rule.outboundWebhookUrl) {
+    try {
+      await dispatchOutboundWebhook({
+        url: rule.outboundWebhookUrl,
+        secret: rule.outboundWebhookSecret,
+        payload: {
+          event: "rule.triggered",
+          ruleId: rule.id,
+          ruleName: rule.name,
+          triggerType: "FOLLOW_CHECK",
+          recipientId: params.senderId,
+          recipientUsername: null,
+          text: buttonLabel,
+          status: "SENT",
+        },
+      });
+    } catch (hookErr) {
+      console.warn("Outbound webhook warning:", hookErr);
+    }
+  }
 
   return {
     matched: true,

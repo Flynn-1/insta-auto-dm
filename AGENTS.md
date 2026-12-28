@@ -6,6 +6,13 @@
 - **Hosting:** Hostinger Unlimited (Node.js + MySQL + Unlimited Cron Jobs). No always-running background daemon workers — use `/api/cron/process` triggered by Hostinger Cron.
 - **Auth:** Email/password with `crypto.scryptSync` + HMAC-signed `HttpOnly` cookie (`src/lib/auth.ts`).
 
+## Route Structure
+- `/` — Public landing page with interactive Reel-to-DM hero demo
+- `/login` — Split-screen email/password sign-in and account creation
+- `/dashboard` — Reel-First Visual Studio (Reel grid + 3-step Flow Composer + live Phone Simulator)
+- `/dashboard/activity` — Filterable DM job logs, simulator, and webhook log feed
+- `/dashboard/setup` — Meta Developer App & Hostinger Cron checklist
+
 ## Agent Execution Rules (Agent-Optimizer)
 1. Scope once, search before reading, read targeted ranges only.
 2. Batch independent reads, writes, and shell checks in parallel.
@@ -13,6 +20,6 @@
 4. Verify with `npm run build` before finishing.
 
 ## UI/UX Standards (UI-UX-Design-Skills)
-- **Design system:** Crisp Neutral SaaS Light — canvas (`#F8F9FA`), sidebar/subtle panel (`#F3F4F6`), white cards (`#FFFFFF`), ink & primary CTA (`#111827`), muted ink (`#4B5563`), link/focus accent (`#1D4ED8`). Avoid generic purple/pink gradients and glowing blobs.
-- **Accessibility:** WCAG AA contrast ≥ 4.5:1, visible `:focus-visible` rings, semantic landmarks, touch targets ≥ 44×44 px, responsive down to 320 px.
-- **Optical craft:** `tabular-nums` on counters/timestamps, `slashed-zero` on monospace URLs/tokens, concentric radii, hairline alpha borders, `prefers-reduced-motion: reduce`.
+- **Design system:** Reel-First Visual Studio — alabaster canvas (`#FAF8F5`), rail (`#F2EFEA`), white cards (`#FFFFFF`), espresso ink (`#161412`), muted stone (`#524E48`), creator cobalt accent (`#1D4ED8`), mint status (`#15803D` on `#DCFCE7`).
+- **Typography:** `Bricolage Grotesque` (display), `Inter` (body/UI), `JetBrains Mono` (code/URLs/counters).
+- **Accessibility:** WCAG AA contrast ≥ 4.5:1, visible `:focus-visible` rings, semantic landmarks, touch targets ≥ 44×44 px, responsive down to 320 px, `prefers-reduced-motion: reduce`.

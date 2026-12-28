@@ -10,7 +10,16 @@ export const dynamic = "force-dynamic";
 const createRuleSchema = z.object({
   accountId: z.string().min(1),
   name: z.string().min(1).max(120),
-  triggerType: z.enum(["COMMENT", "DM", "STORY_REPLY"]).default("COMMENT"),
+  triggerType: z
+    .enum([
+      "COMMENT",
+      "DM",
+      "STORY_REPLY",
+      "STORY_MENTION",
+      "WELCOME",
+      "DEFAULT_FALLBACK",
+    ])
+    .default("COMMENT"),
   mediaId: z.string().default("ALL"),
   mediaCaption: z.string().optional().nullable(),
   mediaThumbnail: z.string().optional().nullable(),
@@ -28,6 +37,9 @@ const createRuleSchema = z.object({
   followPromptMessage: z.string().max(640).optional().nullable(),
   followButtonLabel: z.string().max(20).optional().nullable(),
   notFollowingMessage: z.string().max(640).optional().nullable(),
+  cooldownHours: z.number().int().min(0).max(720).default(0),
+  outboundWebhookUrl: z.string().url().optional().or(z.literal("")).nullable(),
+  outboundWebhookSecret: z.string().max(200).optional().nullable(),
   isActive: z.boolean().default(true),
 });
 
@@ -120,6 +132,9 @@ export async function POST(request: NextRequest) {
         followPromptMessage: data.followPromptMessage?.trim() || null,
         followButtonLabel: data.followButtonLabel?.trim() || null,
         notFollowingMessage: data.notFollowingMessage?.trim() || null,
+        cooldownHours: data.cooldownHours,
+        outboundWebhookUrl: data.outboundWebhookUrl?.trim() || null,
+        outboundWebhookSecret: data.outboundWebhookSecret?.trim() || null,
         isActive: data.isActive,
       },
     });

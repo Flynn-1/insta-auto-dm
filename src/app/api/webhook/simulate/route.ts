@@ -16,7 +16,16 @@ import {
 const simulateSchema = z.object({
   action: z.enum(["TRIGGER", "FOLLOW_CHECK"]).default("TRIGGER"),
   accountId: z.string().min(1),
-  triggerType: z.enum(["COMMENT", "DM", "STORY_REPLY"]).default("COMMENT"),
+  triggerType: z
+    .enum([
+      "COMMENT",
+      "DM",
+      "STORY_REPLY",
+      "STORY_MENTION",
+      "WELCOME",
+      "DEFAULT_FALLBACK",
+    ])
+    .default("COMMENT"),
   mediaId: z.string().optional(),
   username: z.string().default("test_follower"),
   text: z.string().default(""),
@@ -137,7 +146,10 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (!parsed.data.text.trim()) {
+    const allowsEmptyText =
+      parsed.data.triggerType === "WELCOME" ||
+      parsed.data.triggerType === "STORY_MENTION";
+    if (!parsed.data.text.trim() && !allowsEmptyText) {
       return NextResponse.json(
         { error: "Incoming text is required" },
         { status: 400 }

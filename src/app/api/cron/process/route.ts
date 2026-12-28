@@ -2,13 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { executeDmJob } from "@/lib/automation";
 import { decryptToken, encryptToken } from "@/lib/crypto";
+import { processDueFlowExecutions } from "@/lib/flows";
 import { refreshLongLivedToken } from "@/lib/instagram";
 
 export const dynamic = "force-dynamic";
 
 function isAuthorized(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
-  if (!secret) return true;
+  if (!secret) {
+    // Fail closed in production when CRON_SECRET is not configured.
+    return process.env.NODE_ENV !== "production";
+  }
   const headerToken = request.headers.get("x-cron-secret");
   const authHeader = request.headers.get("authorization");
   const queryToken = new URL(request.url).searchParams.get("secret");
@@ -20,9 +24,14 @@ function isAuthorized(request: NextRequest): boolean {
 }
 
 async function runCronTasks() {
-  // 1. Retry up to 25 PENDING DM jobs
+  // 1. Retry up to 25 PENDING DM jobs whose backoff window has elapsed
+  const now = new Date();
   const pendingJobs = await prisma.dmJob.findMany({
-    where: { status: "PENDING", attempts: { lt: 3 } },
+    where: {
+      status: "PENDING",
+      attempts: { lt: 3 },
+      OR: [{ nextRetryAt: null }, { nextRetryAt: { lte: now } }],
+    },
     include: { account: true },
     orderBy: { createdAt: "asc" },
     take: 25,
@@ -64,11 +73,15 @@ async function runCronTasks() {
     }
   }
 
+  // 3. Resume delayed flow executions and follow-up nudges
+  const flowSummary = await processDueFlowExecutions(25);
+
   return {
     processedJobs: pendingJobs.length,
     sent,
     failed,
     tokensRefreshed,
+    flowsProcessed: flowSummary,
     timestamp: new Date().toISOString(),
   };
 }
