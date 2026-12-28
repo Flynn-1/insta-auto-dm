@@ -42,7 +42,7 @@ export default async function LoginPage() {
             alt="AutoDM Studio logo"
             width={40}
             height={40}
-            className="h-10 w-10 shrink-0 rounded-[10px] bg-black object-cover ring-1 ring-white/15"
+            className="h-10 w-10 shrink-0 object-contain"
           />
           <div>
             <p className="text-sm font-semibold tracking-tight text-canvas">

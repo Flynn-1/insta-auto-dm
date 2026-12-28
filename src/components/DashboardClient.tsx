@@ -406,7 +406,7 @@ export default function DashboardClient({
               alt="AutoDM Studio logo"
               width={36}
               height={36}
-              className="h-9 w-9 shrink-0 rounded-[10px] bg-black object-cover ring-1 ring-black/10"
+              className="h-9 w-9 shrink-0 object-contain"
             />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold tracking-tight text-ink">
@@ -526,7 +526,7 @@ export default function DashboardClient({
               alt="AutoDM Studio logo"
               width={32}
               height={32}
-              className="h-8 w-8 shrink-0 rounded-lg bg-black object-cover ring-1 ring-black/10 md:hidden"
+              className="h-8 w-8 shrink-0 object-contain md:hidden"
             />
             <h1 className="heading-balance truncate font-serif text-2xl leading-none tracking-[-0.015em] text-ink md:text-[26px]">
               {currentTabMeta.label}
