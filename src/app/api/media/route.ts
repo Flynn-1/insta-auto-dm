@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { decryptToken } from "@/lib/crypto";
 import { fetchInstagramMedia } from "@/lib/instagram";
 import { getCurrentUser } from "@/lib/auth";
+import { demoGetMedia, isDemoUser } from "@/lib/demoStore";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,9 @@ export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (isDemoUser(user)) {
+    return NextResponse.json({ media: demoGetMedia() });
   }
 
   const accountId = new URL(request.url).searchParams.get("accountId");

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
+import { DEMO_USER, DEMO_USER_ID, isDemoModeEnabled } from "./demoStore";
 
 export const SESSION_COOKIE_NAME = "autodm_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
@@ -120,6 +121,10 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 
   const payload = verifySessionToken(token);
   if (!payload) return null;
+
+  if (isDemoModeEnabled() && payload.userId === DEMO_USER_ID) {
+    return DEMO_USER;
+  }
 
   try {
     const user = await prisma.user.findUnique({

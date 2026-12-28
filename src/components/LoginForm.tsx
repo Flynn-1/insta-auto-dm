@@ -6,7 +6,11 @@ import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 
 type AuthMode = "login" | "register";
 
-export default function LoginForm() {
+export default function LoginForm({
+  demoEnabled = false,
+}: {
+  demoEnabled?: boolean;
+}) {
   const router = useRouter();
   const nameInputRef = useRef<HTMLInputElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
@@ -17,6 +21,26 @@ export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [enteringDemo, setEnteringDemo] = useState(false);
+
+  const handleDemoEnter = async () => {
+    setError(null);
+    setEnteringDemo(true);
+    try {
+      const res = await fetch("/api/auth/demo", { method: "POST" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || "Demo mode is unavailable.");
+        return;
+      }
+      router.push("/");
+      router.refresh();
+    } catch {
+      setError("Network error while starting demo mode.");
+    } finally {
+      setEnteringDemo(false);
+    }
+  };
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
@@ -207,7 +231,7 @@ export default function LoginForm() {
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || enteringDemo}
           className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#111827] px-5 text-sm font-semibold text-white transition duration-150 hover:bg-[#1F2937] active:scale-[0.97] disabled:opacity-60"
         >
           {submitting ? (
@@ -221,6 +245,24 @@ export default function LoginForm() {
             "Create account"
           )}
         </button>
+
+        {demoEnabled && (
+          <button
+            type="button"
+            disabled={submitting || enteringDemo}
+            onClick={handleDemoEnter}
+            className="hairline-border mt-2.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-surface px-5 text-sm font-medium text-ink transition duration-150 hover:bg-canvas active:scale-[0.97] disabled:opacity-60"
+          >
+            {enteringDemo ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Opening preview...
+              </>
+            ) : (
+              "Preview dashboard (Demo mode)"
+            )}
+          </button>
+        )}
       </form>
 
       <p className="mt-4 text-center text-sm text-muted">

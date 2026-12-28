@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { encryptToken } from "@/lib/crypto";
 import { getCurrentUser } from "@/lib/auth";
+import {
+  demoCreateAccount,
+  demoListAccounts,
+  isDemoUser,
+} from "@/lib/demoStore";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +14,9 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (isDemoUser(user)) {
+    return NextResponse.json({ accounts: demoListAccounts() });
   }
 
   const accounts = await prisma.instagramAccount.findMany({
@@ -39,6 +47,13 @@ export async function POST(request: NextRequest) {
     typeof body.username === "string" && body.username.trim()
       ? body.username.trim().replace(/^@/, "")
       : "demo_creator";
+
+  if (isDemoUser(user)) {
+    return NextResponse.json(
+      { account: demoCreateAccount(username) },
+      { status: 201 }
+    );
+  }
 
   const igUserId = `demo_${username.toLowerCase()}`;
 

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { enqueueAndRunAutomation } from "@/lib/automation";
 import { getCurrentUser } from "@/lib/auth";
+import { demoSimulate, isDemoUser } from "@/lib/demoStore";
 
 const simulateSchema = z.object({
   accountId: z.string().min(1),
@@ -26,6 +27,10 @@ export async function POST(request: NextRequest) {
         { error: parsed.error.flatten().fieldErrors },
         { status: 400 }
       );
+    }
+
+    if (isDemoUser(user)) {
+      return NextResponse.json(demoSimulate(parsed.data));
     }
 
     const account = await prisma.instagramAccount.findUnique({

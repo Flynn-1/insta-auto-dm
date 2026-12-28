@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { demoCreateRule, demoListRules, isDemoUser } from "@/lib/demoStore";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,9 @@ export async function GET(request: NextRequest) {
   }
 
   const accountId = new URL(request.url).searchParams.get("accountId");
+  if (isDemoUser(user)) {
+    return NextResponse.json({ rules: demoListRules(accountId) });
+  }
   const rules = await prisma.automationRule.findMany({
     where: accountId ? { accountId } : undefined,
     orderBy: { createdAt: "desc" },
@@ -56,6 +60,9 @@ export async function POST(request: NextRequest) {
     }
 
     const data = parsed.data;
+    if (isDemoUser(user)) {
+      return NextResponse.json({ rule: demoCreateRule(data) }, { status: 201 });
+    }
     const rule = await prisma.automationRule.create({
       data: {
         accountId: data.accountId,

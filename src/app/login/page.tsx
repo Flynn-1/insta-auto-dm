@@ -31,7 +31,7 @@ export default async function LoginPage() {
         </div>
 
         <div className="mx-auto my-8 w-full max-w-[380px] sm:my-12 lg:my-0">
-          <LoginForm />
+          <LoginForm demoEnabled={process.env.NODE_ENV !== "production"} />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">

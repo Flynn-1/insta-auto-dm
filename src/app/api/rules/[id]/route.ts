@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import {
+  demoDeleteRule,
+  demoUpdateRule,
+  isDemoUser,
+} from "@/lib/demoStore";
 
 const updateRuleSchema = z.object({
   name: z.string().min(1).max(120).optional(),
@@ -36,6 +41,17 @@ export async function PATCH(
     );
   }
 
+  if (isDemoUser(user)) {
+    const rule = demoUpdateRule(id, {
+      ...parsed.data,
+      buttonUrl: parsed.data.buttonUrl === "" ? null : parsed.data.buttonUrl,
+    });
+    if (!rule) {
+      return NextResponse.json({ error: "Rule not found" }, { status: 404 });
+    }
+    return NextResponse.json({ rule });
+  }
+
   const rule = await prisma.automationRule.update({
     where: { id },
     data: {
@@ -58,6 +74,11 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  if (isDemoUser(user)) {
+    demoDeleteRule(id);
+    return NextResponse.json({ deleted: true });
+  }
+
   await prisma.automationRule.delete({ where: { id } });
   return NextResponse.json({ deleted: true });
 }
