@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, CornerDownRight, Link2, Send, Terminal } from "lucide-react";
+import { CheckCircle2, CornerDownRight, Link2, Send, XCircle } from "lucide-react";
 
 const QUICK_KEYWORDS = ["LINK", "GUIDE", "PRICING"];
 
@@ -38,154 +38,148 @@ export default function LandingHeroDemo() {
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-[540px]">
-      {/* Subtle single focal radial tint behind console */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -inset-6 -z-10 rounded-[32px]"
-        style={{
-          background:
-            "radial-gradient(60% 60% at 50% 45%, rgba(56, 189, 248, 0.14), transparent 72%)",
-        }}
-      />
+    <div className="mx-auto w-full max-w-[540px]">
+      {/* Content layer: zero glass on outer card or rows */}
+      <div className="lg-squircle lg-surface-card p-3">
+        <div className="lg-squircle-inner overflow-hidden bg-[var(--lg-surface-2)]">
+          {/* Reel visual banner with floating Glass Element #2 (capsule keyword bar) */}
+          <div className="relative bg-[#111827] px-5 pb-16 pt-5 text-[#f5f5f7]">
+            <div className="flex items-center justify-between gap-2 text-xs text-[#d1d5db]">
+              <span className="font-semibold text-[#f5f5f7]">
+                @studio_creator
+              </span>
+              <span className="font-mono tabular-nums text-[#a1a1aa]">
+                POST /api/webhook · {run.latencyMs} ms
+              </span>
+            </div>
 
-      <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#11141B] shadow-2xl shadow-black/50">
-        {/* Console window bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#181C26] px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2 text-xs">
-            <Terminal className="h-3.5 w-3.5 shrink-0 text-[#38BDF8]" aria-hidden="true" />
-            <code className="font-mono-code truncate font-medium text-[#F5F7FA]">
-              POST /api/webhook
-            </code>
-          </div>
-          <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums">
-            <span className="rounded-md bg-[#15803D]/20 px-2 py-0.5 font-semibold text-[#86EFAC]">
-              200 OK
-            </span>
-            <span className="text-[#94A3B8]">{run.latencyMs} ms</span>
-          </div>
-        </div>
+            <p className="mt-6 max-w-[30ch] font-display text-xl font-semibold leading-snug tracking-tight text-white">
+              Comment &ldquo;LINK&rdquo; below to get the Notion Creator Kit in
+              your DMs.
+            </p>
 
-        {/* Pane 1: Incoming comment & rule evaluation */}
-        <div className="space-y-4 border-b border-white/[0.08] p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-[#F5F7FA]">
-              1. Incoming comment trigger
-            </span>
-            <span className="font-mono text-[11px] text-[#94A3B8]">
-              Reel · @studio_creator
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {QUICK_KEYWORDS.map((kw) => (
-              <button
-                key={kw}
-                type="button"
-                onClick={() => executeTest(kw)}
-                className="min-h-[34px] rounded-lg border border-white/[0.1] bg-[#181C26] px-3 font-mono text-xs font-medium text-[#E2E8F0] transition hover:border-[#38BDF8]/50 hover:text-white active:scale-[0.98]"
-              >
-                {kw}
-              </button>
-            ))}
+            {/* Glass element #2: single floating capsule pill bar over the Reel */}
+            <div
+              role="group"
+              aria-label="Quick keyword triggers"
+              className="lg-capsule absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5"
+            >
+              <span className="pl-2 text-[11px] font-medium text-[var(--lg-text-muted)]">
+                Try trigger:
+              </span>
+              <div className="flex flex-wrap items-center gap-1">
+                {QUICK_KEYWORDS.map((kw) => {
+                  const active = run.keyword === kw.toLowerCase();
+                  return (
+                    <button
+                      key={kw}
+                      type="button"
+                      onClick={() => executeTest(kw)}
+                      className={`min-h-[34px] whitespace-nowrap rounded-full px-3 font-mono text-[11px] font-semibold transition-transform active:scale-95 ${
+                        active
+                          ? "bg-[var(--lg-accent-fill)] text-white"
+                          : "text-[var(--lg-text-primary)] hover:opacity-75"
+                      }`}
+                    >
+                      {kw}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
+          {/* Interactive custom comment input */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               executeTest(draft);
             }}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-3"
           >
-            <label htmlFor="saas-hero-comment" className="sr-only">
+            <label htmlFor="lg-hero-comment" className="sr-only">
               Type a test Instagram comment
             </label>
             <input
-              id="saas-hero-comment"
+              id="lg-hero-comment"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Try any comment (e.g. Send the link!)"
-              className="h-11 min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#090B0F] px-3.5 text-sm text-[#F5F7FA] placeholder:text-[#64748B] focus:border-[#38BDF8]"
+              placeholder="Or type any comment..."
+              className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
             />
             <button
               type="submit"
-              aria-label="Run webhook simulation"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#38BDF8] text-[#090B0F] transition hover:bg-[#7DD3FC] active:scale-[0.98]"
+              aria-label="Send test comment"
+              className="lg-prominent inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
             </button>
           </form>
 
-          {/* Event trace readout */}
-          <div className="rounded-xl border border-white/[0.07] bg-[#090B0F] px-3.5 py-3 font-mono text-[11px] leading-relaxed">
-            <p className="text-[#94A3B8]">
-              comment:{" "}
-              <span className="text-[#F5F7FA]">&ldquo;{run.comment}&rdquo;</span>
-            </p>
-            <p className="mt-1 text-[#94A3B8]">
-              event: <span className="text-[#E2E8F0]">comments</span> · match:{" "}
+          {/* Clean content-layer output pane */}
+          <div className="space-y-3 p-4" aria-live="polite">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="truncate font-mono text-[var(--lg-text-muted)]">
+                &ldquo;{run.comment}&rdquo;
+              </span>
               {run.matched ? (
-                <span className="text-[#86EFAC]">
-                  CONTAINS(&ldquo;{run.keyword}&rdquo;)
+                <span
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                  style={{
+                    backgroundColor: "var(--lg-positive-bg)",
+                    color: "var(--lg-positive-text)",
+                  }}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Sent
                 </span>
               ) : (
-                <span className="text-[#FCA5A5]">NO_MATCH</span>
-              )}{" "}
-              · dedup: <span className="text-[#38BDF8]">OK</span>
-            </p>
-          </div>
-        </div>
+                <span
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                  style={{
+                    backgroundColor: "var(--lg-negative-bg)",
+                    color: "var(--lg-negative-text)",
+                  }}
+                >
+                  <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  No match
+                </span>
+              )}
+            </div>
 
-        {/* Pane 2: Dispatched Instagram DM */}
-        <div className="space-y-3 p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-[#F5F7FA]">
-              2. Private reply dispatched
-            </span>
             {run.matched ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
-                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                SENT
-              </span>
+              <div className="rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-4">
+                <p className="text-sm leading-relaxed text-[var(--lg-text-primary)]">
+                  Hey! Thanks for commenting. Here is the resource you asked for:
+                </p>
+                <a
+                  href="#how-it-works"
+                  className="lg-prominent mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+                >
+                  <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Open Creator Kit
+                </a>
+                <p className="mt-2.5 flex items-center gap-1.5 text-xs text-[var(--lg-text-muted)]">
+                  <CornerDownRight
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--lg-accent-text)]"
+                    aria-hidden="true"
+                  />
+                  Public reply: &ldquo;Just sent it to your DMs!&rdquo;
+                </p>
+              </div>
             ) : (
-              <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-[#94A3B8]">
-                SKIPPED
-              </span>
+              <p className="rounded-xl border border-dashed border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-4 text-xs leading-relaxed text-[var(--lg-text-muted)]">
+                No active keyword rule matched that comment. Tap{" "}
+                <strong className="text-[var(--lg-text-primary)]">LINK</strong>,{" "}
+                <strong className="text-[var(--lg-text-primary)]">GUIDE</strong>,
+                or{" "}
+                <strong className="text-[var(--lg-text-primary)]">
+                  PRICING
+                </strong>{" "}
+                on the capsule bar above.
+              </p>
             )}
           </div>
-
-          {run.matched ? (
-            <div className="space-y-2.5 rounded-xl border border-white/[0.08] bg-[#181C26] p-4">
-              <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
-                <span className="font-semibold text-[#F5F7FA]">
-                  @studio_creator
-                </span>
-                <span>→</span>
-                <span>@test_follower</span>
-              </div>
-              <p className="text-sm leading-relaxed text-[#E2E8F0]">
-                Hey! Thanks for commenting. Here is the resource you requested:
-              </p>
-              <a
-                href="#architecture"
-                className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0369A1] px-3 text-xs font-semibold text-white transition hover:bg-[#0284C7]"
-              >
-                <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Open Creator Kit
-              </a>
-              <p className="flex items-center gap-1.5 pt-1 text-[11px] text-[#94A3B8]">
-                <CornerDownRight className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
-                Public comment reply: &ldquo;Just sent it to your DMs!&rdquo;
-              </p>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-white/[0.12] bg-[#090B0F] p-4 text-xs text-[#94A3B8]">
-              No DM sent because &ldquo;{run.comment}&rdquo; did not match any
-              keyword. Try clicking <strong className="text-[#F5F7FA]">LINK</strong>,{" "}
-              <strong className="text-[#F5F7FA]">GUIDE</strong>, or{" "}
-              <strong className="text-[#F5F7FA]">PRICING</strong> above.
-            </div>
-          )}
         </div>
       </div>
     </div>
