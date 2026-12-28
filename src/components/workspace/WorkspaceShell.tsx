@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
   Settings,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
+import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
 import type { AuthUser } from "./types";
 
 const NAV_ITEMS = [
@@ -44,6 +45,20 @@ export default function WorkspaceShell({
     return pathname.startsWith(href);
   };
 
+  const activeIndex = Math.max(
+    0,
+    NAV_ITEMS.findIndex((item) => isRouteActive(item.href))
+  );
+  const prevIndexRef = useRef(activeIndex);
+  const [bounceKey, setBounceKey] = useState(0);
+
+  useEffect(() => {
+    if (prevIndexRef.current !== activeIndex) {
+      prevIndexRef.current = activeIndex;
+      setBounceKey((k) => k + 1);
+    }
+  }, [activeIndex]);
+
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
@@ -57,6 +72,7 @@ export default function WorkspaceShell({
 
   return (
     <div className="min-h-screen bg-canvas text-ink md:flex">
+      <LiquidGlassFilter />
       {/* Desktop sidebar */}
       <aside className="hidden md:sticky md:top-0 md:z-10 md:flex md:h-screen md:w-[240px] md:shrink-0 md:flex-col md:justify-between md:border-r md:border-black/[0.09] md:bg-rail md:p-4">
         <div className="space-y-8">
@@ -125,7 +141,7 @@ export default function WorkspaceShell({
       </aside>
 
       {/* Main content area */}
-      <div className="flex min-w-0 flex-1 flex-col pb-[76px] md:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col pb-[96px] md:pb-0">
         {/* Mobile header */}
         <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-black/[0.09] bg-canvas/95 px-4 backdrop-blur md:hidden">
           <Link
@@ -153,30 +169,49 @@ export default function WorkspaceShell({
         </main>
       </div>
 
-      {/* Mobile bottom navigation bar */}
+      {/* Floating transparent edge-refracted Liquid Glass mobile bottom bar with jelly pill */}
       <nav
         aria-label="Mobile workspace navigation"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-black/[0.09] bg-surface/95 backdrop-blur md:hidden"
+        style={{ bottom: "max(12px, env(safe-area-inset-bottom))" }}
+        className="fixed inset-x-4 z-20 md:hidden"
       >
-        <div className="grid h-[58px] grid-cols-3">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = isRouteActive(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition ${
-                  active ? "text-cobalt" : "text-muted"
+        <div className="lg-clear-glass mx-auto max-w-[400px] rounded-full p-1.5">
+          <div className="relative grid grid-cols-3">
+            {/* Shared sliding active pill translated via transform only */}
+            <span
+              aria-hidden="true"
+              className="jelly-pill-track pointer-events-none absolute inset-y-0 left-0"
+              style={{
+                width: `${100 / NAV_ITEMS.length}%`,
+                transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
+              }}
+            >
+              <span
+                key={bounceKey}
+                className={`block h-full w-full rounded-full bg-surface shadow-sm ${
+                  bounceKey > 0 ? "jelly-pill-squish" : ""
                 }`}
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span>{item.shortLabel}</span>
-              </Link>
-            );
-          })}
+              />
+            </span>
+
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = isRouteActive(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative z-10 flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                    active ? "text-cobalt" : "text-ink/80"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <span>{item.shortLabel}</span>
+                </Link>
+              );
+            })}
+          </div>
         </div>
       </nav>
     </div>
