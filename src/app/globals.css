@@ -14,12 +14,14 @@
   --lg-accent: #0071e3;
   --lg-accent-fill: #0067d6;
   --lg-accent-text: #0067d6;
-  --lg-glass-bg: rgba(255, 255, 255, 0.88);
   --lg-glass-bg-solid: #f5f6f8;
   --lg-glass-border: rgba(15, 23, 42, 0.09);
   --lg-glass-highlight: rgba(255, 255, 255, 0.9);
-  --lg-glass-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-  --lg-scroll-edge: rgba(242, 243, 247, 0.96);
+  --lg-glass-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  --lg-clear-bg: rgba(255, 255, 255, 0.28);
+  --lg-clear-rim-top: rgba(255, 255, 255, 0.85);
+  --lg-clear-rim-bottom: rgba(15, 23, 42, 0.14);
+  --lg-clear-edge-tint: rgba(56, 189, 248, 0.18);
   --lg-positive-bg: #dcfce7;
   --lg-positive-text: #166534;
   --lg-negative-bg: #fee2e2;
@@ -38,12 +40,14 @@
     --lg-accent: #0a84ff;
     --lg-accent-fill: #0066cc;
     --lg-accent-text: #409cff;
-    --lg-glass-bg: rgba(22, 26, 36, 0.85);
     --lg-glass-bg-solid: #161a24;
     --lg-glass-border: rgba(255, 255, 255, 0.11);
     --lg-glass-highlight: rgba(255, 255, 255, 0.14);
-    --lg-glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-    --lg-scroll-edge: rgba(11, 13, 18, 0.96);
+    --lg-glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --lg-clear-bg: rgba(18, 22, 34, 0.28);
+    --lg-clear-rim-top: rgba(255, 255, 255, 0.38);
+    --lg-clear-rim-bottom: rgba(0, 0, 0, 0.45);
+    --lg-clear-edge-tint: rgba(56, 189, 248, 0.22);
     --lg-positive-bg: rgba(21, 128, 61, 0.22);
     --lg-positive-text: #86efac;
     --lg-negative-bg: rgba(185, 28, 28, 0.22);
@@ -52,7 +56,7 @@
 }
 
 html {
-  scroll-padding-top: 84px;
+  scroll-padding-top: 88px;
   background-color: #faf8f5;
   color: #161412;
 }
@@ -88,7 +92,7 @@ body {
   text-wrap: balance;
 }
 
-/* Liquid Glass Landing Page: opaque-first, blur as enhancement only */
+/* Liquid Glass landing page: transparent, edge-refracted functional layer */
 .lg-page {
   background-color: var(--lg-canvas);
   color: var(--lg-text-primary);
@@ -97,58 +101,48 @@ body {
 .lg-ambient {
   background-color: var(--lg-canvas);
   background-image: radial-gradient(
-    at 15% 10%,
-    rgba(0, 113, 227, 0.06),
-    transparent 50%
+    at 50% 0%,
+    rgba(0, 113, 227, 0.07),
+    transparent 55%
   );
 }
 
-.lg-bar {
+.lg-clear-glass {
   background: var(--lg-glass-bg-solid);
   border: 1px solid var(--lg-glass-border);
   box-shadow:
-    inset 0 1px 0 var(--lg-glass-highlight),
-    var(--lg-glass-shadow);
+    inset 0 1.5px 0 var(--lg-clear-rim-top),
+    inset 0 -1px 0 var(--lg-clear-rim-bottom),
+    inset 1px 0 0 var(--lg-clear-edge-tint),
+    inset -1px 0 0 var(--lg-clear-edge-tint),
+    0 10px 30px rgba(0, 0, 0, 0.12);
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .lg-bar {
-    background: var(--lg-glass-bg);
-    -webkit-backdrop-filter: blur(16px) saturate(150%);
-    backdrop-filter: blur(16px) saturate(150%);
+  .lg-clear-glass {
+    background: var(--lg-clear-bg);
+    -webkit-backdrop-filter: blur(4px) saturate(145%);
+    backdrop-filter: blur(4px) saturate(145%);
+    backdrop-filter: url(#lg-edge-refract) blur(4px) saturate(145%);
   }
 }
 
-.lg-capsule {
-  border-radius: 999px;
-  background: var(--lg-glass-bg-solid);
-  border: 1px solid var(--lg-glass-border);
-  box-shadow:
-    inset 0 1px 0 var(--lg-glass-highlight),
-    var(--lg-glass-shadow);
+.lg-capsule-press {
   transition: transform 0.2s var(--lg-ease-press);
 }
 
-.lg-capsule:active {
+.lg-capsule-press:active {
   transform: scale(0.97);
 }
 
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .lg-capsule {
-    background: var(--lg-glass-bg);
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    backdrop-filter: blur(12px) saturate(150%);
-  }
-}
-
-/* Prominent CTA: opaque fill, zero blur needed */
+/* Prominent CTA: opaque fill, zero blur */
 .lg-prominent {
   background: var(--lg-accent-fill);
   color: #ffffff;
   border: 1px solid transparent;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 4px 14px rgba(0, 113, 227, 0.32);
+    0 4px 14px rgba(0, 113, 227, 0.3);
   transition: transform 0.2s var(--lg-ease-press);
 }
 
@@ -175,26 +169,34 @@ body {
 .lg-surface-card {
   background: var(--lg-surface);
   border: 1px solid var(--lg-glass-border);
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
 }
 
-.lg-bar:focus-visible,
-.lg-capsule:focus-visible,
+/* Rich static studio backdrop behind the transparent refracted stage capsule */
+.lg-stage-backdrop {
+  background-color: #101426;
+  background-image:
+    radial-gradient(60% 70% at 15% 85%, rgba(56, 189, 248, 0.55), transparent 62%),
+    radial-gradient(55% 65% at 88% 80%, rgba(245, 158, 11, 0.42), transparent 60%),
+    radial-gradient(55% 60% at 52% 15%, rgba(99, 102, 241, 0.45), transparent 62%);
+}
+
+.lg-clear-glass:focus-visible,
 .lg-prominent:focus-visible {
   outline: 2px solid var(--lg-text-primary);
   outline-offset: 2px;
 }
 
-/* Native popover mobile sheet anchored cleanly below floating bar */
+/* Native popover mobile sheet */
 .lg-mobile-popover {
   margin: 0;
-  inset: 76px 16px auto 16px;
+  inset: 80px 16px auto 16px;
   width: auto;
   border-radius: 20px;
   background: var(--lg-surface);
   color: var(--lg-text-primary);
   border: 1px solid var(--lg-glass-border);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24);
 }
 
 .lg-mobile-popover::backdrop {
@@ -203,8 +205,7 @@ body {
 
 /* Mandatory accessibility overrides */
 @media (prefers-reduced-transparency: reduce) {
-  .lg-bar,
-  .lg-capsule {
+  .lg-clear-glass {
     background: var(--lg-glass-bg-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -212,8 +213,7 @@ body {
 }
 
 @media (prefers-contrast: more) {
-  .lg-bar,
-  .lg-capsule,
+  .lg-clear-glass,
   .lg-surface-card {
     background: var(--lg-glass-bg-solid);
     border-width: 2px;
@@ -221,8 +221,7 @@ body {
 }
 
 @media (forced-colors: active) {
-  .lg-bar,
-  .lg-capsule,
+  .lg-clear-glass,
   .lg-prominent,
   .lg-surface-card,
   .lg-mobile-popover {
@@ -232,11 +231,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lg-capsule,
+  .lg-capsule-press,
   .lg-prominent {
     transition: none;
   }
-  .lg-capsule:active,
+  .lg-capsule-press:active,
   .lg-prominent:active {
     transform: none;
   }

@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, CornerDownRight, Link2, Send, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  CornerDownRight,
+  Link2,
+  MessageCircle,
+  Send,
+  XCircle,
+} from "lucide-react";
 
 const QUICK_KEYWORDS = ["LINK", "GUIDE", "PRICING"];
 
@@ -15,10 +22,10 @@ interface EventRun {
 export default function LandingHeroDemo() {
   const [draft, setDraft] = useState("");
   const [run, setRun] = useState<EventRun>({
-    comment: "LINK please!",
+    comment: "Send me the LINK please!",
     keyword: "link",
     matched: true,
-    latencyMs: 142,
+    latencyMs: 138,
   });
 
   const executeTest = (raw: string) => {
@@ -32,155 +39,184 @@ export default function LandingHeroDemo() {
       comment: clean,
       keyword: hit || null,
       matched: Boolean(hit),
-      latencyMs: hit ? 118 + (clean.length % 49) : 64,
+      latencyMs: hit ? 112 + (clean.length % 54) : 58,
     });
     setDraft("");
   };
 
   return (
-    <div className="mx-auto w-full max-w-[540px]">
-      {/* Content layer: zero glass on outer card or rows */}
-      <div className="lg-squircle lg-surface-card p-3">
-        <div className="lg-squircle-inner overflow-hidden bg-[var(--lg-surface-2)]">
-          {/* Reel visual banner with floating Glass Element #2 (capsule keyword bar) */}
-          <div className="relative bg-[#111827] px-5 pb-16 pt-5 text-[#f5f5f7]">
-            <div className="flex items-center justify-between gap-2 text-xs text-[#d1d5db]">
-              <span className="font-semibold text-[#f5f5f7]">
-                @studio_creator
+    <div className="lg-squircle lg-stage-backdrop mx-auto w-full max-w-[1120px] p-4 shadow-2xl shadow-black/25 sm:p-6 md:p-8">
+      {/* Two crisp content-layer panels over the studio lighting mesh */}
+      <div className="grid gap-4 md:grid-cols-2 md:gap-5">
+        {/* Left pane: Incoming Reel comment */}
+        <section
+          aria-label="Incoming Instagram comment"
+          className="lg-squircle-inner flex flex-col justify-between bg-[var(--lg-surface)] p-5 text-[var(--lg-text-primary)] shadow-lg shadow-black/15"
+        >
+          <div>
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <MessageCircle
+                  className="h-4 w-4 text-[var(--lg-accent-text)]"
+                  aria-hidden="true"
+                />
+                Reel Comment Event
               </span>
-              <span className="font-mono tabular-nums text-[#a1a1aa]">
-                POST /api/webhook · {run.latencyMs} ms
+              <span className="font-mono tabular-nums text-[var(--lg-text-muted)]">
+                {run.latencyMs} ms
               </span>
             </div>
 
-            <p className="mt-6 max-w-[30ch] font-display text-xl font-semibold leading-snug tracking-tight text-white">
-              Comment &ldquo;LINK&rdquo; below to get the Notion Creator Kit in
-              your DMs.
+            <p className="mt-5 font-display text-lg font-semibold leading-snug tracking-tight">
+              &ldquo;Comment LINK and I&apos;ll DM my free Notion Creator
+              Kit.&rdquo;
             </p>
-
-            {/* Glass element #2: single floating capsule pill bar over the Reel */}
-            <div
-              role="group"
-              aria-label="Quick keyword triggers"
-              className="lg-capsule absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5"
-            >
-              <span className="pl-2 text-[11px] font-medium text-[var(--lg-text-muted)]">
-                Try trigger:
-              </span>
-              <div className="flex flex-wrap items-center gap-1">
-                {QUICK_KEYWORDS.map((kw) => {
-                  const active = run.keyword === kw.toLowerCase();
-                  return (
-                    <button
-                      key={kw}
-                      type="button"
-                      onClick={() => executeTest(kw)}
-                      className={`min-h-[34px] whitespace-nowrap rounded-full px-3 font-mono text-[11px] font-semibold transition-transform active:scale-95 ${
-                        active
-                          ? "bg-[var(--lg-accent-fill)] text-white"
-                          : "text-[var(--lg-text-primary)] hover:opacity-75"
-                      }`}
-                    >
-                      {kw}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <p className="mt-1.5 text-xs text-[var(--lg-text-muted)]">
+              @studio_creator · POST /api/webhook
+            </p>
           </div>
 
-          {/* Interactive custom comment input */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              executeTest(draft);
-            }}
-            className="flex items-center gap-2 border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-3"
-          >
-            <label htmlFor="lg-hero-comment" className="sr-only">
-              Type a test Instagram comment
-            </label>
-            <input
-              id="lg-hero-comment"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Or type any comment..."
-              className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
-            />
-            <button
-              type="submit"
-              aria-label="Send test comment"
-              className="lg-prominent inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-            >
-              <Send className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </form>
-
-          {/* Clean content-layer output pane */}
-          <div className="space-y-3 p-4" aria-live="polite">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="truncate font-mono text-[var(--lg-text-muted)]">
-                &ldquo;{run.comment}&rdquo;
-              </span>
+          <div className="mt-6 rounded-xl bg-[var(--lg-surface-2)] p-3.5 text-xs">
+            <p className="text-[var(--lg-text-secondary)]">
+              <span className="font-semibold text-[var(--lg-text-primary)]">
+                @maya_designs
+              </span>{" "}
+              {run.comment}
+            </p>
+            <p className="mt-2 font-mono text-[11px] text-[var(--lg-text-muted)]">
+              match:{" "}
               {run.matched ? (
-                <span
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                  style={{
-                    backgroundColor: "var(--lg-positive-bg)",
-                    color: "var(--lg-positive-text)",
-                  }}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Sent
+                <span className="font-semibold text-[var(--lg-positive-text)]">
+                  CONTAINS(&ldquo;{run.keyword}&rdquo;)
                 </span>
               ) : (
-                <span
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                  style={{
-                    backgroundColor: "var(--lg-negative-bg)",
-                    color: "var(--lg-negative-text)",
-                  }}
-                >
-                  <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                  No match
+                <span className="font-semibold text-[var(--lg-negative-text)]">
+                  NO_MATCH
                 </span>
-              )}
-            </div>
+              )}{" "}
+              · dedup: OK
+            </p>
+          </div>
+        </section>
 
+        {/* Right pane: Dispatched Private Reply DM */}
+        <section
+          aria-label="Dispatched Private Reply"
+          aria-live="polite"
+          className="lg-squircle-inner flex flex-col justify-between bg-[var(--lg-surface)] p-5 text-[var(--lg-text-primary)] shadow-lg shadow-black/15"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold">Dispatched Private Reply</span>
             {run.matched ? (
-              <div className="rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-4">
-                <p className="text-sm leading-relaxed text-[var(--lg-text-primary)]">
-                  Hey! Thanks for commenting. Here is the resource you asked for:
-                </p>
-                <a
-                  href="#how-it-works"
-                  className="lg-prominent mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold"
-                >
-                  <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Open Creator Kit
-                </a>
-                <p className="mt-2.5 flex items-center gap-1.5 text-xs text-[var(--lg-text-muted)]">
-                  <CornerDownRight
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--lg-accent-text)]"
-                    aria-hidden="true"
-                  />
-                  Public reply: &ldquo;Just sent it to your DMs!&rdquo;
-                </p>
-              </div>
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                style={{
+                  backgroundColor: "var(--lg-positive-bg)",
+                  color: "var(--lg-positive-text)",
+                }}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Sent
+              </span>
             ) : (
-              <p className="rounded-xl border border-dashed border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-4 text-xs leading-relaxed text-[var(--lg-text-muted)]">
-                No active keyword rule matched that comment. Tap{" "}
-                <strong className="text-[var(--lg-text-primary)]">LINK</strong>,{" "}
-                <strong className="text-[var(--lg-text-primary)]">GUIDE</strong>,
-                or{" "}
-                <strong className="text-[var(--lg-text-primary)]">
-                  PRICING
-                </strong>{" "}
-                on the capsule bar above.
-              </p>
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                style={{
+                  backgroundColor: "var(--lg-negative-bg)",
+                  color: "var(--lg-negative-text)",
+                }}
+              >
+                <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                Skipped
+              </span>
             )}
           </div>
+
+          {run.matched ? (
+            <div className="mt-5 space-y-3">
+              <p className="text-sm leading-relaxed text-[var(--lg-text-secondary)]">
+                Hey! Thanks for commenting. Here is your Notion Creator Kit:
+              </p>
+              <a
+                href="#how-it-works"
+                className="lg-prominent inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+              >
+                <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Open Creator Kit
+              </a>
+              <p className="flex items-center gap-1.5 text-xs text-[var(--lg-text-muted)]">
+                <CornerDownRight
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--lg-accent-text)]"
+                  aria-hidden="true"
+                />
+                Public reply: &ldquo;Just sent it to your DMs!&rdquo;
+              </p>
+            </div>
+          ) : (
+            <p className="mt-5 rounded-xl border border-dashed border-[var(--lg-glass-border)] p-4 text-xs leading-relaxed text-[var(--lg-text-muted)]">
+              No reply dispatched because &ldquo;{run.comment}&rdquo; did not
+              contain a configured keyword. Try{" "}
+              <strong className="text-[var(--lg-text-primary)]">LINK</strong>,{" "}
+              <strong className="text-[var(--lg-text-primary)]">GUIDE</strong>,
+              or{" "}
+              <strong className="text-[var(--lg-text-primary)]">PRICING</strong>{" "}
+              in the glass bar below.
+            </p>
+          )}
+        </section>
+      </div>
+
+      {/* Glass element #2: transparent edge-refracted floating command capsule over the color mesh */}
+      <div className="lg-clear-glass mt-6 flex flex-col gap-2.5 rounded-[28px] p-2 sm:flex-row sm:items-center sm:rounded-full">
+        <div
+          role="group"
+          aria-label="Quick trigger keywords"
+          className="flex shrink-0 flex-wrap items-center gap-1 px-1"
+        >
+          {QUICK_KEYWORDS.map((kw) => {
+            const active = run.keyword === kw.toLowerCase();
+            return (
+              <button
+                key={kw}
+                type="button"
+                onClick={() => executeTest(kw)}
+                className={`lg-capsule-press min-h-[40px] whitespace-nowrap rounded-full px-3.5 font-mono text-xs font-semibold ${
+                  active
+                    ? "bg-[var(--lg-accent-fill)] text-white"
+                    : "text-white hover:opacity-80"
+                }`}
+              >
+                {kw}
+              </button>
+            );
+          })}
         </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            executeTest(draft);
+          }}
+          className="flex min-w-0 flex-1 items-center gap-2"
+        >
+          <label htmlFor="stage-glass-input" className="sr-only">
+            Type a custom comment to simulate
+          </label>
+          <input
+            id="stage-glass-input"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Type any comment to test the live edge-refracted bar..."
+            className="h-11 min-w-0 flex-1 rounded-full bg-white/15 px-4 text-sm text-white placeholder:text-white/75 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          />
+          <button
+            type="submit"
+            aria-label="Run comment simulation"
+            className="lg-prominent inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+          >
+            <Send className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </form>
       </div>
     </div>
   );

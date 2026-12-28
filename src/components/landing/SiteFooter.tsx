@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Github } from "lucide-react";
+import { ArrowRight, CheckCircle2, Github } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 
 export default function SiteFooter() {
@@ -20,7 +20,22 @@ export default function SiteFooter() {
   return (
     <footer className="border-t border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)]">
       <div className="mx-auto max-w-[1160px] px-5 pb-10 pt-16 md:px-8 md:pt-20">
-        <div className="grid gap-12 lg:grid-cols-12">
+        {/* Top Architectural Sign-Off Band */}
+        <div className="flex flex-col items-start justify-between gap-6 border-b border-[var(--lg-glass-border)] pb-14 md:flex-row md:items-end">
+          <h2 className="heading-balance font-display text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-[var(--lg-text-primary)]">
+            Own every conversation.
+          </h2>
+          <Link
+            href="/login"
+            className="lg-prominent inline-flex min-h-[50px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-7 text-sm font-semibold"
+          >
+            Launch Your Studio
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* Middle Directory Grid */}
+        <div className="grid gap-12 py-14 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <Link
               href="/"
@@ -31,12 +46,8 @@ export default function SiteFooter() {
                 AutoDM Studio
               </span>
             </Link>
-            <p className="mt-3 max-w-[36ch] text-sm leading-relaxed text-[var(--lg-text-secondary)]">
-              Self-hosted Instagram Comment-to-DM automation built on Meta&apos;s
-              official Graph API, Next.js, and MySQL.
-            </p>
 
-            <p className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-[var(--lg-text-secondary)]">
+            <p className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-[var(--lg-text-secondary)]">
               <CheckCircle2
                 className="h-4 w-4 text-[var(--lg-positive-text)]"
                 aria-hidden="true"
@@ -83,18 +94,18 @@ export default function SiteFooter() {
             </form>
           </div>
 
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-8">
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-8">
             <nav aria-label="Product links">
-              <h2 className="text-xs font-semibold text-[var(--lg-text-primary)]">
+              <h3 className="text-xs font-semibold text-[var(--lg-text-primary)]">
                 Product
-              </h2>
+              </h3>
               <ul className="mt-3 space-y-1 text-sm">
                 <li>
                   <a
-                    href="#live-demo"
+                    href="#live-stage"
                     className="inline-flex min-h-[38px] items-center text-[var(--lg-text-muted)] transition-opacity hover:opacity-75"
                   >
-                    Live Demo
+                    Live Stage
                   </a>
                 </li>
                 <li>
@@ -113,13 +124,21 @@ export default function SiteFooter() {
                     Platform
                   </a>
                 </li>
+                <li>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex min-h-[38px] items-center text-[var(--lg-text-muted)] transition-opacity hover:opacity-75"
+                  >
+                    Reel Studio
+                  </Link>
+                </li>
               </ul>
             </nav>
 
             <nav aria-label="Developer links">
-              <h2 className="text-xs font-semibold text-[var(--lg-text-primary)]">
+              <h3 className="text-xs font-semibold text-[var(--lg-text-primary)]">
                 Developers
-              </h2>
+              </h3>
               <ul className="mt-3 space-y-1 text-sm">
                 <li>
                   <Link
@@ -127,6 +146,14 @@ export default function SiteFooter() {
                     className="inline-flex min-h-[38px] items-center text-[var(--lg-text-muted)] transition-opacity hover:opacity-75"
                   >
                     Setup Guide
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/dashboard/activity"
+                    className="inline-flex min-h-[38px] items-center text-[var(--lg-text-muted)] transition-opacity hover:opacity-75"
+                  >
+                    Webhook Logs
                   </Link>
                 </li>
                 <li>
@@ -139,53 +166,13 @@ export default function SiteFooter() {
                     Meta Graph API
                   </a>
                 </li>
-                <li>
-                  <Link
-                    href="/dashboard/activity"
-                    className="inline-flex min-h-[38px] items-center text-[var(--lg-text-muted)] transition-opacity hover:opacity-75"
-                  >
-                    Webhook Logs
-                  </Link>
-                </li>
-              </ul>
-            </nav>
-
-            <nav aria-label="Workspace links">
-              <h2 className="text-xs font-semibold text-[var(--lg-text-primary)]">
-                Workspace
-              </h2>
-              <ul className="mt-3 space-y-1 text-sm">
-                <li>
-                  <Link
-                    href="/login"
-                    className="inline-flex min-h-[38px] items-center text-[var(--lg-text-muted)] transition-opacity hover:opacity-75"
-                  >
-                    Sign In
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/dashboard"
-                    className="inline-flex min-h-[38px] items-center text-[var(--lg-text-muted)] transition-opacity hover:opacity-75"
-                  >
-                    Reel Studio
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/dashboard/activity"
-                    className="inline-flex min-h-[38px] items-center text-[var(--lg-text-muted)] transition-opacity hover:opacity-75"
-                  >
-                    Activity
-                  </Link>
-                </li>
               </ul>
             </nav>
 
             <nav aria-label="Legal links">
-              <h2 className="text-xs font-semibold text-[var(--lg-text-primary)]">
+              <h3 className="text-xs font-semibold text-[var(--lg-text-primary)]">
                 Legal
-              </h2>
+              </h3>
               <ul className="mt-3 space-y-1 text-sm">
                 <li>
                   <a
@@ -218,7 +205,8 @@ export default function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col gap-4 border-t border-[var(--lg-glass-border)] pt-6 text-xs text-[var(--lg-text-muted)] sm:flex-row sm:items-center sm:justify-between">
+        {/* Bottom Legal Bar */}
+        <div className="flex flex-col gap-4 border-t border-[var(--lg-glass-border)] pt-6 text-xs text-[var(--lg-text-muted)] sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span>&copy; {year} AutoDM Studio</span>
             <span>Official Instagram API with Instagram Login</span>
