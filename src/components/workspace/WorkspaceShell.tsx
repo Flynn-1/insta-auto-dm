@@ -7,9 +7,9 @@ import {
   Activity,
   Film,
   LogOut,
-  Send,
   Settings,
 } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 import type { AuthUser } from "./types";
 
 const NAV_ITEMS = [
@@ -64,9 +64,7 @@ export default function WorkspaceShell({
             href="/dashboard"
             className="flex min-h-[44px] items-center gap-2.5 rounded-[10px] px-2"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-cobalt text-white">
-              <Send className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <BrandLogo size={36} />
             <div className="min-w-0">
               <p className="truncate font-display text-sm font-semibold tracking-tight text-ink">
                 AutoDM Studio
@@ -134,9 +132,7 @@ export default function WorkspaceShell({
             href="/dashboard"
             className="inline-flex min-h-[44px] items-center gap-2"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cobalt text-white">
-              <Send className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <BrandLogo size={32} className="rounded-lg" />
             <span className="font-display text-sm font-semibold text-ink">
               AutoDM Studio
             </span>

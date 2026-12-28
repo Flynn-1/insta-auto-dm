@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Send } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function SiteFooter() {
   const year = new Date().getFullYear();
@@ -13,9 +13,7 @@ export default function SiteFooter() {
               href="/"
               className="inline-flex min-h-[44px] items-center gap-2.5 text-ink"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-cobalt text-white">
-                <Send className="h-4 w-4" aria-hidden="true" />
-              </span>
+              <BrandLogo size={36} />
               <span className="font-display text-base font-semibold tracking-tight">
                 AutoDM Studio
               </span>

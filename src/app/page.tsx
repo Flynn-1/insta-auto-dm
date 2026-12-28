@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Lock, RefreshCw, Send, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, RefreshCw, ShieldCheck } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
+import BrandLogo from "@/components/BrandLogo";
 import LandingHeroDemo from "@/components/landing/LandingHeroDemo";
 import SiteFooter from "@/components/landing/SiteFooter";
 
@@ -63,9 +64,7 @@ export default async function LandingPage() {
             href="/"
             className="inline-flex min-h-[44px] shrink-0 items-center gap-2.5"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-cobalt text-white">
-              <Send className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <BrandLogo size={36} />
             <span className="font-display text-base font-semibold tracking-tight text-ink">
               AutoDM Studio
             </span>
