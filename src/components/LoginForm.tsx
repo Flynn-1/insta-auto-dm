@@ -107,7 +107,7 @@ export default function LoginForm() {
               onChange={(e) => setName(e.target.value)}
               aria-invalid={Boolean(error && !name.trim())}
               aria-describedby={error ? errorId : undefined}
-              placeholder="Smit Mandaliya"
+              placeholder="Alex Rivera"
               className="hairline-border h-11 w-full rounded-lg bg-surface px-3.5 text-base text-ink placeholder:text-[#6B7280] focus:border-[#1D4ED8] sm:text-sm"
             />
           </div>
@@ -176,11 +176,6 @@ export default function LoginForm() {
               )}
             </button>
           </div>
-          {mode === "register" && (
-            <p className="mt-1.5 text-xs text-muted">
-              Use at least 8 characters.
-            </p>
-          )}
         </div>
 
         <button
