@@ -1,20 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Flame,
-  Layers,
-  MessageCircle,
-  Plus,
-  Radio,
-  Search,
-  Sparkles,
-  UserPlus,
-  X,
-  Zap,
-} from "lucide-react";
+import { Plus, Search, Workflow, X, Zap } from "lucide-react";
 import {
   AUTOMATION_TEMPLATES,
   TEMPLATE_GOALS,
@@ -29,25 +17,6 @@ type FilterSelection =
   | { kind: "GOAL"; value: TemplateGoal }
   | { kind: "TRIGGER"; value: TemplateTriggerBucket };
 
-function TemplateIcon({ tpl }: { tpl: AutomationTemplate }) {
-  if (tpl.badge === "GROWTH" || tpl.requireFollow) {
-    return <UserPlus className="h-4 w-4" aria-hidden="true" />;
-  }
-  if (tpl.badge === "CAROUSEL") {
-    return <Layers className="h-4 w-4" aria-hidden="true" />;
-  }
-  if (tpl.triggerBucket === "LIVE_COMMENT") {
-    return <Radio className="h-4 w-4" aria-hidden="true" />;
-  }
-  if (tpl.triggerBucket === "STORY_REPLY") {
-    return <Sparkles className="h-4 w-4" aria-hidden="true" />;
-  }
-  if (tpl.triggerBucket === "DM") {
-    return <Zap className="h-4 w-4" aria-hidden="true" />;
-  }
-  return <MessageCircle className="h-4 w-4" aria-hidden="true" />;
-}
-
 export default function TemplateGalleryModal({
   open,
   onClose,
@@ -57,6 +26,15 @@ export default function TemplateGalleryModal({
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterSelection>({ kind: "ALL" });
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -88,23 +66,24 @@ export default function TemplateGalleryModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Automation Templates"
+      aria-label="Templates"
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-6"
     >
+      {/* Exact ManyChat modal anatomy: 1200x756 rounded-lg matte charcoal */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] shadow-2xl"
+        className="flex h-[min(756px,90vh)] w-full max-w-[1200px] flex-col overflow-hidden rounded-lg border border-white/10 bg-[#1a1a1a] text-[#f3f3f3] shadow-2xl"
       >
-        {/* Top Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--lg-glass-border)] px-5 py-3.5">
-          <h2 className="font-display text-lg font-semibold">Templates</h2>
+        {/* Header: Templates | + Start From Scratch | × */}
+        <header className="flex items-center justify-between gap-3 px-6 pb-3 pt-5">
+          <h2 className="text-lg font-bold tracking-tight">Templates</h2>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <Link
               href="/dashboard/studio"
               onClick={onClose}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:border-[var(--lg-accent-fill)]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/15 bg-[#222222] px-3.5 text-xs font-semibold text-white transition hover:border-white/30 hover:bg-[#2a2a2a]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Start From Scratch
@@ -112,50 +91,49 @@ export default function TemplateGalleryModal({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close templates gallery"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+              aria-label="Close templates"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-white/65 transition hover:bg-white/10 hover:text-white"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </header>
 
-        {/* Body: Left Filter Rail + Right Scrollable Grid */}
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-          {/* Left Filter Sidebar */}
-          <aside className="shrink-0 space-y-4 overflow-y-auto border-b border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-4 md:w-[240px] md:border-b-0 md:border-r">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--lg-text-muted)]"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search Templates"
-                aria-label="Search Templates"
-                className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] pl-8 pr-3 text-xs text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-fill)] focus:outline-none"
-              />
-            </div>
+        {/* Full-width Search Bar below header (exact ManyChat placement) */}
+        <div className="px-6 pb-4">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search Instagram templates..."
+              aria-label="Search Instagram templates"
+              className="h-10 w-full rounded-md border border-white/10 bg-[#141414] pl-10 pr-4 text-sm text-white placeholder:text-white/40 focus:border-[#0084ff] focus:outline-none"
+            />
+          </div>
+        </div>
 
+        {/* Body: Clean Left Text Filter Rail + 3-Col Clean Card Grid */}
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          <aside className="shrink-0 space-y-5 overflow-y-auto px-4 pb-6 md:w-[210px]">
             <button
               type="button"
               onClick={() => setFilter({ kind: "ALL" })}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition ${
+              className={`block w-full rounded-md px-3 py-2 text-left text-[13px] font-medium transition ${
                 filter.kind === "ALL"
-                  ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                  : "text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)]/60 hover:text-[var(--lg-text-primary)]"
+                  ? "bg-[#383838] font-semibold text-white"
+                  : "text-white/75 hover:bg-white/5 hover:text-white"
               }`}
             >
-              <span>All templates</span>
-              <span className="font-mono text-[10px] opacity-75">
-                {AUTOMATION_TEMPLATES.length}
-              </span>
+              All templates
             </button>
 
             <div className="space-y-1">
-              <h3 className="px-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
+              <h3 className="px-3 pb-1 text-[13px] font-bold text-white">
                 By goal
               </h3>
               {TEMPLATE_GOALS.map((g) => {
@@ -165,10 +143,10 @@ export default function TemplateGalleryModal({
                     key={g.id}
                     type="button"
                     onClick={() => setFilter({ kind: "GOAL", value: g.id })}
-                    className={`flex w-full items-center rounded-lg px-3 py-1.5 text-left text-xs font-medium transition ${
+                    className={`block w-full rounded-md px-3 py-1.5 text-left text-[13px] transition ${
                       active
-                        ? "bg-[var(--lg-surface-2)] font-semibold text-[var(--lg-text-primary)]"
-                        : "text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)]/60 hover:text-[var(--lg-text-primary)]"
+                        ? "bg-[#383838] font-semibold text-white"
+                        : "text-white/75 hover:bg-white/5 hover:text-white"
                     }`}
                   >
                     {g.label}
@@ -178,7 +156,7 @@ export default function TemplateGalleryModal({
             </div>
 
             <div className="space-y-1">
-              <h3 className="px-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
+              <h3 className="px-3 pb-1 text-[13px] font-bold text-white">
                 By trigger
               </h3>
               {TEMPLATE_TRIGGERS.map((t) => {
@@ -189,10 +167,10 @@ export default function TemplateGalleryModal({
                     key={t.id}
                     type="button"
                     onClick={() => setFilter({ kind: "TRIGGER", value: t.id })}
-                    className={`flex w-full items-center rounded-lg px-3 py-1.5 text-left text-xs font-medium transition ${
+                    className={`block w-full rounded-md px-3 py-1.5 text-left text-[13px] transition ${
                       active
-                        ? "bg-[var(--lg-surface-2)] font-semibold text-[var(--lg-text-primary)]"
-                        : "text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)]/60 hover:text-[var(--lg-text-primary)]"
+                        ? "bg-[#383838] font-semibold text-white"
+                        : "text-white/75 hover:bg-white/5 hover:text-white"
                     }`}
                   >
                     {t.label}
@@ -202,12 +180,12 @@ export default function TemplateGalleryModal({
             </div>
           </aside>
 
-          {/* Right Template Grid */}
-          <div className="flex-1 space-y-6 overflow-y-auto p-5">
+          {/* Right 3-Column Scrollable Grid */}
+          <div className="flex-1 space-y-7 overflow-y-auto px-5 pb-6">
             {recommended.length > 0 && (
               <section className="space-y-3">
-                <h3 className="text-sm font-semibold">Recommended</h3>
-                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                <h3 className="text-base font-bold">Recommended</h3>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {recommended.map((tpl) => (
                     <TemplateCard key={tpl.id} tpl={tpl} onSelect={onClose} />
                   ))}
@@ -216,25 +194,24 @@ export default function TemplateGalleryModal({
             )}
 
             <section className="space-y-3">
-              <h3 className="text-sm font-semibold">
+              <h3 className="text-base font-bold">
                 {showSections
                   ? "Discover more Templates"
                   : `${rest.length} template${rest.length === 1 ? "" : "s"}`}
               </h3>
               {rest.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[var(--lg-glass-border)] p-8 text-center text-xs text-[var(--lg-text-muted)]">
-                  No templates match your filter. Try another search or{" "}
+                <div className="rounded-md border border-dashed border-white/15 p-10 text-center text-sm text-white/55">
+                  No templates match your search.{" "}
                   <Link
                     href="/dashboard/studio"
                     onClick={onClose}
-                    className="font-semibold text-[var(--lg-accent-text)] hover:underline"
+                    className="font-semibold text-[#4da6ff] hover:underline"
                   >
-                    start from scratch
+                    Start from scratch
                   </Link>
-                  .
                 </div>
               ) : (
-                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {rest.map((tpl) => (
                     <TemplateCard key={tpl.id} tpl={tpl} onSelect={onClose} />
                   ))}
@@ -261,52 +238,54 @@ function TemplateCard({
     <Link
       href={href}
       onClick={onSelect}
-      className="group flex flex-col justify-between rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-4 transition hover:border-[var(--lg-accent-fill)] hover:bg-[var(--lg-surface-2)]/60"
+      className="flex min-h-[212px] flex-col justify-between rounded-md border border-white/10 bg-[#141414] p-5 transition hover:border-white/30 hover:bg-[#1e1e1e]"
     >
       <div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--lg-surface-2)] text-[var(--lg-accent-text)]">
-            <TemplateIcon tpl={tpl} />
-          </span>
-          {tpl.badge === "POPULAR" && (
-            <span className="inline-flex items-center gap-1 rounded bg-[#f04438]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#f87171]">
-              <Flame className="h-2.5 w-2.5" aria-hidden="true" />
-              Popular
-            </span>
-          )}
-          {tpl.badge === "GROWTH" && (
-            <span className="rounded bg-[#22c55e]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#4ade80]">
-              Growth
-            </span>
-          )}
-          {tpl.badge === "CAROUSEL" && (
-            <span className="rounded bg-[#0084ff]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#4da6ff]">
-              Carousel
-            </span>
-          )}
-          {tpl.badge === "LIVE" && (
-            <span className="rounded bg-[#f04438]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#f87171]">
-              Live
-            </span>
-          )}
-        </div>
-
-        <h4 className="mt-3 text-sm font-semibold leading-snug text-[var(--lg-text-primary)]">
+        <h4 className="line-clamp-2 text-[17px] font-bold leading-snug text-white">
           {tpl.title}
         </h4>
-        <p className="mt-1 text-xs leading-relaxed text-[var(--lg-text-muted)]">
+        <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-white/60">
           {tpl.description}
         </p>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-[var(--lg-glass-border)] pt-2.5 text-[11px]">
-        <span className="font-medium text-[var(--lg-text-secondary)]">
-          {tpl.mode === "flow" ? "Flow Builder" : "Quick Automation"}
+      <div className="flex items-center justify-between gap-2 pt-6">
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/55">
+          {tpl.mode === "quick" ? (
+            <>
+              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+              Quick Automation
+            </>
+          ) : (
+            <>
+              <Workflow className="h-3.5 w-3.5" aria-hidden="true" />
+              Flow Builder
+            </>
+          )}
         </span>
-        <span className="inline-flex items-center gap-1 font-semibold text-[var(--lg-accent-text)] group-hover:translate-x-0.5 transition-transform">
-          Install
-          <ArrowRight className="h-3 w-3" aria-hidden="true" />
-        </span>
+
+        {tpl.badges && tpl.badges.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            {tpl.badges.map((badge) =>
+              badge === "POPULAR" ? (
+                <span
+                  key={badge}
+                  className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
+                  style={{ backgroundColor: "#bb4f00" }}
+                >
+                  POPULAR
+                </span>
+              ) : (
+                <span
+                  key={badge}
+                  className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#141414]"
+                >
+                  AI
+                </span>
+              )
+            )}
+          </div>
+        )}
       </div>
     </Link>
   );
