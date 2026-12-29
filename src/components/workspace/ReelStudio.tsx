@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  Check,
   Clock,
   Film,
   Globe,
@@ -16,6 +17,7 @@ import {
   Plus,
   Sparkles,
   UserPlus,
+  X,
 } from "lucide-react";
 import PhoneSimulator from "./PhoneSimulator";
 import FlowCanvasView from "./FlowCanvasView";
@@ -138,6 +140,7 @@ export default function ReelStudio() {
   // ManyChat-style editor controls
   const [builderMode, setBuilderMode] = useState<"quick" | "flow">("quick");
   const [canvasTab, setCanvasTab] = useState<"preview" | "insights">("preview");
+  const [showFlowPreview, setShowFlowPreview] = useState(false);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [isActive, setIsActive] = useState(true);
 
@@ -576,8 +579,23 @@ export default function ReelStudio() {
           </button>
         </div>
 
-        {/* Right: Stop/Start + Primary Save/Go Live CTA */}
+        {/* Right: Saved status + Preview (Flow mode) + Stop/Start + Set Live CTA */}
         <div className="flex items-center gap-2">
+          {builderMode === "flow" && (
+            <>
+              <span className="hidden items-center gap-1 text-[11px] font-medium text-[var(--lg-text-muted)] md:inline-flex">
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                {editingRuleId ? "Saved" : "Draft"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowFlowPreview(true)}
+                className="inline-flex h-8 items-center rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)]"
+              >
+                Preview
+              </button>
+            </>
+          )}
           {editingRuleId && (
             <button
               type="button"
@@ -1306,6 +1324,63 @@ export default function ReelStudio() {
                 />
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {showFlowPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Flow Preview"
+          onClick={() => setShowFlowPreview(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-[#1a1a1c] px-8 py-6 shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setShowFlowPreview(false)}
+              aria-label="Close preview"
+              className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <PhoneSimulator
+              username={selectedAccount?.username || "your_account"}
+              triggerType={triggerType}
+              mediaCaption={
+                selectedMedia?.caption ||
+                (triggerType === "DM"
+                  ? "Incoming direct messages"
+                  : triggerType === "STORY_REPLY"
+                    ? "Replies to active Stories"
+                    : "All Posts & Reels")
+              }
+              mediaThumbnail={selectedMedia?.thumbnail_url || undefined}
+              matchMode={matchMode}
+              keywords={keywords}
+              dmMessage={dmMessage}
+              buttonTitle={buttonTitle}
+              buttonUrl={buttonUrl}
+              button2Title={button2Title}
+              button2Url={button2Url}
+              messageFormat={messageFormat}
+              carouselCards={carouselCards}
+              requireFollow={requireFollow}
+              followPromptMessage={followPromptMessage}
+              followButtonLabel={followButtonLabel}
+              followUpEnabled={followUpEnabled}
+              followUpDelayHours={followUpDelayHours}
+              followUpMessage={followUpMessage}
+              publicReplyEnabled={publicReplyEnabled}
+              publicReplyText={publicReplyText}
+              ctrPercent={ctrPercent}
+              canSimulateLive={Boolean(selectedAccountId && rules.length > 0)}
+              onSimulateComment={handleSimulateComment}
+            />
           </div>
         </div>
       )}
