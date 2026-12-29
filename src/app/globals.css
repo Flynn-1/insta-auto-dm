@@ -5,13 +5,9 @@
 :root {
   color-scheme: light dark;
 
-  /* Ivory-Pearl light mode — neutral studio backdrop with warm & lilac sheen */
-  --lg-canvas: #f5f3ef;
-  --lg-ambient-mesh:
-    radial-gradient(54% 46% at 12% 10%, rgba(251, 191, 36, 0.16), transparent 64%),
-    radial-gradient(50% 44% at 88% 14%, rgba(244, 114, 182, 0.14), transparent 64%),
-    radial-gradient(52% 44% at 50% 96%, rgba(192, 132, 252, 0.14), transparent 66%),
-    linear-gradient(160deg, #faf8f5 0%, #f3f0eb 55%, #f6f2f4 100%);
+  /* Clean SaaS light mode — single neutral cool-white canvas */
+  --lg-canvas: #f8f9fb;
+  --lg-ambient-mesh: none;
   --lg-surface: rgba(255, 255, 255, 0.72);
   --lg-surface-solid: #ffffff;
   --lg-surface-2: rgba(255, 255, 255, 0.44);
@@ -63,20 +59,16 @@
   --mc-live-text: #ffffff;
   --mc-stopped-bg: #64748b;
   --mc-stopped-text: #ffffff;
-  --lg-scroll-edge: rgba(245, 243, 239, 0.92);
+  --lg-scroll-edge: rgba(248, 249, 251, 0.96);
   --lg-ease-press: cubic-bezier(0.22, 1, 0.36, 1);
   --lg-ease-jelly: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    /* Warm-Obsidian dark mode — neutral studio dark with subtle rose/lilac/amber glow */
-    --lg-canvas: #0d0d10;
-    --lg-ambient-mesh:
-      radial-gradient(54% 46% at 12% 10%, rgba(244, 114, 182, 0.16), transparent 64%),
-      radial-gradient(50% 44% at 88% 14%, rgba(192, 132, 252, 0.16), transparent 64%),
-      radial-gradient(52% 44% at 50% 95%, rgba(245, 158, 11, 0.12), transparent 66%),
-      linear-gradient(160deg, #0b0b0e 0%, #121116 52%, #141118 100%);
+    /* Clean SaaS dark mode — single neutral obsidian canvas */
+    --lg-canvas: #0c0d10;
+    --lg-ambient-mesh: none;
     --lg-surface: rgba(19, 24, 36, 0.66);
     --lg-surface-solid: #151924;
     --lg-surface-2: rgba(255, 255, 255, 0.08);
@@ -128,7 +120,7 @@
     --mc-live-text: #ffffff;
     --mc-stopped-bg: #3b4254;
     --mc-stopped-text: #d4d9e6;
-    --lg-scroll-edge: rgba(13, 13, 16, 0.92);
+    --lg-scroll-edge: rgba(12, 13, 16, 0.96);
   }
 }
 
@@ -347,12 +339,9 @@ body {
 }
 
 .mc-dot-canvas {
-  background-color: #101014;
-  background-image:
-    radial-gradient(55% 45% at 16% 12%, rgba(192, 132, 252, 0.14), transparent 62%),
-    radial-gradient(48% 42% at 84% 85%, rgba(245, 158, 11, 0.1), transparent 62%),
-    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: auto, auto, 22px 22px;
+  background-color: #0e1014;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
 }
 
 .lg-clear-glass:focus-visible,
