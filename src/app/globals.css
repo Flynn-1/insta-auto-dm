@@ -133,6 +133,7 @@
 }
 
 html {
+  min-height: 100%;
   scroll-padding-top: 88px;
   background-color: var(--lg-canvas);
   color: var(--lg-text-primary);
@@ -140,6 +141,7 @@ html {
 }
 
 body {
+  min-height: 100%;
   background-color: var(--lg-canvas);
   color: var(--lg-text-primary);
   overflow-x: clip;
@@ -183,6 +185,12 @@ body {
   background-color: var(--lg-canvas);
   background-image: var(--lg-ambient-mesh);
   background-attachment: fixed;
+}
+
+@media (max-width: 767px) {
+  .lg-ambient {
+    background-attachment: scroll;
+  }
 }
 
 /* Track B functional-layer Liquid Glass: ultra-clear, +20% light pass-through, edge refraction */

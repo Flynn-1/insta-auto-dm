@@ -36,15 +36,15 @@ export default async function LoginPage() {
   }
 
   return (
-    <div className="lg-page lg-ambient grid min-h-[100svh] lg:grid-cols-12">
+    <div className="lg-page lg-ambient grid min-h-[100dvh] lg:grid-cols-12">
       <LiquidGlassFilter />
 
       {/* Mobile-first: Sign In form appears immediately on phones */}
-      <main className="flex min-h-[100svh] flex-col justify-center px-5 py-8 sm:px-10 lg:order-2 lg:col-span-6 lg:min-h-0 lg:px-14 lg:py-12">
-        <div className="mb-6 flex items-center justify-between lg:hidden">
+      <main className="flex min-h-[100dvh] flex-col justify-between px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-10 lg:order-2 lg:col-span-6 lg:min-h-0 lg:justify-center lg:px-14 lg:py-12">
+        <div className="mb-4 flex items-center justify-between lg:hidden">
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center gap-2 text-[var(--lg-text-primary)]"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full pr-2 text-[var(--lg-text-primary)]"
           >
             <BrandLogo size={32} />
             <span className="font-display text-sm font-semibold">
@@ -53,14 +53,14 @@ export default async function LoginPage() {
           </Link>
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-[var(--lg-text-muted)]"
+            className="lg-jelly-btn inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Home
           </Link>
         </div>
 
-        <div className="mx-auto w-full max-w-[430px]">
+        <div className="mx-auto my-auto w-full max-w-[430px] py-4">
           <LoginForm />
         </div>
       </main>
