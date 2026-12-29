@@ -93,12 +93,12 @@ export default function LoginForm() {
   const errorId = "auth-form-error";
 
   return (
-    <div className="lg-squircle lg-glass-sheet p-5 sm:p-8">
-      <div className="mb-6">
-        <h2 className="heading-balance font-display text-3xl font-semibold leading-tight tracking-[-0.02em] text-[var(--lg-text-primary)]">
+    <div className="lg-squircle lg-glass-sheet p-4 sm:p-8">
+      <div className="mb-3.5 sm:mb-6">
+        <h2 className="heading-balance font-display text-2xl font-semibold leading-tight tracking-[-0.02em] text-[var(--lg-text-primary)] sm:text-3xl">
           {mode === "login" ? "Sign in to Studio" : "Create your studio"}
         </h2>
-        <p className="mt-1.5 text-sm text-[var(--lg-text-secondary)]">
+        <p className="mt-1 text-xs text-[var(--lg-text-secondary)] sm:mt-1.5 sm:text-sm">
           {mode === "login"
             ? "Access your Reels, flows, and live DM activity."
             : "Set up an owner account for your self-hosted dashboard."}
@@ -110,8 +110,9 @@ export default function LoginForm() {
         value={mode}
         onChange={switchMode}
         fullWidth
+        size="sm"
         variant="light"
-        className="mb-6"
+        className="mb-4 sm:mb-6"
         items={[
           { value: "login", label: "Sign in" },
           { value: "register", label: "Create account" },
@@ -122,19 +123,19 @@ export default function LoginForm() {
         <div
           id={errorId}
           role="alert"
-          className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#FECACA] bg-[var(--lg-negative-bg)] px-3.5 py-3 text-sm text-[var(--lg-negative-text)]"
+          className="mb-3.5 flex items-start gap-2.5 rounded-xl border border-[#FECACA] bg-[var(--lg-negative-bg)] px-3 py-2.5 text-xs text-[var(--lg-negative-text)] sm:mb-5 sm:px-3.5 sm:py-3 sm:text-sm"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-3 sm:space-y-4">
         {mode === "register" && (
           <div>
             <label
               htmlFor="auth-name"
-              className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
+              className="mb-1 block text-xs font-semibold text-[var(--lg-text-secondary)] sm:mb-1.5"
             >
               Full name
             </label>
@@ -149,7 +150,7 @@ export default function LoginForm() {
               aria-invalid={Boolean(error && !name.trim())}
               aria-describedby={error ? errorId : undefined}
               placeholder="Alex Rivera"
-              className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:text-sm"
+              className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:h-11 sm:text-sm"
             />
           </div>
         )}
@@ -157,7 +158,7 @@ export default function LoginForm() {
         <div>
           <label
             htmlFor="auth-email"
-            className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
+            className="mb-1 block text-xs font-semibold text-[var(--lg-text-secondary)] sm:mb-1.5"
           >
             Email address
           </label>
@@ -174,14 +175,14 @@ export default function LoginForm() {
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
             placeholder="you@yourdomain.com"
-            className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:text-sm"
+            className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:h-11 sm:text-sm"
           />
         </div>
 
         <div>
           <label
             htmlFor="auth-password"
-            className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
+            className="mb-1 block text-xs font-semibold text-[var(--lg-text-secondary)] sm:mb-1.5"
           >
             Password
           </label>
@@ -202,13 +203,13 @@ export default function LoginForm() {
               placeholder={
                 mode === "login" ? "Enter your password" : "Minimum 8 characters"
               }
-              className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] pl-3.5 pr-12 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:text-sm"
+              className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] pl-3.5 pr-11 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:h-11 sm:pr-12 sm:text-sm"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-[var(--lg-text-muted)] transition-opacity hover:opacity-75"
+              className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-xl text-[var(--lg-text-muted)] transition-opacity hover:opacity-75 sm:w-11"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -218,7 +219,7 @@ export default function LoginForm() {
             </button>
           </div>
           {mode === "register" && (
-            <p className="mt-1.5 text-xs text-[var(--lg-text-muted)]">
+            <p className="mt-1 text-[11px] text-[var(--lg-text-muted)] sm:mt-1.5 sm:text-xs">
               Use at least 8 characters.
             </p>
           )}
@@ -227,7 +228,7 @@ export default function LoginForm() {
         <button
           type="submit"
           disabled={submitting || enteringDemo}
-          className="lg-prominent mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-semibold disabled:opacity-60"
+          className="lg-prominent mt-1 inline-flex min-h-[42px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-semibold disabled:opacity-60 sm:mt-2 sm:min-h-[46px]"
         >
           {submitting ? (
             <>
@@ -243,7 +244,7 @@ export default function LoginForm() {
         </button>
       </form>
 
-      <div className="my-5 flex items-center gap-3 text-xs text-[var(--lg-text-muted)]">
+      <div className="my-3.5 flex items-center gap-3 text-xs text-[var(--lg-text-muted)] sm:my-5">
         <span className="h-px flex-1 bg-[var(--lg-glass-border)]" aria-hidden="true" />
         <span>or</span>
         <span className="h-px flex-1 bg-[var(--lg-glass-border)]" aria-hidden="true" />
@@ -253,7 +254,7 @@ export default function LoginForm() {
         type="button"
         onClick={handleDemoMode}
         disabled={enteringDemo || submitting}
-        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-sm font-semibold text-[var(--lg-text-primary)] transition-opacity hover:opacity-85 disabled:opacity-60"
+        className="lg-jelly-btn inline-flex min-h-[40px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-sm font-semibold text-[var(--lg-text-primary)] transition-opacity hover:opacity-85 disabled:opacity-60 sm:min-h-[44px]"
       >
         {enteringDemo ? (
           <>
@@ -270,7 +271,7 @@ export default function LoginForm() {
           </>
         )}
       </button>
-      <p className="mt-2 text-center text-xs text-[var(--lg-text-muted)]">
+      <p className="mt-1.5 text-center text-[11px] text-[var(--lg-text-muted)] sm:mt-2 sm:text-xs">
         Explore sample Reels, rules, and simulator without MySQL.
       </p>
     </div>

@@ -40,27 +40,27 @@ export default async function LoginPage() {
       <LiquidGlassFilter />
 
       {/* Mobile-first: Sign In form appears immediately on phones */}
-      <main className="flex min-h-[100dvh] flex-col justify-between px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-10 lg:order-2 lg:col-span-6 lg:min-h-0 lg:justify-center lg:px-14 lg:py-12">
-        <div className="mb-4 flex items-center justify-between lg:hidden">
+      <main className="flex min-h-[100dvh] flex-col justify-between px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-10 lg:order-2 lg:col-span-6 lg:min-h-0 lg:justify-center lg:px-14 lg:py-12">
+        <div className="mb-2 flex items-center justify-between lg:hidden">
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full pr-2 text-[var(--lg-text-primary)]"
+            className="inline-flex min-h-[38px] items-center gap-2 rounded-full pr-2 text-[var(--lg-text-primary)]"
           >
-            <BrandLogo size={32} />
+            <BrandLogo size={28} />
             <span className="font-display text-sm font-semibold">
               AutoDM Studio
             </span>
           </Link>
           <Link
             href="/"
-            className="lg-jelly-btn inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)]"
+            className="lg-jelly-btn inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Home
           </Link>
         </div>
 
-        <div className="mx-auto my-auto w-full max-w-[430px] py-4">
+        <div className="mx-auto my-auto w-full max-w-[380px] py-1 sm:max-w-[430px] sm:py-4">
           <LoginForm />
         </div>
       </main>
