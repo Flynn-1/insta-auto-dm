@@ -35,14 +35,17 @@ export default function AutomationSidebar() {
         />
       </aside>
 
-      {/* Tablet/mobile horizontal strip */}
-      <div className="overflow-x-auto border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 py-2 lg:hidden">
-        <JellyNav
-          orientation="horizontal"
-          ariaLabel="Automation sections"
-          items={AUTOMATION_SUBNAV}
-          activeHref={activeHref}
-        />
+      {/* Tablet/mobile floating Liquid Glass capsule */}
+      <div className="px-3 pt-3 lg:hidden">
+        <div className="lg-clear-glass mx-auto max-w-[460px] overflow-x-auto rounded-full p-1">
+          <JellyNav
+            orientation="horizontal"
+            ariaLabel="Automation sections"
+            items={AUTOMATION_SUBNAV}
+            activeHref={activeHref}
+            className="w-full justify-between"
+          />
+        </div>
       </div>
     </>
   );

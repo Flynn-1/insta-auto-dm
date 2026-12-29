@@ -175,35 +175,41 @@ export default function AutomationsView() {
       </div>
 
       {/* Folder Cards Row (ManyChat /cms style) */}
-      <div className="flex flex-wrap items-center gap-2">
-        {["ALL", ...folders, "UNFILED"].map((f) => {
-          const count =
-            f === "ALL"
-              ? rules.length
-              : f === "UNFILED"
-                ? rules.filter((r) => !r.folder?.trim()).length
-                : rules.filter((r) => (r.folder || "").trim() === f).length;
-          return (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFolderFilter(f)}
-              className={`lg-jelly-btn inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition ${
-                folderFilter === f
-                  ? "border-[var(--lg-accent-fill)] bg-[var(--lg-surface)] text-[var(--lg-accent-text)] shadow-sm"
-                  : "border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-secondary)] hover:text-[var(--lg-text-primary)]"
-              }`}
-            >
-              <Folder className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {f === "ALL" ? "All Automations" : f === "UNFILED" ? "Unfiled" : f}
-              </span>
-              <span className="font-mono text-[10px] tabular-nums opacity-75">
-                {count}
-              </span>
-            </button>
-          );
-        })}
+      <div className="overflow-x-auto pb-1">
+        <JellyTabs<string>
+          ariaLabel="Automation folders"
+          value={folderFilter}
+          onChange={setFolderFilter}
+          size="sm"
+          variant="light"
+          className="flex-nowrap"
+          items={["ALL", ...folders, "UNFILED"].map((f) => {
+            const count =
+              f === "ALL"
+                ? rules.length
+                : f === "UNFILED"
+                  ? rules.filter((r) => !r.folder?.trim()).length
+                  : rules.filter((r) => (r.folder || "").trim() === f).length;
+            return {
+              value: f,
+              label: (
+                <>
+                  <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {f === "ALL"
+                      ? "All Automations"
+                      : f === "UNFILED"
+                        ? "Unfiled"
+                        : f}
+                  </span>
+                  <span className="font-mono text-[10px] tabular-nums opacity-75">
+                    {count}
+                  </span>
+                </>
+              ),
+            };
+          })}
+        />
       </div>
 
       {/* Filter Toolbar */}

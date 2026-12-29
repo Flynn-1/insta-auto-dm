@@ -264,23 +264,31 @@ export default function WorkspaceShell({
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col pb-[96px] md:pb-0">
-        <header className="lg-clear-glass sticky top-0 z-10 flex h-14 items-center justify-between border-x-0 border-t-0 px-4 md:hidden">
-          <Link
-            href="/dashboard"
-            className="inline-flex min-h-[44px] items-center gap-2 text-[var(--lg-text-primary)]"
-          >
-            <BrandLogo size={30} className="rounded-lg" />
-            <span className="font-display text-sm font-semibold">AutoDM</span>
-          </Link>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={signingOut}
-            aria-label="Sign out"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-          </button>
+        <header className="sticky top-3 z-20 px-3 pt-3 md:hidden">
+          <div className="lg-clear-glass mx-auto flex h-[54px] max-w-[460px] items-center justify-between rounded-full pl-2.5 pr-2">
+            <Link
+              href="/dashboard"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+              }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full pr-2 text-[var(--lg-text-primary)]"
+            >
+              <BrandLogo size={30} className="rounded-full" />
+              <span className="font-display text-sm font-semibold">AutoDM</span>
+            </Link>
+            <button
+              type="button"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                handleSignOut();
+              }}
+              disabled={signingOut}
+              aria-label="Sign out"
+              className="lg-jelly-btn inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </header>
 
         <div className="flex min-w-0 flex-1 flex-col lg:flex-row">

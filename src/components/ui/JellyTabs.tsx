@@ -90,7 +90,11 @@ export default function JellyTabs<T extends string | number>({
       role="tablist"
       aria-label={ariaLabel}
       className={`relative rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-1 shadow-[inset_0_1px_0_var(--lg-gloss-rim)] ${
-        fullWidth ? "grid" : "inline-flex flex-wrap gap-0.5"
+        fullWidth
+          ? "grid"
+          : className.includes("flex-nowrap")
+            ? "inline-flex gap-0.5"
+            : "inline-flex flex-wrap gap-0.5"
       } ${className}`}
       style={
         fullWidth

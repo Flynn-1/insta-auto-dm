@@ -240,10 +240,40 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
       </h1>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
+        {/* Mobile/tablet scrollable jelly tab switcher */}
+        <div className="overflow-x-auto pb-1 lg:hidden">
+          <JellyTabs<SettingsTab>
+            ariaLabel="Settings sections"
+            value={activeTab}
+            onChange={setActiveTab}
+            size="sm"
+            variant="light"
+            className="flex-nowrap"
+            items={SETTINGS_GROUPS.flatMap((group) =>
+              group.items.map((item) => ({
+                value: item.id,
+                label: (
+                  <>
+                    {item.isInstagram && (
+                      <span
+                        aria-hidden="true"
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white"
+                      >
+                        <Instagram className="h-2.5 w-2.5" />
+                      </span>
+                    )}
+                    <span>{item.label}</span>
+                  </>
+                ),
+              }))
+            )}
+          />
+        </div>
+
         {/* Clean text-only left menu matching ManyChat rhythm with green active text */}
         <aside
           aria-label="Settings sections"
-          className="flex gap-5 overflow-x-auto pb-2 lg:block lg:w-[208px] lg:shrink-0 lg:space-y-6 lg:overflow-visible lg:pb-0"
+          className="hidden lg:block lg:w-[208px] lg:shrink-0 lg:space-y-6"
         >
           {SETTINGS_GROUPS.map((group) => (
             <div key={group.heading} className="shrink-0 space-y-1.5">
