@@ -299,6 +299,15 @@ export default function ReelStudio() {
       return;
     }
 
+    if (!mode) {
+      try {
+        const pref = localStorage.getItem("autodm:defaultMode");
+        if (pref === "flow" || pref === "quick") setBuilderMode(pref);
+      } catch {
+        // ignore storage errors
+      }
+    }
+
     appliedQueryRef.current = true;
   }, [loading, rules]);
 

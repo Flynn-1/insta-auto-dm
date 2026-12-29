@@ -340,6 +340,15 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [showNotes, setShowNotes] = useState(true);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("autodm:showHints");
+      if (saved !== null) setShowNotes(saved === "true");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const [zoom, setZoom] = useState(0.92);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [portCoords, setPortCoords] = useState<{
