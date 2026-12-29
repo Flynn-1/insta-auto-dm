@@ -167,7 +167,6 @@ export default function LoginForm() {
             name="email"
             type="email"
             required
-            autoFocus
             autoComplete="email"
             inputMode="email"
             value={email}

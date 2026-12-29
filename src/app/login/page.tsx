@@ -36,12 +36,12 @@ export default async function LoginPage() {
   }
 
   return (
-    <div className="lg-page lg-ambient grid h-[100dvh] overflow-y-auto lg:h-auto lg:min-h-[100dvh] lg:grid-cols-12">
+    <div className="lg-page lg-ambient flex min-h-[100dvh] flex-col lg:grid lg:grid-cols-12">
       <LiquidGlassFilter />
 
       {/* Mobile-first: Sign In form appears immediately on phones */}
-      <main className="flex min-h-full flex-col justify-between px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-10 lg:order-2 lg:col-span-6 lg:justify-center lg:px-14 lg:py-12">
-        <div className="mb-1 flex items-center justify-between lg:hidden">
+      <main className="flex flex-1 flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-10 lg:order-2 lg:col-span-6 lg:justify-center lg:px-14 lg:py-12">
+        <div className="flex shrink-0 items-center justify-between lg:hidden">
           <Link
             href="/"
             className="inline-flex min-h-[36px] items-center gap-2 rounded-full pr-2 text-[var(--lg-text-primary)]"
@@ -60,8 +60,10 @@ export default async function LoginPage() {
           </Link>
         </div>
 
-        <div className="mx-auto my-auto w-full max-w-[340px] py-1 sm:max-w-[430px] sm:py-4">
-          <LoginForm />
+        <div className="mx-auto flex w-full max-w-[350px] flex-1 items-center py-3 sm:max-w-[430px] sm:py-4">
+          <div className="w-full">
+            <LoginForm />
+          </div>
         </div>
       </main>
 
