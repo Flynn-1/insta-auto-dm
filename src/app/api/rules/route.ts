@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 const createRuleSchema = z.object({
   accountId: z.string().min(1),
   name: z.string().min(1).max(120),
+  folder: z.string().max(60).optional().nullable(),
   triggerType: z
     .enum([
       "COMMENT",
@@ -30,6 +31,7 @@ const createRuleSchema = z.object({
   buttonUrl: z.string().url().optional().or(z.literal("")).nullable(),
   button2Title: z.string().max(20).optional().nullable(),
   button2Url: z.string().url().optional().or(z.literal("")).nullable(),
+  carouselJson: z.string().max(10000).optional().nullable(),
   trackLinks: z.boolean().default(true),
   publicReplyEnabled: z.boolean().default(false),
   publicReplyText: z.string().max(1000).optional().nullable(),
@@ -37,6 +39,9 @@ const createRuleSchema = z.object({
   followPromptMessage: z.string().max(640).optional().nullable(),
   followButtonLabel: z.string().max(20).optional().nullable(),
   notFollowingMessage: z.string().max(640).optional().nullable(),
+  followUpEnabled: z.boolean().default(false),
+  followUpDelayHours: z.number().int().min(1).max(23).default(23),
+  followUpMessage: z.string().max(640).optional().nullable(),
   cooldownHours: z.number().int().min(0).max(720).default(0),
   outboundWebhookUrl: z.string().url().optional().or(z.literal("")).nullable(),
   outboundWebhookSecret: z.string().max(200).optional().nullable(),
@@ -114,6 +119,7 @@ export async function POST(request: NextRequest) {
       data: {
         accountId: data.accountId,
         name: data.name,
+        folder: data.folder?.trim() || null,
         triggerType: data.triggerType,
         mediaId: data.mediaId || "ALL",
         mediaCaption: data.mediaCaption || null,
@@ -125,6 +131,7 @@ export async function POST(request: NextRequest) {
         buttonUrl: btn1Url,
         button2Title: data.button2Title?.trim() || null,
         button2Url: btn2Url,
+        carouselJson: data.carouselJson || null,
         trackLinks: data.trackLinks,
         publicReplyEnabled: data.publicReplyEnabled,
         publicReplyText: data.publicReplyText?.trim() || null,
@@ -132,6 +139,9 @@ export async function POST(request: NextRequest) {
         followPromptMessage: data.followPromptMessage?.trim() || null,
         followButtonLabel: data.followButtonLabel?.trim() || null,
         notFollowingMessage: data.notFollowingMessage?.trim() || null,
+        followUpEnabled: data.followUpEnabled,
+        followUpDelayHours: data.followUpDelayHours,
+        followUpMessage: data.followUpMessage?.trim() || null,
         cooldownHours: data.cooldownHours,
         outboundWebhookUrl: data.outboundWebhookUrl?.trim() || null,
         outboundWebhookSecret: data.outboundWebhookSecret?.trim() || null,

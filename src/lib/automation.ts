@@ -4,6 +4,7 @@ import { decryptToken } from "./crypto";
 import {
   checkInstagramUserFollows,
   replyToInstagramComment,
+  sendInstagramCarousel,
   sendInstagramDm,
   sendInstagramPostbackButton,
 } from "./instagram";
@@ -259,16 +260,50 @@ export async function executeDmJob(
   try {
     const accessToken = decryptToken(job.account.accessTokenEnc);
 
-    await sendInstagramDm({
-      accessToken,
-      recipientId: job.recipientId,
-      commentId: job.commentId || undefined,
-      message: job.dmMessage,
-      buttonTitle: job.buttonTitle,
-      buttonUrl: job.buttonUrl,
-      button2Title: job.button2Title,
-      button2Url: job.button2Url,
-    });
+    let sentCarousel = false;
+    if (job.carouselJson) {
+      try {
+        const cards = JSON.parse(job.carouselJson) as Array<{
+          title?: string;
+          subtitle?: string;
+          imageUrl?: string;
+          buttonTitle?: string;
+          buttonUrl?: string;
+        }>;
+        const validCards = cards.filter((c) => c.title?.trim());
+        if (validCards.length > 0 && !job.commentId) {
+          await sendInstagramCarousel({
+            accessToken,
+            recipientId: job.recipientId,
+            elements: validCards.slice(0, 3).map((c) => ({
+              title: c.title!.trim(),
+              subtitle: c.subtitle?.trim() || undefined,
+              imageUrl: c.imageUrl?.trim() || undefined,
+              buttons:
+                c.buttonTitle?.trim() && c.buttonUrl?.trim()
+                  ? [{ title: c.buttonTitle.trim(), url: c.buttonUrl.trim() }]
+                  : undefined,
+            })),
+          });
+          sentCarousel = true;
+        }
+      } catch (carouselErr) {
+        console.warn("Carousel parse/send fallback:", carouselErr);
+      }
+    }
+
+    if (!sentCarousel) {
+      await sendInstagramDm({
+        accessToken,
+        recipientId: job.recipientId,
+        commentId: job.commentId || undefined,
+        message: job.dmMessage,
+        buttonTitle: job.buttonTitle,
+        buttonUrl: job.buttonUrl,
+        button2Title: job.button2Title,
+        button2Url: job.button2Url,
+      });
+    }
 
     if (job.commentId && job.publicReplyText) {
       try {
@@ -524,6 +559,7 @@ export async function enqueueAndRunAutomation(params: {
       buttonUrl: tracked.buttonUrl,
       button2Title: rule.button2Title,
       button2Url: tracked.button2Url,
+      carouselJson: rule.carouselJson || null,
       publicReplyText,
       status: "PENDING",
     },
@@ -564,6 +600,39 @@ export async function enqueueAndRunAutomation(params: {
   }
 
   const result = await executeDmJob(job);
+
+  // Schedule a 23h follow-up nudge (safely inside Meta's 24h messaging window)
+  if (
+    result.ok &&
+    !isSimulated &&
+    rule.followUpEnabled &&
+    rule.followUpMessage?.trim()
+  ) {
+    const delayHrs = Math.min(23, Math.max(1, rule.followUpDelayHours || 23));
+    const nudgeText = interpolateMessage(
+      rule.followUpMessage.trim(),
+      params.recipientUsername
+    );
+    await prisma.dmJob
+      .create({
+        data: {
+          accountId: params.account.id,
+          ruleId: rule.id,
+          eventKey: `followup:${job.id}`,
+          triggerType: "FOLLOW_UP_NUDGE",
+          recipientId: params.recipientId,
+          recipientUsername: params.recipientUsername,
+          triggerText: `${delayHrs}h follow-up`,
+          dmMessage: nudgeText,
+          buttonTitle: rule.buttonTitle,
+          buttonUrl: tracked.buttonUrl,
+          status: "PENDING",
+          attempts: 0,
+          nextRetryAt: new Date(Date.now() + delayHrs * 3600_000),
+        },
+      })
+      .catch((err) => console.warn("Follow-up schedule warning:", err));
+  }
 
   if (result.ok && !isSimulated) {
     try {

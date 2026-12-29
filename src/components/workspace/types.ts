@@ -13,6 +13,7 @@ export interface IgAccount {
   profilePictureUrl: string | null;
   tokenExpiresAt: string;
   isActive: boolean;
+  _count?: { rules: number; dmJobs: number };
 }
 
 export interface IgMedia {
@@ -24,13 +25,41 @@ export interface IgMedia {
   media_url?: string;
 }
 
-export type TriggerType = "COMMENT" | "DM" | "STORY_REPLY";
+export type TriggerType =
+  | "COMMENT"
+  | "DM"
+  | "STORY_REPLY"
+  | "STORY_MENTION"
+  | "WELCOME"
+  | "DEFAULT_FALLBACK";
 export type MatchMode = "CONTAINS" | "EXACT" | "ANY";
+
+export interface CarouselCardItem {
+  title: string;
+  subtitle: string;
+  imageUrl: string;
+  buttonTitle: string;
+  buttonUrl: string;
+}
+
+export interface ConversationStarter {
+  title: string;
+  reply: string;
+}
+
+export interface BasicSettingsItem {
+  accountId: string;
+  conversationStarters: ConversationStarter[];
+  optOutEnabled: boolean;
+  optOutKeywords: string;
+  optOutMessage: string;
+}
 
 export interface AutomationRuleItem {
   id: string;
   accountId: string;
   name: string;
+  folder?: string | null;
   triggerType: TriggerType;
   mediaId: string;
   mediaCaption: string | null;
@@ -39,10 +68,22 @@ export interface AutomationRuleItem {
   dmMessage: string;
   buttonTitle: string | null;
   buttonUrl: string | null;
+  button2Title?: string | null;
+  button2Url?: string | null;
+  carouselJson?: string | null;
+  trackLinks?: boolean;
   publicReplyEnabled: boolean;
   publicReplyText: string | null;
+  requireFollow?: boolean;
+  followPromptMessage?: string | null;
+  followButtonLabel?: string | null;
+  notFollowingMessage?: string | null;
+  followUpEnabled?: boolean;
+  followUpDelayHours?: number;
+  followUpMessage?: string | null;
   isActive: boolean;
   triggerCount: number;
+  clicks?: number;
   account?: { id: string; username: string };
 }
 
@@ -73,4 +114,6 @@ export interface DashboardStats {
   pendingCount: number;
   failedCount: number;
   activeRules: number;
+  totalClicks?: number;
+  awaitingFollowCount?: number;
 }

@@ -11,6 +11,7 @@ import {
 
 const updateRuleSchema = z.object({
   name: z.string().min(1).max(120).optional(),
+  folder: z.string().max(60).optional().nullable(),
   triggerType: z
     .enum([
       "COMMENT",
@@ -30,6 +31,7 @@ const updateRuleSchema = z.object({
   buttonUrl: z.string().url().optional().or(z.literal("")).nullable(),
   button2Title: z.string().max(20).optional().nullable(),
   button2Url: z.string().url().optional().or(z.literal("")).nullable(),
+  carouselJson: z.string().max(10000).optional().nullable(),
   trackLinks: z.boolean().optional(),
   publicReplyEnabled: z.boolean().optional(),
   publicReplyText: z.string().max(1000).optional().nullable(),
@@ -37,6 +39,9 @@ const updateRuleSchema = z.object({
   followPromptMessage: z.string().max(640).optional().nullable(),
   followButtonLabel: z.string().max(20).optional().nullable(),
   notFollowingMessage: z.string().max(640).optional().nullable(),
+  followUpEnabled: z.boolean().optional(),
+  followUpDelayHours: z.number().int().min(1).max(23).optional(),
+  followUpMessage: z.string().max(640).optional().nullable(),
   cooldownHours: z.number().int().min(0).max(720).optional(),
   outboundWebhookUrl: z.string().url().optional().or(z.literal("")).nullable(),
   outboundWebhookSecret: z.string().max(200).optional().nullable(),

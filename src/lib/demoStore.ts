@@ -12,6 +12,10 @@ import type {
   RuleFunnelStat,
   TriggerType,
 } from "@/components/portal/types";
+import type {
+  BasicSettingsItem,
+  ConversationStarter,
+} from "@/components/workspace/types";
 
 export const DEMO_USER_ID = "demo-preview-user";
 
@@ -60,6 +64,7 @@ interface DemoRule {
   id: string;
   accountId: string;
   name: string;
+  folder: string | null;
   triggerType: TriggerType;
   mediaId: string;
   mediaCaption: string | null;
@@ -71,6 +76,7 @@ interface DemoRule {
   buttonUrl: string | null;
   button2Title: string | null;
   button2Url: string | null;
+  carouselJson: string | null;
   trackLinks: boolean;
   publicReplyEnabled: boolean;
   publicReplyText: string | null;
@@ -78,6 +84,9 @@ interface DemoRule {
   followPromptMessage: string | null;
   followButtonLabel: string | null;
   notFollowingMessage: string | null;
+  followUpEnabled: boolean;
+  followUpDelayHours: number;
+  followUpMessage: string | null;
   cooldownHours: number;
   outboundWebhookUrl: string | null;
   outboundWebhookSecret: string | null;
@@ -117,6 +126,7 @@ interface DemoState {
   clickEvents: DemoClickEvent[];
   jobs: DemoJob[];
   webhooks: DemoWebhook[];
+  basicSettings: Record<string, BasicSettingsItem>;
 }
 
 const DEMO_MEDIA = [
@@ -210,8 +220,9 @@ function createSeedState(): DemoState {
         id: "demo_rule_1",
         accountId: "demo_acc_1",
         name: "Reel Creator Kit Drop",
+        folder: "Lead Magnets",
         triggerType: "COMMENT",
-        mediaId: "ALL",
+        mediaId: "demo_reel_1",
         mediaCaption: DEMO_MEDIA[0].caption,
         mediaThumbnail: null,
         keywords: "link, kit, send",
@@ -222,6 +233,7 @@ function createSeedState(): DemoState {
         buttonUrl: "https://cylrc.com/kit",
         button2Title: "Watch Walkthrough",
         button2Url: "https://cylrc.com/video",
+        carouselJson: null,
         trackLinks: true,
         publicReplyEnabled: true,
         publicReplyText:
@@ -230,6 +242,10 @@ function createSeedState(): DemoState {
         followPromptMessage: DEFAULT_FOLLOW_PROMPT,
         followButtonLabel: DEFAULT_FOLLOW_BUTTON,
         notFollowingMessage: DEFAULT_NOT_FOLLOWING,
+        followUpEnabled: true,
+        followUpDelayHours: 23,
+        followUpMessage:
+          "Hey {username}, just checking in — did you grab the Creator Kit link above?",
         cooldownHours: 0,
         outboundWebhookUrl: null,
         outboundWebhookSecret: null,
@@ -242,6 +258,7 @@ function createSeedState(): DemoState {
         id: "demo_rule_2",
         accountId: "demo_acc_1",
         name: "Story Flash Offer",
+        folder: "Offers",
         triggerType: "STORY_REPLY",
         mediaId: "ALL",
         mediaCaption: null,
@@ -254,6 +271,7 @@ function createSeedState(): DemoState {
         buttonUrl: "https://cylrc.com/offer",
         button2Title: null,
         button2Url: null,
+        carouselJson: null,
         trackLinks: true,
         publicReplyEnabled: false,
         publicReplyText: null,
@@ -261,6 +279,9 @@ function createSeedState(): DemoState {
         followPromptMessage: null,
         followButtonLabel: null,
         notFollowingMessage: null,
+        followUpEnabled: false,
+        followUpDelayHours: 23,
+        followUpMessage: null,
         cooldownHours: 24,
         outboundWebhookUrl: null,
         outboundWebhookSecret: null,
@@ -353,6 +374,7 @@ function createSeedState(): DemoState {
         createdAt: iso(-34 * 60 * 1000),
       },
     ],
+    basicSettings: {},
   };
 }
 
@@ -444,6 +466,7 @@ function syncDemoTrackedLinks(rule: DemoRule) {
 export function demoCreateRule(input: {
   accountId: string;
   name: string;
+  folder?: string | null;
   triggerType: TriggerType;
   mediaId: string;
   mediaCaption?: string | null;
@@ -455,6 +478,7 @@ export function demoCreateRule(input: {
   buttonUrl?: string | null;
   button2Title?: string | null;
   button2Url?: string | null;
+  carouselJson?: string | null;
   trackLinks?: boolean;
   publicReplyEnabled: boolean;
   publicReplyText?: string | null;
@@ -462,6 +486,9 @@ export function demoCreateRule(input: {
   followPromptMessage?: string | null;
   followButtonLabel?: string | null;
   notFollowingMessage?: string | null;
+  followUpEnabled?: boolean;
+  followUpDelayHours?: number;
+  followUpMessage?: string | null;
   cooldownHours?: number;
   outboundWebhookUrl?: string | null;
   outboundWebhookSecret?: string | null;
@@ -472,6 +499,7 @@ export function demoCreateRule(input: {
     id: `demo_rule_${Date.now()}`,
     accountId: input.accountId,
     name: input.name,
+    folder: input.folder?.trim() || null,
     triggerType: input.triggerType,
     mediaId: input.mediaId || "ALL",
     mediaCaption: input.mediaCaption || null,
@@ -483,6 +511,7 @@ export function demoCreateRule(input: {
     buttonUrl: input.buttonUrl?.trim() || null,
     button2Title: input.button2Title?.trim() || null,
     button2Url: input.button2Url?.trim() || null,
+    carouselJson: input.carouselJson || null,
     trackLinks: input.trackLinks ?? true,
     publicReplyEnabled: input.publicReplyEnabled,
     publicReplyText: input.publicReplyText?.trim() || null,
@@ -490,6 +519,9 @@ export function demoCreateRule(input: {
     followPromptMessage: input.followPromptMessage?.trim() || null,
     followButtonLabel: input.followButtonLabel?.trim() || null,
     notFollowingMessage: input.notFollowingMessage?.trim() || null,
+    followUpEnabled: Boolean(input.followUpEnabled),
+    followUpDelayHours: input.followUpDelayHours ?? 23,
+    followUpMessage: input.followUpMessage?.trim() || null,
     cooldownHours: input.cooldownHours ?? 0,
     outboundWebhookUrl: input.outboundWebhookUrl?.trim() || null,
     outboundWebhookSecret: input.outboundWebhookSecret?.trim() || null,
@@ -501,6 +533,74 @@ export function demoCreateRule(input: {
   s.rules.unshift(rule);
   syncDemoTrackedLinks(rule);
   return rule;
+}
+
+export function demoToggleAccount(id: string, isActive: boolean) {
+  const s = getState();
+  const acc = s.accounts.find((a) => a.id === id);
+  if (!acc) return null;
+  acc.isActive = isActive;
+  return acc;
+}
+
+export function demoDeleteAccount(id: string) {
+  const s = getState();
+  const removed = s.accounts.some((a) => a.id === id);
+  if (!removed) return false;
+  s.accounts = s.accounts.filter((a) => a.id !== id);
+  const removedRuleIds = new Set(
+    s.rules.filter((r) => r.accountId === id).map((r) => r.id)
+  );
+  s.rules = s.rules.filter((r) => r.accountId !== id);
+  s.jobs = s.jobs.filter((j) => j.accountId !== id);
+  s.trackedLinks = s.trackedLinks.filter((l) => !removedRuleIds.has(l.ruleId));
+  return true;
+}
+
+export function demoGetBasicSettings(accountId: string): BasicSettingsItem {
+  const s = getState();
+  if (!s.basicSettings) s.basicSettings = {};
+  if (!s.basicSettings[accountId]) {
+    s.basicSettings[accountId] = {
+      accountId,
+      conversationStarters: [
+        {
+          title: "What's your pricing?",
+          reply: "Hey! Check out our packages at cylrc.com/pricing.",
+        },
+        {
+          title: "Get the free guide",
+          reply: "Here's your guide: cylrc.com/guide",
+        },
+      ],
+      optOutEnabled: true,
+      optOutKeywords: "stop, unsubscribe",
+      optOutMessage:
+        "You've been unsubscribed from automated DMs. Send START anytime to opt back in.",
+    };
+  }
+  return s.basicSettings[accountId];
+}
+
+export function demoUpdateBasicSettings(
+  accountId: string,
+  patch: {
+    conversationStarters: ConversationStarter[];
+    optOutEnabled: boolean;
+    optOutKeywords: string;
+    optOutMessage: string;
+  }
+): BasicSettingsItem {
+  const s = getState();
+  if (!s.basicSettings) s.basicSettings = {};
+  s.basicSettings[accountId] = {
+    accountId,
+    conversationStarters: patch.conversationStarters.slice(0, 4),
+    optOutEnabled: patch.optOutEnabled,
+    optOutKeywords: patch.optOutKeywords,
+    optOutMessage: patch.optOutMessage,
+  };
+  return s.basicSettings[accountId];
 }
 
 export function demoUpdateRule(

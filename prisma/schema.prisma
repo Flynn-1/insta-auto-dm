@@ -37,8 +37,21 @@ model InstagramAccount {
   dmJobs            DmJob[]
   contacts          Contact[]
   flowExecutions    FlowExecution[]
+  basicSettings     AccountBasicSettings?
 
   @@index([userId])
+}
+
+model AccountBasicSettings {
+  id                   String           @id @default(cuid())
+  accountId            String           @unique
+  account              InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  conversationStarters String           @default("[]") @db.Text // JSON array of { title, reply }
+  optOutEnabled        Boolean          @default(true)
+  optOutKeywords       String           @default("stop, unsubscribe") @db.Text
+  optOutMessage        String           @default("You've been unsubscribed from automated DMs. Send START anytime to opt back in.") @db.Text
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
 }
 
 model AutomationRule {
@@ -47,6 +60,7 @@ model AutomationRule {
   account             InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   name                String
+  folder              String?
   triggerType         String           @default("COMMENT") // COMMENT | DM | STORY_REPLY | STORY_MENTION | WELCOME | DEFAULT_FALLBACK
   mediaId             String           @default("ALL")     // "ALL" or specific IG media ID
   mediaCaption        String?          @db.Text
@@ -59,6 +73,7 @@ model AutomationRule {
   buttonUrl           String?          @db.Text
   button2Title        String?
   button2Url          String?          @db.Text
+  carouselJson        String?          @db.Text
   trackLinks          Boolean          @default(true)
 
   publicReplyEnabled  Boolean          @default(false)
@@ -68,6 +83,10 @@ model AutomationRule {
   followPromptMessage String?          @db.Text
   followButtonLabel   String?
   notFollowingMessage String?          @db.Text
+
+  followUpEnabled     Boolean          @default(false)
+  followUpDelayHours  Int              @default(23)
+  followUpMessage     String?          @db.Text
 
   cooldownHours         Int              @default(0)
   outboundWebhookUrl    String?          @db.Text
@@ -181,6 +200,7 @@ model DmJob {
   buttonUrl         String?           @db.Text
   button2Title      String?
   button2Url        String?           @db.Text
+  carouselJson      String?           @db.Text
   publicReplyText   String?           @db.Text
 
   status            String            @default("PENDING") // PENDING | AWAITING_FOLLOW | SENT | FAILED

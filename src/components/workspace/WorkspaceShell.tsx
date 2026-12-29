@@ -9,6 +9,7 @@ import {
   Film,
   LogOut,
   Settings,
+  SlidersHorizontal,
   Users,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
@@ -17,6 +18,12 @@ import type { AuthUser } from "./types";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Reel Studio", shortLabel: "Studio", icon: Film },
+  {
+    href: "/dashboard/basic",
+    label: "Basic",
+    shortLabel: "Basic",
+    icon: SlidersHorizontal,
+  },
   {
     href: "/dashboard/contacts",
     label: "Contacts",
@@ -42,6 +49,11 @@ const NAV_ITEMS = [
     icon: Settings,
   },
 ];
+
+// Keep the floating mobile bottom capsule at 5 touch-safe destinations (320px+).
+const MOBILE_NAV_ITEMS = NAV_ITEMS.filter(
+  (item) => item.href !== "/dashboard/analytics"
+);
 
 export default function WorkspaceShell({
   user,
@@ -214,8 +226,11 @@ export default function WorkspaceShell({
               aria-hidden="true"
               className="jelly-pill-track pointer-events-none absolute inset-y-0 left-0"
               style={{
-                width: `${100 / NAV_ITEMS.length}%`,
-                transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
+                width: `${100 / MOBILE_NAV_ITEMS.length}%`,
+                transform: `translate3d(${Math.max(
+                  0,
+                  MOBILE_NAV_ITEMS.findIndex((item) => isRouteActive(item.href))
+                ) * 100}%, 0, 0)`,
               }}
             >
               <span
@@ -226,7 +241,7 @@ export default function WorkspaceShell({
               />
             </span>
 
-            {NAV_ITEMS.map((item) => {
+            {MOBILE_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = isRouteActive(item.href);
               return (
