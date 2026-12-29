@@ -763,38 +763,46 @@ export default function ReelStudio() {
 
               {triggerType !== "DM" && (
                 <div className="space-y-2.5 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-3">
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setMediaId("ALL")}
-                      className={`lg-jelly-btn flex flex-1 items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-semibold transition ${
-                        mediaId === "ALL"
-                          ? "lg-liquid-pill"
-                          : "border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-muted)]"
-                      }`}
-                    >
-                      <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-                      {triggerType === "STORY_REPLY"
-                        ? "Any story"
-                        : "Any post or reel"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (mediaId === "ALL" && pickablePosts[0]) {
-                          setMediaId(pickablePosts[0].id);
-                        }
-                      }}
-                      className={`lg-jelly-btn flex flex-1 items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-semibold transition ${
-                        mediaId !== "ALL"
-                          ? "lg-liquid-pill"
-                          : "border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-muted)]"
-                      }`}
-                    >
-                      <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                      Specific {triggerType === "STORY_REPLY" ? "story" : "post"}
-                    </button>
-                  </div>
+                  <JellyTabs<"ALL" | "SPECIFIC">
+                    ariaLabel="Target media scope"
+                    value={mediaId === "ALL" ? "ALL" : "SPECIFIC"}
+                    onChange={(v) => {
+                      if (v === "ALL") {
+                        setMediaId("ALL");
+                      } else if (mediaId === "ALL" && pickablePosts[0]) {
+                        setMediaId(pickablePosts[0].id);
+                      }
+                    }}
+                    fullWidth
+                    size="sm"
+                    variant="light"
+                    items={[
+                      {
+                        value: "ALL",
+                        label: (
+                          <>
+                            <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                            {triggerType === "STORY_REPLY"
+                              ? "Any story"
+                              : "Any post or reel"}
+                          </>
+                        ),
+                      },
+                      {
+                        value: "SPECIFIC",
+                        label: (
+                          <>
+                            <ImageIcon
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            Specific{" "}
+                            {triggerType === "STORY_REPLY" ? "story" : "post"}
+                          </>
+                        ),
+                      },
+                    ]}
+                  />
 
                   {/* Inline compact thumbnail grid (ManyChat style) */}
                   {pickablePosts.length > 0 && (

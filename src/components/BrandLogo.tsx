@@ -10,7 +10,7 @@ export default function BrandLogo({ size = 36, className = "" }: BrandLogoProps)
       alt="AutoDM Studio logo"
       width={size}
       height={size}
-      className={`shrink-0 rounded-[10px] bg-ink object-cover ${className}`}
+      className={`shrink-0 bg-transparent object-contain ${className}`}
     />
   );
 }

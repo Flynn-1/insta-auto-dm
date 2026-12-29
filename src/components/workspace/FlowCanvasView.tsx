@@ -32,6 +32,7 @@ import {
   Zap,
 } from "lucide-react";
 import JellySelect from "@/components/ui/JellySelect";
+import JellyTabs from "@/components/ui/JellyTabs";
 import type {
   CarouselCardItem,
   IgMedia,
@@ -945,26 +946,29 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
             {/* TRIGGER */}
             {selectedNode.kind === "trigger" && (
               <div className="space-y-3.5">
-                <div className="flex gap-1 rounded-lg bg-[#232323] p-1 text-[11px] font-semibold">
-                  {(["COMMENT", "STORY_REPLY", "DM"] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => {
-                        setTriggerType(t);
-                        setMediaId("ALL");
-                        if (t !== "COMMENT") setPublicReplyEnabled(false);
-                      }}
-                      className={`flex-1 rounded py-1.5 transition ${
-                        triggerType === t
-                          ? "bg-[#3a3a3c] text-white"
-                          : "text-white/55 hover:text-white"
-                      }`}
-                    >
-                      {t === "COMMENT" ? "Post" : t === "STORY_REPLY" ? "Story" : "DM"}
-                    </button>
-                  ))}
-                </div>
+                <JellyTabs<"COMMENT" | "STORY_REPLY" | "DM">
+                  ariaLabel="Flow trigger type"
+                  value={
+                    triggerType === "STORY_REPLY"
+                      ? "STORY_REPLY"
+                      : triggerType === "DM"
+                        ? "DM"
+                        : "COMMENT"
+                  }
+                  onChange={(t) => {
+                    setTriggerType(t);
+                    setMediaId("ALL");
+                    if (t !== "COMMENT") setPublicReplyEnabled(false);
+                  }}
+                  fullWidth
+                  size="sm"
+                  variant="light"
+                  items={[
+                    { value: "COMMENT", label: "Post" },
+                    { value: "STORY_REPLY", label: "Story" },
+                    { value: "DM", label: "DM" },
+                  ]}
+                />
 
                 {triggerType !== "DM" && pickablePosts.length > 0 && (
                   <div className="space-y-1.5">

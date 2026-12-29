@@ -46,7 +46,7 @@ export default function RootLayout({
       lang="en"
       className={`${bricolage.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-canvas font-sans text-ink antialiased">
+      <body className="min-h-screen bg-[var(--lg-canvas)] font-sans text-[var(--lg-text-primary)] antialiased">
         {children}
       </body>
     </html>

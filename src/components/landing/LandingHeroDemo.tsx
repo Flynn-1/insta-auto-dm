@@ -9,6 +9,7 @@ import {
   Send,
   XCircle,
 } from "lucide-react";
+import JellyTabs from "@/components/ui/JellyTabs";
 
 const QUICK_KEYWORDS = ["LINK", "GUIDE", "PRICING"];
 
@@ -168,29 +169,18 @@ export default function LandingHeroDemo() {
 
       {/* Glass element #2: transparent edge-refracted floating command capsule over the color mesh */}
       <div className="lg-clear-glass mt-6 flex flex-col gap-2.5 rounded-[28px] p-2 sm:flex-row sm:items-center sm:rounded-full">
-        <div
-          role="group"
-          aria-label="Quick trigger keywords"
-          className="flex shrink-0 flex-wrap items-center gap-1 px-1"
-        >
-          {QUICK_KEYWORDS.map((kw) => {
-            const active = run.keyword === kw.toLowerCase();
-            return (
-              <button
-                key={kw}
-                type="button"
-                onClick={() => executeTest(kw)}
-                className={`lg-capsule-press min-h-[40px] whitespace-nowrap rounded-full px-3.5 font-mono text-xs font-semibold ${
-                  active
-                    ? "lg-liquid-pill text-white"
-                    : "text-white/90 hover:opacity-80"
-                }`}
-              >
-                {kw}
-              </button>
-            );
-          })}
-        </div>
+        <JellyTabs<string>
+          ariaLabel="Quick trigger keywords"
+          value={(run.keyword || "").toUpperCase()}
+          onChange={(kw) => executeTest(kw)}
+          size="sm"
+          variant="light"
+          className="shrink-0 border-white/20 bg-white/10"
+          items={QUICK_KEYWORDS.map((kw) => ({
+            value: kw,
+            label: <span className="font-mono">{kw}</span>,
+          }))}
+        />
 
         <form
           onSubmit={(e) => {
