@@ -513,21 +513,24 @@ export default function ReelStudio() {
     <div className="flex min-h-screen flex-1 flex-col bg-[var(--lg-canvas)] text-[var(--lg-text-primary)]">
       {/* Minimal ManyChat-accurate Builder Top Bar */}
       <header className="sticky top-0 z-10 flex min-h-[56px] flex-wrap items-center justify-between gap-3 border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 py-2">
-        {/* Left: Back + Editable Title + LIVE/STOPPED badge */}
-        <div className="flex min-w-0 items-center gap-2.5">
+        {/* Left: Breadcrumb Automations > Editable Title + LIVE/STOPPED badge */}
+        <div className="flex min-w-0 items-center gap-1.5">
           <Link
             href="/dashboard/automations"
-            aria-label="Back to My Automations"
-            title="Back to My Automations"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Automations</span>
           </Link>
+          <span className="text-xs text-[var(--lg-text-muted)]" aria-hidden="true">
+            ›
+          </span>
           <input
             aria-label="Automation name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-40 min-w-0 rounded-md bg-transparent px-1.5 py-1 text-sm font-semibold text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)] focus:bg-[var(--lg-surface-2)] focus:outline-none sm:w-64"
+            size={Math.max(12, Math.min(32, name.length + 2))}
+            className="min-w-0 rounded-md bg-transparent px-1.5 py-1 text-sm font-semibold text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)] focus:bg-[var(--lg-surface-2)] focus:outline-none"
           />
           <span
             className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide"
@@ -635,26 +638,52 @@ export default function ReelStudio() {
         <FlowCanvasView
           name={name}
           triggerType={triggerType}
+          setTriggerType={setTriggerType}
           mediaId={mediaId}
+          setMediaId={setMediaId}
+          media={media}
           mediaThumbnail={selectedMedia?.thumbnail_url}
           matchMode={matchMode}
+          setMatchMode={setMatchMode}
           keywords={keywords}
+          setKeywords={setKeywords}
+          publicReplyEnabled={publicReplyEnabled}
+          setPublicReplyEnabled={setPublicReplyEnabled}
+          replyLines={replyLines}
+          setReplyLines={setReplyLines}
           dmMessage={dmMessage}
+          setDmMessage={setDmMessage}
           buttonTitle={buttonTitle}
+          setButtonTitle={setButtonTitle}
           buttonUrl={buttonUrl}
+          setButtonUrl={setButtonUrl}
           button2Title={button2Title}
+          setButton2Title={setButton2Title}
+          button2Url={button2Url}
+          setButton2Url={setButton2Url}
           messageFormat={messageFormat}
+          setMessageFormat={setMessageFormat}
           carouselCards={carouselCards}
+          setCarouselCards={setCarouselCards}
           requireFollow={requireFollow}
+          setRequireFollow={setRequireFollow}
           followPromptMessage={followPromptMessage}
+          setFollowPromptMessage={setFollowPromptMessage}
           followButtonLabel={followButtonLabel}
+          setFollowButtonLabel={setFollowButtonLabel}
+          notFollowingMessage={notFollowingMessage}
+          setNotFollowingMessage={setNotFollowingMessage}
           followUpEnabled={followUpEnabled}
+          setFollowUpEnabled={setFollowUpEnabled}
           followUpDelayHours={followUpDelayHours}
+          setFollowUpDelayHours={setFollowUpDelayHours}
           followUpMessage={followUpMessage}
+          setFollowUpMessage={setFollowUpMessage}
           sends={sends}
           clicks={clicks}
+          pendingCount={stats.pendingCount}
           ctrPercent={ctrPercent}
-          onEditStep={() => setBuilderMode("quick")}
+          isActive={isActive}
         />
       ) : (
         /* 2-COLUMN QUICK AUTOMATION (ManyChat easy-builder) */
