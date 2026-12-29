@@ -206,8 +206,8 @@ export default function LandingHeroDemo() {
             id="stage-glass-input"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Type any comment to test the live edge-refracted bar..."
-            className="h-11 min-w-0 flex-1 rounded-full bg-white/15 px-4 text-sm text-white placeholder:text-white/75 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            placeholder="Type any comment to test..."
+            className="h-11 min-w-0 flex-1 rounded-full bg-white/15 px-4 text-base text-white placeholder:text-white/75 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-sm"
           />
           <button
             type="submit"

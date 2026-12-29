@@ -24,6 +24,7 @@ import {
 import PhoneSimulator from "./PhoneSimulator";
 import FlowCanvasView, { type FlowCanvasHandle } from "./FlowCanvasView";
 import JellySelect from "@/components/ui/JellySelect";
+import JellyTabs from "@/components/ui/JellyTabs";
 import { getTemplateById } from "@/lib/templates";
 import type {
   AutomationRuleItem,
@@ -492,14 +493,14 @@ export default function ReelStudio() {
   });
 
   return (
-    <div className="flex min-h-screen flex-1 flex-col bg-[var(--lg-canvas)] text-[var(--lg-text-primary)]">
-      {/* Minimal ManyChat-accurate Builder Top Bar */}
-      <header className="sticky top-0 z-10 flex min-h-[56px] flex-wrap items-center justify-between gap-3 border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 py-2">
+    <div className="flex min-h-screen flex-1 flex-col bg-transparent text-[var(--lg-text-primary)]">
+      {/* Liquid Glass Builder Top Bar */}
+      <header className="lg-clear-glass sticky top-0 z-10 flex min-h-[56px] flex-wrap items-center justify-between gap-2.5 border-x-0 border-t-0 px-3 py-2 sm:gap-3 sm:px-4">
         {/* Left: Breadcrumb Automations > Editable Title + LIVE/STOPPED badge */}
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-initial">
           <Link
             href="/dashboard/automations"
-            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+            className="lg-jelly-btn inline-flex min-h-[36px] items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Automations</span>
@@ -511,11 +512,11 @@ export default function ReelStudio() {
             aria-label="Automation name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            size={Math.max(12, Math.min(32, name.length + 2))}
-            className="min-w-0 rounded-md bg-transparent px-1.5 py-1 text-sm font-semibold text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)] focus:bg-[var(--lg-surface-2)] focus:outline-none"
+            size={Math.max(10, Math.min(28, name.length + 2))}
+            className="min-w-0 max-w-[160px] rounded-lg bg-transparent px-1.5 py-1 text-base font-semibold text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)] focus:bg-[var(--lg-surface-2)] focus:outline-none sm:max-w-[260px] sm:text-sm"
           />
           <span
-            className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide"
+            className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tracking-wide"
             style={
               isActive
                 ? {
@@ -532,34 +533,25 @@ export default function ReelStudio() {
           </span>
         </div>
 
-        {/* Center: Mode switcher (Quick | Flow) */}
-        <div className="inline-flex rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-0.5 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setBuilderMode("quick")}
-            className={`rounded-md px-3 py-1 transition ${
-              builderMode === "quick"
-                ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
-            }`}
-          >
-            Quick Automation
-          </button>
-          <button
-            type="button"
-            onClick={() => setBuilderMode("flow")}
-            className={`rounded-md px-3 py-1 transition ${
-              builderMode === "flow"
-                ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
-            }`}
-          >
-            Flow Builder
-          </button>
+        {/* Center: Jelly Mode switcher (Quick | Flow) */}
+        <div className="order-3 w-full sm:order-2 sm:w-auto">
+          <JellyTabs<"quick" | "flow">
+            ariaLabel="Builder mode"
+            value={builderMode}
+            onChange={setBuilderMode}
+            size="sm"
+            variant="light"
+            fullWidth
+            className="sm:inline-flex sm:w-auto"
+            items={[
+              { value: "quick", label: "Quick Automation" },
+              { value: "flow", label: "Flow Builder" },
+            ]}
+          />
         </div>
 
         {/* Right: Saved status + Preview (Flow mode) + Stop/Start + Set Live CTA */}
-        <div className="flex items-center gap-2">
+        <div className="order-2 flex items-center gap-1.5 sm:order-3 sm:gap-2">
           {builderMode === "flow" && (
             <>
               <span className="hidden items-center gap-1 text-[11px] font-medium text-[var(--lg-text-muted)] md:inline-flex">
@@ -572,7 +564,7 @@ export default function ReelStudio() {
                 onClick={() => flowHandleRef.current?.undo()}
                 aria-label="Undo"
                 title="Undo (Ctrl+Z)"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35"
+                className="lg-jelly-btn inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35"
               >
                 <Undo2 className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -582,14 +574,14 @@ export default function ReelStudio() {
                 onClick={() => flowHandleRef.current?.redo()}
                 aria-label="Redo"
                 title="Redo (Ctrl+Shift+Z)"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35"
+                className="lg-jelly-btn inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35"
               >
                 <Redo2 className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setShowFlowPreview(true)}
-                className="inline-flex h-8 items-center rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)]"
+                className="lg-jelly-btn inline-flex h-9 items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)]"
               >
                 Preview
               </button>
@@ -599,7 +591,7 @@ export default function ReelStudio() {
             <button
               type="button"
               onClick={handleToggleActive}
-              className="inline-flex h-8 items-center rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold transition hover:opacity-85"
+              className="lg-jelly-btn inline-flex h-9 items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold transition hover:opacity-85"
               style={
                 isActive
                   ? { color: "var(--lg-negative-text)" }
@@ -613,7 +605,7 @@ export default function ReelStudio() {
             type="button"
             disabled={savingRule}
             onClick={() => handleSaveRule()}
-            className="lg-prominent inline-flex h-8 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold disabled:opacity-60"
+            className="lg-prominent inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-60"
           >
             {savingRule && (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -719,43 +711,55 @@ export default function ReelStudio() {
                     : "When someone sends"}
               </h2>
 
-              <div className="flex gap-1.5 rounded-lg bg-[var(--lg-canvas)] p-1 text-[11px] font-semibold">
-                {(
-                  [
-                    { value: "COMMENT", label: "Post / Reel", icon: Film },
-                    {
-                      value: "STORY_REPLY",
-                      label: "Story",
-                      icon: Sparkles,
-                    },
-                    { value: "DM", label: "Direct DM", icon: MessageCircle },
-                  ] as const
-                ).map((opt) => {
-                  const Icon = opt.icon;
-                  const active = triggerType === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => {
-                        setTriggerType(opt.value);
-                        setMediaId("ALL");
-                        if (opt.value !== "COMMENT") {
-                          setPublicReplyEnabled(false);
-                        }
-                      }}
-                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 transition ${
-                        active
-                          ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                          : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <JellyTabs<"COMMENT" | "STORY_REPLY" | "DM">
+                ariaLabel="Trigger type"
+                value={
+                  triggerType === "STORY_REPLY"
+                    ? "STORY_REPLY"
+                    : triggerType === "DM"
+                      ? "DM"
+                      : "COMMENT"
+                }
+                onChange={(val) => {
+                  setTriggerType(val);
+                  setMediaId("ALL");
+                  if (val !== "COMMENT") {
+                    setPublicReplyEnabled(false);
+                  }
+                }}
+                fullWidth
+                size="sm"
+                variant="light"
+                items={[
+                  {
+                    value: "COMMENT",
+                    label: (
+                      <>
+                        <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                        Post / Reel
+                      </>
+                    ),
+                  },
+                  {
+                    value: "STORY_REPLY",
+                    label: (
+                      <>
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        Story
+                      </>
+                    ),
+                  },
+                  {
+                    value: "DM",
+                    label: (
+                      <>
+                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        Direct DM
+                      </>
+                    ),
+                  },
+                ]}
+              />
 
               {triggerType !== "DM" && (
                 <div className="space-y-2.5 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-3">
@@ -867,7 +871,7 @@ export default function ReelStudio() {
                     value={keywords}
                     onChange={(e) => setKeywords(e.target.value)}
                     placeholder="Enter a word or multiple"
-                    className="col-span-2 h-10 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] disabled:opacity-50"
+                    className="col-span-2 h-10 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] disabled:opacity-50 sm:text-xs"
                   />
                 </div>
               </div>
@@ -975,31 +979,25 @@ export default function ReelStudio() {
                 <h2 className="text-base font-bold tracking-tight">
                   And then, they will get
                 </h2>
-                <div className="inline-flex rounded-lg bg-[var(--lg-canvas)] p-0.5 text-[10px] font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setMessageFormat("TEXT")}
-                    className={`rounded-md px-2 py-1 ${
-                      messageFormat === "TEXT"
-                        ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                        : "text-[var(--lg-text-muted)]"
-                    }`}
-                  >
-                    Link DM
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMessageFormat("CAROUSEL")}
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 ${
-                      messageFormat === "CAROUSEL"
-                        ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                        : "text-[var(--lg-text-muted)]"
-                    }`}
-                  >
-                    <Layers className="h-3 w-3" aria-hidden="true" />
-                    Carousel
-                  </button>
-                </div>
+                <JellyTabs<"TEXT" | "CAROUSEL">
+                  ariaLabel="DM message format"
+                  value={messageFormat}
+                  onChange={setMessageFormat}
+                  size="sm"
+                  variant="cobalt"
+                  items={[
+                    { value: "TEXT", label: "Link DM" },
+                    {
+                      value: "CAROUSEL",
+                      label: (
+                        <>
+                          <Layers className="h-3 w-3" aria-hidden="true" />
+                          Carousel
+                        </>
+                      ),
+                    },
+                  ]}
+                />
               </div>
 
               <div className="space-y-3 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-3">
@@ -1037,7 +1035,7 @@ export default function ReelStudio() {
                         maxLength={dmCharLimit}
                         value={dmMessage}
                         onChange={(e) => setDmMessage(e.target.value)}
-                        className="w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 py-2 text-xs leading-relaxed"
+                        className="w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 py-2 text-base leading-relaxed sm:text-xs"
                       />
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2">
@@ -1237,31 +1235,20 @@ export default function ReelStudio() {
             </section>
           </form>
 
-          {/* RIGHT FULL CANVAS: Insights | Preview underline tabs */}
-          <div className="flex min-w-0 flex-1 flex-col bg-[var(--lg-canvas)]">
-            <div className="flex items-center gap-6 border-b border-[var(--lg-glass-border)] px-6">
-              {(
-                [
+          {/* RIGHT FULL CANVAS: Jelly Insights | Preview switcher */}
+          <div className="flex min-w-0 flex-1 flex-col bg-transparent">
+            <div className="flex items-center justify-between border-b border-[var(--lg-glass-border)] px-4 py-2.5 sm:px-6">
+              <JellyTabs<"insights" | "preview">
+                ariaLabel="Canvas view"
+                value={canvasTab}
+                onChange={setCanvasTab}
+                size="sm"
+                variant="light"
+                items={[
                   { value: "insights", label: "Insights" },
                   { value: "preview", label: "Preview" },
-                ] as const
-              ).map((tab) => {
-                const active = canvasTab === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    onClick={() => setCanvasTab(tab.value)}
-                    className={`border-b-2 py-3 text-xs font-semibold transition ${
-                      active
-                        ? "border-[#0084ff] text-[var(--lg-text-primary)]"
-                        : "border-transparent text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
+                ]}
+              />
             </div>
 
             {canvasTab === "insights" ? (
@@ -1344,13 +1331,13 @@ export default function ReelStudio() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-[#1a1a1c] px-8 py-6 shadow-2xl"
+            className="lg-glass-sheet relative flex max-h-[92svh] flex-col items-center gap-3 overflow-y-auto rounded-3xl px-5 py-6 text-[var(--lg-text-primary)] sm:px-8"
           >
             <button
               type="button"
               onClick={() => setShowFlowPreview(false)}
               aria-label="Close preview"
-              className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white"
+              className="lg-jelly-btn absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -1406,7 +1393,7 @@ export default function ReelStudio() {
 
 function InsightCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-5">
+    <div className="lg-squircle-inner lg-surface-card p-5">
       <p className="text-xs font-medium text-[var(--lg-text-muted)]">{label}</p>
       <p className="mt-4 font-mono text-2xl font-bold tabular-nums text-[var(--lg-text-primary)]">
         {value}

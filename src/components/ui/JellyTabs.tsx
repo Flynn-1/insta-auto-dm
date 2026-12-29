@@ -67,10 +67,10 @@ export default function JellyTabs<T extends string | number>({
 
   const pillClass =
     variant === "cobalt"
-      ? "bg-[var(--lg-accent-fill)] shadow-sm"
+      ? "bg-[var(--lg-accent-fill)] jelly-pill-gloss"
       : variant === "ink"
-        ? "bg-[var(--lg-text-primary)] shadow-sm"
-        : "bg-[var(--lg-surface)] shadow-sm";
+        ? "bg-[var(--lg-text-primary)] jelly-pill-gloss"
+        : "bg-[var(--lg-surface-solid)] border border-[var(--lg-glass-border)] jelly-pill-gloss";
 
   const activeTextClass =
     variant === "cobalt"
@@ -89,7 +89,7 @@ export default function JellyTabs<T extends string | number>({
       ref={containerRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`relative rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-1 ${
+      className={`relative rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-1 shadow-[inset_0_1px_0_var(--lg-gloss-rim)] ${
         fullWidth ? "grid" : "inline-flex flex-wrap gap-0.5"
       } ${className}`}
       style={
@@ -110,7 +110,7 @@ export default function JellyTabs<T extends string | number>({
         >
           <span
             key={bounceKey}
-            className={`block h-full w-full rounded-lg ${pillClass} ${
+            className={`block h-full w-full rounded-full ${pillClass} ${
               bounceKey > 0 ? "jelly-pill-squish" : ""
             }`}
           />
@@ -129,7 +129,7 @@ export default function JellyTabs<T extends string | number>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(item.value)}
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-semibold transition-colors ${heightClass} ${
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-colors ${heightClass} ${
               active
                 ? activeTextClass
                 : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"

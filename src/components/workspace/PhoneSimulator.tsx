@@ -20,6 +20,7 @@ import {
   User,
   Video,
 } from "lucide-react";
+import JellyTabs from "@/components/ui/JellyTabs";
 import type { CarouselCardItem, MatchMode, TriggerType } from "./types";
 
 interface PhoneSimulatorProps {
@@ -480,38 +481,19 @@ export default function PhoneSimulator({
         )}
       </div>
 
-      {/* ManyChat signature placement: Post | Comments | DM segmented pill UNDER the phone */}
-      <div
-        role="tablist"
-        aria-label="Preview stage"
-        className="inline-flex rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-1"
-      >
-        {(
-          [
-            { value: "post", label: "Post" },
-            { value: "comments", label: "Comments" },
-            { value: "dm", label: "DM" },
-          ] as const
-        ).map((tab) => {
-          const active = view === tab.value;
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setView(tab.value)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                active
-                  ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)] shadow-sm"
-                  : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      {/* Jelly Liquid Glass segmented switcher UNDER the phone bezel */}
+      <JellyTabs<"post" | "comments" | "dm">
+        ariaLabel="Preview stage"
+        value={view}
+        onChange={setView}
+        size="sm"
+        variant="cobalt"
+        items={[
+          { value: "post", label: "Post" },
+          { value: "comments", label: "Comments" },
+          { value: "dm", label: "DM" },
+        ]}
+      />
     </div>
   );
 }

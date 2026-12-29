@@ -181,7 +181,7 @@ export default async function LandingPage() {
             </Link>
             <a
               href="#live-stage"
-              className="inline-flex min-h-[50px] items-center justify-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-6 text-sm font-semibold text-[var(--lg-text-primary)] transition-opacity hover:opacity-80"
+              className="lg-jelly-btn inline-flex min-h-[50px] items-center justify-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-6 text-sm font-semibold text-[var(--lg-text-primary)] transition-opacity hover:opacity-80"
             >
               Try the stage below
             </a>
@@ -408,7 +408,7 @@ export default async function LandingPage() {
 
                 <Link
                   href={user ? "/dashboard" : "/login"}
-                  className={`mt-6 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 text-xs font-semibold transition ${
+                  className={`lg-jelly-btn mt-6 inline-flex min-h-[44px] w-full items-center justify-center rounded-full px-4 text-xs font-semibold transition ${
                     tier.featured
                       ? "lg-prominent"
                       : "border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)] hover:opacity-80"

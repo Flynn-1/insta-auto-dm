@@ -122,7 +122,7 @@ export default function WorkspaceShell({
   const quotaPct = Math.min(100, Math.round((quotaUsed / quotaMax) * 100));
 
   return (
-    <div className="lg-page min-h-screen md:flex">
+    <div className="lg-page lg-ambient min-h-screen md:flex">
       <LiquidGlassFilter />
 
       {/* ManyChat-style collapsible left sidebar */}
@@ -282,7 +282,7 @@ export default function WorkspaceShell({
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col pb-[96px] md:pb-0">
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 md:hidden">
+        <header className="lg-clear-glass sticky top-0 z-10 flex h-14 items-center justify-between border-x-0 border-t-0 px-4 md:hidden">
           <Link
             href="/dashboard"
             className="inline-flex min-h-[44px] items-center gap-2 text-[var(--lg-text-primary)]"

@@ -93,7 +93,7 @@ export default function LoginForm() {
   const errorId = "auth-form-error";
 
   return (
-    <div className="lg-squircle lg-surface-card p-6 sm:p-8">
+    <div className="lg-squircle lg-glass-sheet p-5 sm:p-8">
       <div className="mb-6">
         <h2 className="heading-balance font-display text-3xl font-semibold leading-tight tracking-[-0.02em] text-[var(--lg-text-primary)]">
           {mode === "login" ? "Sign in to Studio" : "Create your studio"}
@@ -148,8 +148,8 @@ export default function LoginForm() {
               onChange={(e) => setName(e.target.value)}
               aria-invalid={Boolean(error && !name.trim())}
               aria-describedby={error ? errorId : undefined}
-              placeholder="Smit Mandaliya"
-              className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
+              placeholder="Alex Rivera"
+              className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:text-sm"
             />
           </div>
         )}
@@ -174,7 +174,7 @@ export default function LoginForm() {
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
             placeholder="you@yourdomain.com"
-            className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
+            className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:text-sm"
           />
         </div>
 
@@ -202,7 +202,7 @@ export default function LoginForm() {
               placeholder={
                 mode === "login" ? "Enter your password" : "Minimum 8 characters"
               }
-              className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] pl-3.5 pr-12 text-sm text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
+              className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] pl-3.5 pr-12 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:text-sm"
             />
             <button
               type="button"
@@ -219,7 +219,7 @@ export default function LoginForm() {
           </div>
           {mode === "register" && (
             <p className="mt-1.5 text-xs text-[var(--lg-text-muted)]">
-              At least 8 characters. Hashed with scrypt before saving.
+              Use at least 8 characters.
             </p>
           )}
         </div>

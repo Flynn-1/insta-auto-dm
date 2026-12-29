@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import JellySelect from "@/components/ui/JellySelect";
+import JellyTabs from "@/components/ui/JellyTabs";
 import TemplateGalleryModal from "./TemplateGalleryModal";
 import type { AutomationRuleItem } from "./types";
 
@@ -187,7 +188,7 @@ export default function AutomationsView() {
               key={f}
               type="button"
               onClick={() => setFolderFilter(f)}
-              className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition ${
+              className={`lg-jelly-btn inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition ${
                 folderFilter === f
                   ? "border-[var(--lg-accent-fill)] bg-[var(--lg-surface)] text-[var(--lg-accent-text)] shadow-sm"
                   : "border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-secondary)] hover:text-[var(--lg-text-primary)]"
@@ -218,7 +219,7 @@ export default function AutomationsView() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search all Automations"
-              className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] pl-9 pr-3 text-xs"
+              className="h-10 w-full rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] pl-9 pr-3 text-base sm:text-xs"
             />
           </div>
 
@@ -250,32 +251,33 @@ export default function AutomationsView() {
           />
         </div>
 
-        <div className="inline-flex rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-1">
-          <button
-            type="button"
-            onClick={() => setViewMode("list")}
-            aria-label="List view"
-            className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-              viewMode === "list"
-                ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                : "text-[var(--lg-text-muted)]"
-            }`}
-          >
-            <List className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("grid")}
-            aria-label="Grid view"
-            className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-              viewMode === "grid"
-                ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                : "text-[var(--lg-text-muted)]"
-            }`}
-          >
-            <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
+        <JellyTabs<"list" | "grid">
+          ariaLabel="View mode"
+          value={viewMode}
+          onChange={setViewMode}
+          size="sm"
+          variant="light"
+          items={[
+            {
+              value: "list",
+              label: (
+                <>
+                  <List className="h-4 w-4" aria-hidden="true" />
+                  <span className="sr-only">List view</span>
+                </>
+              ),
+            },
+            {
+              value: "grid",
+              label: (
+                <>
+                  <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                  <span className="sr-only">Grid view</span>
+                </>
+              ),
+            },
+          ]}
+        />
       </div>
 
       {/* Rules List or Grid */}
@@ -365,7 +367,7 @@ export default function AutomationsView() {
           })}
         </div>
       ) : (
-        <section className="overflow-hidden rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)]">
+        <section className="lg-squircle-inner lg-surface-card overflow-hidden">
           <div className="grid grid-cols-12 border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 px-4 py-2 text-[11px] font-semibold text-[var(--lg-text-muted)]">
             <span className="col-span-7 sm:col-span-6">Name</span>
             <span className="col-span-2 hidden text-right sm:block">Runs</span>
@@ -524,7 +526,7 @@ export default function AutomationsView() {
                         type="button"
                         onClick={() => handleToggle(r)}
                         aria-label={`Toggle ${r.name} ${r.isActive ? "off" : "on"}`}
-                        className={`inline-flex h-6 items-center rounded-full px-2.5 font-mono text-[10px] font-bold transition ${
+                        className={`lg-jelly-btn inline-flex h-7 items-center rounded-full px-3 font-mono text-[10px] font-bold transition ${
                           r.isActive
                             ? "bg-[var(--lg-positive-bg)] text-[var(--lg-positive-text)]"
                             : "bg-[var(--lg-surface-2)] text-[var(--lg-text-muted)]"

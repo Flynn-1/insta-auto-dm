@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
+import JellyTabs from "@/components/ui/JellyTabs";
 import type {
   AutomationRuleItem,
   IgAccount,
@@ -232,22 +233,24 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
   }, [tagCounts, tagSearch]);
 
   return (
-    <div className="min-h-screen flex-1 bg-[#1e1e1e] px-5 py-6 text-[#f3f3f3] md:px-10 md:py-7">
+    <div className="min-h-screen flex-1 bg-transparent px-4 py-6 text-[var(--lg-text-primary)] sm:px-6 md:px-10 md:py-7">
       {/* Top bold Settings heading spanning cleanly above sidebar + content */}
-      <h1 className="mb-6 text-2xl font-bold tracking-tight">Settings</h1>
+      <h1 className="mb-6 font-display text-2xl font-bold tracking-tight">
+        Settings
+      </h1>
 
-      <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
-        {/* ManyChat-exact left secondary menu: NO background box, NO pill, green active text */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
+        {/* Clean text-only left menu matching ManyChat rhythm with green active text */}
         <aside
           aria-label="Settings sections"
-          className="flex gap-6 overflow-x-auto pb-2 lg:block lg:w-[208px] lg:shrink-0 lg:space-y-6 lg:overflow-visible lg:pb-0"
+          className="flex gap-5 overflow-x-auto pb-2 lg:block lg:w-[208px] lg:shrink-0 lg:space-y-6 lg:overflow-visible lg:pb-0"
         >
           {SETTINGS_GROUPS.map((group) => (
             <div key={group.heading} className="shrink-0 space-y-1.5">
-              <p className="text-[13px] font-bold text-white">
+              <p className="text-[13px] font-bold text-[var(--lg-text-primary)]">
                 {group.heading}
               </p>
-              <nav className="flex gap-4 lg:block lg:space-y-0.5">
+              <nav className="flex gap-3 lg:block lg:space-y-0.5">
                 {group.items.map((item) => {
                   const active = activeTab === item.id;
                   return (
@@ -256,10 +259,10 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                       type="button"
                       onClick={() => setActiveTab(item.id)}
                       aria-current={active ? "page" : undefined}
-                      className={`flex h-8 items-center gap-2 whitespace-nowrap bg-transparent text-left text-[13px] transition-colors lg:w-full ${
+                      className={`lg-jelly-btn flex min-h-[36px] items-center gap-2 whitespace-nowrap bg-transparent text-left text-[13px] transition-colors lg:w-full ${
                         active
-                          ? "font-medium text-[#22c55e]"
-                          : "text-[#9a9a9a] hover:text-white"
+                          ? "font-semibold text-[var(--lg-positive-text)]"
+                          : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
                       }`}
                     >
                       {item.isInstagram && (
@@ -284,16 +287,16 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
           {message && (
             <div
               role={message.type === "err" ? "alert" : "status"}
-              className="rounded-lg px-4 py-2.5 text-xs font-medium"
+              className="rounded-xl border border-[var(--lg-glass-border)] px-4 py-2.5 text-xs font-medium"
               style={
                 message.type === "ok"
                   ? {
-                      backgroundColor: "rgba(34, 197, 94, 0.16)",
-                      color: "#4ade80",
+                      backgroundColor: "var(--lg-positive-bg)",
+                      color: "var(--lg-positive-text)",
                     }
                   : {
-                      backgroundColor: "rgba(240, 68, 56, 0.16)",
-                      color: "#fca5a5",
+                      backgroundColor: "var(--lg-negative-bg)",
+                      color: "var(--lg-negative-text)",
                     }
               }
             >
@@ -301,13 +304,13 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
             </div>
           )}
 
-          {/* GENERAL (Exact ManyChat 3-column horizontal rows card) */}
+          {/* GENERAL (Dual-mode glossy 3-column horizontal rows card) */}
           {activeTab === "general" && (
             <SettingsCard>
               <SettingsRow
                 label="Card URL Shortener"
                 control={
-                  <div className="flex h-10 w-full items-center justify-center rounded-md border border-white/15 bg-transparent px-3 font-mono text-xs text-white/90">
+                  <div className="flex h-10 w-full items-center justify-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 font-mono text-xs text-[var(--lg-text-primary)]">
                     {cleanUrl.replace(/^https?:\/\//, "")}/r/...
                   </div>
                 }
@@ -317,7 +320,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
               <SettingsRow
                 label="Account Time Zone"
                 control={
-                  <div className="flex h-10 w-full items-center rounded-md border border-white/15 bg-transparent px-3 text-xs text-white">
+                  <div className="flex h-10 w-full items-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs text-[var(--lg-text-primary)]">
                     {timeZone}
                   </div>
                 }
@@ -327,29 +330,25 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
               <SettingsRow
                 label="Default Builder Mode"
                 control={
-                  <div className="flex gap-2">
-                    {(["quick", "flow"] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => {
-                          setDefaultMode(m);
-                          localStorage.setItem("autodm:defaultMode", m);
-                          setMessage({
-                            type: "ok",
-                            text: `Default builder set to ${m === "quick" ? "Quick Automation" : "Flow Builder"}.`,
-                          });
-                        }}
-                        className={`h-9 flex-1 rounded-md border px-3 text-xs font-semibold transition ${
-                          defaultMode === m
-                            ? "border-[#0084ff] bg-[#0084ff] text-white"
-                            : "border-white/15 bg-transparent text-white/80 hover:border-white/30"
-                        }`}
-                      >
-                        {m === "quick" ? "Quick Automation" : "Flow Builder"}
-                      </button>
-                    ))}
-                  </div>
+                  <JellyTabs<"quick" | "flow">
+                    ariaLabel="Default builder mode"
+                    value={defaultMode}
+                    onChange={(m) => {
+                      setDefaultMode(m);
+                      localStorage.setItem("autodm:defaultMode", m);
+                      setMessage({
+                        type: "ok",
+                        text: `Default builder set to ${m === "quick" ? "Quick Automation" : "Flow Builder"}.`,
+                      });
+                    }}
+                    fullWidth
+                    size="sm"
+                    variant="cobalt"
+                    items={[
+                      { value: "quick", label: "Quick" },
+                      { value: "flow", label: "Flow Builder" },
+                    ]}
+                  />
                 }
                 help="Choose which editor opens by default when creating a new automation from scratch."
               />
@@ -360,7 +359,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                   <button
                     type="button"
                     onClick={() => setActiveTab("instagram")}
-                    className="h-9 rounded-md bg-[#0084ff] px-4 text-xs font-semibold text-white transition hover:opacity-90"
+                    className="lg-prominent inline-flex h-10 w-full items-center justify-center rounded-full px-4 text-xs font-semibold sm:w-auto"
                   >
                     Manage Instagram
                   </button>
@@ -370,7 +369,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
             </SettingsCard>
           )}
 
-          {/* INSTAGRAM (Exact ManyChat account header card + 3-column rows card) */}
+          {/* INSTAGRAM (Dual-mode account header card + 3-column rows card) */}
           {activeTab === "instagram" && (
             <div className="space-y-5">
               <div className="flex items-center gap-2.5">
@@ -384,21 +383,21 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
               </div>
 
               {/* Connected Account Header Card */}
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/10 bg-[#141414] px-6 py-5">
+              <div className="lg-squircle-inner lg-surface-card flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-6">
                 {primaryAccount ? (
                   <>
                     <div className="flex items-center gap-3.5">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-sm font-bold uppercase text-[#141414]">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-sm font-bold uppercase text-[var(--lg-text-primary)]">
                         {primaryAccount.username.slice(0, 2)}
                       </span>
                       <div>
-                        <p className="text-lg font-bold text-white">
+                        <p className="text-lg font-bold text-[var(--lg-text-primary)]">
                           @{primaryAccount.username}
                           {primaryAccount.igUserId.startsWith("demo_")
                             ? " (Demo)"
                             : ""}
                         </p>
-                        <p className="text-xs text-[#9a9a9a]">
+                        <p className="text-xs text-[var(--lg-text-muted)]">
                           {primaryAccount.isActive ? "Active" : "Disabled"} ·{" "}
                           Token expires in {primaryDaysLeft}d ·{" "}
                           {primaryAccount._count?.rules ?? 0} automations
@@ -407,7 +406,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                     </div>
                     <a
                       href="/api/auth/instagram"
-                      className="inline-flex h-9 items-center rounded-md border border-white/15 bg-transparent px-4 text-xs font-semibold text-white transition hover:border-white/30"
+                      className="lg-jelly-btn inline-flex h-10 items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                     >
                       Connect Another
                     </a>
@@ -418,14 +417,14 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                       <p className="text-sm font-semibold">
                         No Instagram account connected
                       </p>
-                      <p className="text-xs text-[#9a9a9a]">
+                      <p className="text-xs text-[var(--lg-text-muted)]">
                         Connect your Instagram Business or Creator account via
                         official Meta OAuth.
                       </p>
                     </div>
                     <a
                       href="/api/auth/instagram"
-                      className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#0084ff] px-4 text-xs font-semibold text-white hover:opacity-90"
+                      className="lg-prominent inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
                     >
                       Connect Instagram
                     </a>
@@ -438,16 +437,16 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                 <SettingsRow
                   label="Default Reply"
                   control={
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Link
                         href="/dashboard/basic"
-                        className="inline-flex h-9 flex-1 items-center justify-center rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-white transition hover:border-white/30"
+                        className="lg-jelly-btn inline-flex h-9 flex-1 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                       >
                         Create New Reply
                       </Link>
                       <Link
                         href="/dashboard/automations"
-                        className="inline-flex h-9 flex-1 items-center justify-center rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-white transition hover:border-white/30"
+                        className="lg-jelly-btn inline-flex h-9 flex-1 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                       >
                         Select Existing
                       </Link>
@@ -461,7 +460,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                   control={
                     <Link
                       href="/dashboard/basic"
-                      className="inline-flex h-9 w-full items-center justify-center rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-white transition hover:border-white/30"
+                      className="lg-jelly-btn inline-flex h-9 w-full items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                     >
                       Edit
                     </Link>
@@ -474,7 +473,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                   control={
                     <Link
                       href="/dashboard/basic"
-                      className="inline-flex h-9 w-full items-center justify-center rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-white transition hover:border-white/30"
+                      className="lg-jelly-btn inline-flex h-9 w-full items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                     >
                       Edit
                     </Link>
@@ -487,7 +486,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                   control={
                     <Link
                       href="/dashboard/basic"
-                      className="inline-flex h-9 w-full items-center justify-center rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-white transition hover:border-white/30"
+                      className="lg-jelly-btn inline-flex h-9 w-full items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                     >
                       Edit
                     </Link>
@@ -504,7 +503,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                           type="button"
                           disabled={busyId === primaryAccount.id}
                           onClick={() => handleRefreshPermissions(primaryAccount)}
-                          className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-[#0084ff] px-3 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                          className="lg-prominent inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold disabled:opacity-50"
                         >
                           <RefreshCw
                             className={`h-3.5 w-3.5 ${
@@ -524,7 +523,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                           type="button"
                           disabled={busyId === primaryAccount.id}
                           onClick={() => handleToggleAccount(primaryAccount)}
-                          className="h-9 w-full rounded-md bg-[#0084ff] px-3 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                          className="lg-jelly-btn h-9 w-full rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-50"
                         >
                           {primaryAccount.isActive ? "Disable" : "Enable"}
                         </button>
@@ -539,7 +538,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                           type="button"
                           disabled={busyId === primaryAccount.id}
                           onClick={() => handleRemoveAccount(primaryAccount)}
-                          className="h-9 w-full rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-[#f87171] transition hover:border-[#f87171]/50 hover:bg-[#f87171]/10 disabled:opacity-50"
+                          className="lg-jelly-btn h-9 w-full rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-negative-bg)] px-3 text-xs font-semibold text-[var(--lg-negative-text)] transition hover:opacity-85 disabled:opacity-50"
                         >
                           Remove
                         </button>
@@ -550,13 +549,13 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                 )}
               </SettingsCard>
 
-              <div className="flex items-start gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-200">
+              <div className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-semibold">
                     Migrating from ManyChat or another DM tool?
                   </p>
-                  <p className="mt-1 leading-relaxed text-amber-200/80">
+                  <p className="mt-1 leading-relaxed opacity-85">
                     Disconnect the previous tool and give this app conversation
                     control in Meta Business Suite so Follow Gate button taps
                     don&apos;t fail.
@@ -566,7 +565,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
             </div>
           )}
 
-          {/* DISPLAY (Exact ManyChat pill toggle switches!) */}
+          {/* DISPLAY (Jelly pill toggle switches!) */}
           {activeTab === "display" && (
             <SettingsCard>
               <SettingsRow
@@ -604,62 +603,54 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
             </SettingsCard>
           )}
 
-          {/* LOGS (No outer card — clean underline tabs + calm empty state) */}
+          {/* LOGS (Jelly tabs + calm empty state) */}
           {activeTab === "logs" && (
             <div className="space-y-6">
-              <div className="flex gap-6 border-b border-white/10">
-                {(
-                  [
-                    { id: "ALL", label: "General" },
-                    { id: "MODERATION", label: "Comment Moderation" },
-                  ] as const
-                ).map((t) => {
-                  const active = logFilter === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setLogFilter(t.id)}
-                      className={`border-b-2 pb-2.5 text-sm font-semibold transition ${
-                        active
-                          ? "border-[#0084ff] text-white"
-                          : "border-transparent text-[#9a9a9a] hover:text-white"
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  );
-                })}
+              <div>
+                <JellyTabs<"ALL" | "MODERATION">
+                  ariaLabel="Log filter"
+                  value={logFilter}
+                  onChange={setLogFilter}
+                  size="sm"
+                  variant="light"
+                  items={[
+                    { value: "ALL", label: "General" },
+                    { value: "MODERATION", label: "Comment Moderation" },
+                  ]}
+                />
               </div>
 
               {visibleLogs.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-20 text-center">
+                <div className="lg-squircle-inner lg-surface-card flex flex-col items-center justify-center px-6 py-16 text-center">
                   <CheckCircle2
-                    className="h-12 w-12 text-[#22c55e]/70"
+                    className="h-12 w-12"
+                    style={{ color: "var(--lg-positive-text)" }}
                     aria-hidden="true"
                   />
-                  <h2 className="mt-4 text-base font-bold text-white">
+                  <h2 className="mt-4 text-base font-bold text-[var(--lg-text-primary)]">
                     No error or warning logs!
                   </h2>
-                  <p className="mt-1 max-w-sm text-xs text-[#9a9a9a]">
+                  <p className="mt-1 max-w-sm text-xs text-[var(--lg-text-muted)]">
                     Incoming webhook events and automated moderation logs will
                     appear here once triggered.
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-white/10 border-t border-white/10">
+                <div className="lg-squircle-inner lg-surface-card divide-y divide-[var(--lg-glass-border)] px-5">
                   {visibleLogs.slice(0, 30).map((log) => (
                     <div
                       key={log.id}
                       className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
                     >
                       <div className="min-w-0">
-                        <span className="mr-2 rounded bg-[#2a2a2a] px-1.5 py-0.5 font-mono text-[10px] font-semibold">
+                        <span className="mr-2 rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--lg-text-primary)]">
                           {log.eventType}
                         </span>
-                        <span className="text-white/80">{log.summary}</span>
+                        <span className="text-[var(--lg-text-secondary)]">
+                          {log.summary}
+                        </span>
                       </div>
-                      <span className="font-mono text-[10px] text-[#9a9a9a]">
+                      <span className="font-mono text-[10px] text-[var(--lg-text-muted)]">
                         {new Date(log.createdAt).toLocaleString()}
                       </span>
                     </div>
@@ -673,45 +664,47 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
           {activeTab === "tags" && (
             <div className="space-y-4">
               <div className="relative max-w-xs">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9a9a9a]" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--lg-text-muted)]" />
                 <input
                   type="search"
                   value={tagSearch}
                   onChange={(e) => setTagSearch(e.target.value)}
                   placeholder="Search by Tag name"
                   aria-label="Search by Tag name"
-                  className="h-9 w-full rounded-md border border-white/15 bg-transparent pl-9 pr-3 text-xs text-white placeholder:text-[#737373] focus:border-[#0084ff] focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] pl-9 pr-3 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-fill)] focus:outline-none sm:text-xs"
                 />
               </div>
 
-              <div className="overflow-hidden rounded-lg border border-white/10 bg-[#141414]">
-                <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+              <div className="lg-squircle-inner lg-surface-card overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--lg-glass-border)] px-5 py-4">
                   <h2 className="text-base font-bold">Tags</h2>
                   <Link
                     href="/dashboard/contacts"
-                    className="inline-flex h-9 items-center rounded-md bg-[#0084ff] px-4 text-xs font-semibold text-white hover:opacity-90"
+                    className="lg-prominent inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold"
                   >
                     Manage in Contacts
                   </Link>
                 </div>
 
-                <div className="border-b border-white/10 px-5 py-2.5 text-xs font-semibold text-[#9a9a9a]">
+                <div className="border-b border-[var(--lg-glass-border)] px-5 py-2.5 text-xs font-semibold text-[var(--lg-text-muted)]">
                   Name
                 </div>
 
                 {filteredTags.length === 0 ? (
-                  <p className="px-5 py-8 text-center text-xs text-[#9a9a9a]">
+                  <p className="px-5 py-8 text-center text-xs text-[var(--lg-text-muted)]">
                     No tags found. Add tags to contacts inside Contacts.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-white/10">
+                  <ul className="divide-y divide-[var(--lg-glass-border)]">
                     {filteredTags.map(({ tag, count }) => (
                       <li
                         key={tag}
                         className="flex items-center justify-between px-5 py-3 text-xs"
                       >
-                        <span className="font-medium text-white">{tag}</span>
-                        <span className="font-mono text-[11px] tabular-nums text-[#9a9a9a]">
+                        <span className="font-medium text-[var(--lg-text-primary)]">
+                          {tag}
+                        </span>
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--lg-text-muted)]">
                           {count} contact{count === 1 ? "" : "s"}
                         </span>
                       </li>
@@ -763,66 +756,71 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
 
           {/* INSTALLED TEMPLATES */}
           {activeTab === "templates" && (
-            <div className="overflow-hidden rounded-lg border border-white/10 bg-[#141414]">
-              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+            <div className="lg-squircle-inner lg-surface-card overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--lg-glass-border)] px-5 py-4">
                 <h2 className="text-base font-bold">Installed Templates</h2>
                 <Link
                   href="/dashboard/automations"
-                  className="inline-flex h-8 items-center rounded-md border border-white/15 px-3 text-xs font-semibold text-white hover:border-white/30"
+                  className="lg-jelly-btn inline-flex h-9 items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] hover:opacity-85"
                 >
                   Open My Automations
                 </Link>
               </div>
               {rules.length === 0 ? (
-                <p className="px-5 py-10 text-center text-xs text-[#9a9a9a]">
+                <p className="px-5 py-10 text-center text-xs text-[var(--lg-text-muted)]">
                   No automations installed yet.
                 </p>
               ) : (
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-white/10 text-[11px] font-semibold text-[#9a9a9a]">
-                      <th className="px-5 py-2.5">Name</th>
-                      <th className="px-4 py-2.5">Trigger</th>
-                      <th className="px-4 py-2.5">Status</th>
-                      <th className="px-5 py-2.5 text-right">Runs</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/10">
-                    {rules.map((r) => (
-                      <tr key={r.id}>
-                        <td className="px-5 py-3 font-semibold text-white">
-                          <Link
-                            href={`/dashboard/studio?edit=${encodeURIComponent(r.id)}`}
-                            className="hover:text-[#4da6ff]"
-                          >
-                            {r.name}
-                          </Link>
-                        </td>
-                        <td className="px-4 py-3 font-mono text-[11px] text-[#9a9a9a]">
-                          {r.triggerType}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold"
-                            style={
-                              r.isActive
-                                ? { backgroundColor: "#f04438", color: "#fff" }
-                                : {
-                                    backgroundColor: "#3a3a3a",
-                                    color: "#c7c7c7",
-                                  }
-                            }
-                          >
-                            {r.isActive ? "LIVE" : "STOPPED"}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3 text-right font-mono tabular-nums text-white/80">
-                          {r.triggerCount}
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[460px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--lg-glass-border)] text-[11px] font-semibold text-[var(--lg-text-muted)]">
+                        <th className="px-5 py-2.5">Name</th>
+                        <th className="px-4 py-2.5">Trigger</th>
+                        <th className="px-4 py-2.5">Status</th>
+                        <th className="px-5 py-2.5 text-right">Runs</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--lg-glass-border)]">
+                      {rules.map((r) => (
+                        <tr key={r.id}>
+                          <td className="px-5 py-3 font-semibold text-[var(--lg-text-primary)]">
+                            <Link
+                              href={`/dashboard/studio?edit=${encodeURIComponent(r.id)}`}
+                              className="hover:text-[var(--lg-accent-text)]"
+                            >
+                              {r.name}
+                            </Link>
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[11px] text-[var(--lg-text-muted)]">
+                            {r.triggerType}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
+                              style={
+                                r.isActive
+                                  ? {
+                                      backgroundColor: "var(--mc-live-bg)",
+                                      color: "var(--mc-live-text)",
+                                    }
+                                  : {
+                                      backgroundColor: "var(--mc-stopped-bg)",
+                                      color: "var(--mc-stopped-text)",
+                                    }
+                              }
+                            >
+                              {r.isActive ? "LIVE" : "STOPPED"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 text-right font-mono tabular-nums text-[var(--lg-text-secondary)]">
+                            {r.triggerCount}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           )}
@@ -834,7 +832,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
 
 function SettingsCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="divide-y divide-white/10 overflow-hidden rounded-lg border border-white/10 bg-[#141414]">
+    <div className="lg-squircle-inner lg-surface-card divide-y divide-[var(--lg-glass-border)] overflow-hidden">
       {children}
     </div>
   );
@@ -850,12 +848,12 @@ function SettingsRow({
   help: string;
 }) {
   return (
-    <div className="grid grid-cols-1 items-start gap-4 px-6 py-5 md:grid-cols-12 md:items-center md:gap-6">
-      <div className="text-[13px] font-bold text-white md:col-span-3">
+    <div className="grid grid-cols-1 items-start gap-3.5 px-5 py-5 sm:px-6 md:grid-cols-12 md:items-center md:gap-6">
+      <div className="text-[13px] font-bold text-[var(--lg-text-primary)] md:col-span-3">
         {label}
       </div>
       <div className="min-w-0 md:col-span-4">{control}</div>
-      <p className="text-xs leading-relaxed text-[#9a9a9a] md:col-span-5">
+      <p className="text-xs leading-relaxed text-[var(--lg-text-muted)] md:col-span-5">
         {help}
       </p>
     </div>
@@ -877,17 +875,18 @@ function ToggleSwitch({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex items-center gap-3 text-left text-xs font-medium text-white"
+      className="lg-jelly-btn flex min-h-[36px] items-center gap-3 text-left text-xs font-medium text-[var(--lg-text-primary)]"
     >
       <span
-        className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
-          checked ? "bg-[#0084ff]" : "bg-[#525252]"
+        className={`relative inline-flex h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors ${
+          checked ? "bg-[var(--lg-accent-fill)]" : "bg-[var(--lg-surface-2)] border border-[var(--lg-glass-border)]"
         }`}
       >
         <span
-          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-            checked ? "translate-x-4" : "translate-x-0.5"
+          className={`jelly-pill-gloss h-5 w-5 rounded-full bg-white transition-transform duration-300 ${
+            checked ? "translate-x-5" : "translate-x-0"
           }`}
+          style={{ transitionTimingFunction: "var(--lg-ease-jelly)" }}
         />
       </span>
       <span>{label}</span>
@@ -905,19 +904,19 @@ function CopyControl({
   onCopy: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-md border border-white/15 bg-transparent px-3 py-1.5">
-      <code className="min-w-0 flex-1 overflow-x-auto font-mono text-[11px] text-white/90">
+    <div className="flex items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-1.5">
+      <code className="min-w-0 flex-1 overflow-x-auto font-mono text-[11px] text-[var(--lg-text-primary)]">
         {value}
       </code>
       <button
         type="button"
         onClick={onCopy}
         aria-label="Copy value"
-        className="inline-flex h-7 shrink-0 items-center gap-1 rounded px-2 text-[11px] font-semibold text-[#4da6ff] hover:bg-white/10"
+        className="lg-jelly-btn inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-[var(--lg-accent-text)] hover:bg-[var(--lg-surface)]"
       >
         {copied ? (
           <>
-            <Check className="h-3.5 w-3.5 text-[#4ade80]" />
+            <Check className="h-3.5 w-3.5" style={{ color: "var(--lg-positive-text)" }} />
             Copied
           </>
         ) : (

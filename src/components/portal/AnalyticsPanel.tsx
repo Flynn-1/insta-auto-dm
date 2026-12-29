@@ -193,7 +193,7 @@ export default function AnalyticsPanel({
             type="button"
             onClick={loadAnalytics}
             disabled={loading}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-[#141414] px-3 text-xs font-semibold text-white transition hover:border-white/25 disabled:opacity-50"
+            className="lg-jelly-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)] disabled:opacity-50"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -207,7 +207,7 @@ export default function AnalyticsPanel({
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-[#f04438]/30 bg-[#f04438]/15 px-4 py-3 text-xs text-[#fca5a5]"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-negative-bg)] px-4 py-3 text-xs text-[var(--lg-negative-text)]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
@@ -218,26 +218,28 @@ export default function AnalyticsPanel({
       <div className="flex items-center gap-4">
         <span
           aria-hidden="true"
-          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white text-xl font-bold uppercase text-[#141414]"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-lg font-bold uppercase text-[var(--lg-text-primary)] sm:h-16 sm:w-16 sm:text-xl"
         >
           {(primaryAccount?.username || "IG").slice(0, 2)}
         </span>
         <div className="min-w-0">
-          <h1 className="truncate text-2xl font-bold tracking-tight text-white">
+          <h1 className="truncate font-display text-2xl font-bold tracking-tight text-[var(--lg-text-primary)]">
             {primaryAccount ? primaryAccount.username : "Creator Workspace"}
           </h1>
-          <p className="mt-0.5 font-mono text-xs text-[#9a9a9a]">
+          <p className="mt-0.5 font-mono text-xs text-[var(--lg-text-muted)]">
             Account ID: {primaryAccount?.igUserId || "Not connected"}
           </p>
         </div>
       </div>
 
-      {/* Channels Section (ManyChat exact card pair) */}
+      {/* Channels Section (Dual-mode glossy card pair) */}
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-white">Channels</h2>
-        <div className="flex flex-wrap gap-4">
+        <h2 className="text-lg font-bold text-[var(--lg-text-primary)]">
+          Channels
+        </h2>
+        <div className="grid gap-4 sm:flex sm:flex-wrap">
           {primaryAccount && (
-            <div className="flex h-[220px] w-[208px] flex-col justify-between rounded-lg border border-white/10 bg-[#141414] p-4">
+            <div className="lg-squircle-inner lg-surface-card flex h-[212px] w-full flex-col justify-between p-4 sm:h-[220px] sm:w-[208px]">
               <div className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
@@ -245,7 +247,7 @@ export default function AnalyticsPanel({
                 >
                   <Instagram className="h-3.5 w-3.5" />
                 </span>
-                <span className="text-sm font-semibold text-white">
+                <span className="text-sm font-semibold text-[var(--lg-text-primary)]">
                   Instagram
                 </span>
               </div>
@@ -253,19 +255,19 @@ export default function AnalyticsPanel({
               <div className="flex items-center gap-2.5">
                 <span
                   aria-hidden="true"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-bold uppercase text-[#141414]"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[11px] font-bold uppercase text-[var(--lg-text-primary)]"
                 >
                   {primaryAccount.username.slice(0, 2)}
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-white">
+                  <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
                     @{primaryAccount.username}
                   </p>
                   <a
                     href={`https://www.instagram.com/${primaryAccount.username.replace(/^@/, "")}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4da6ff] hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--lg-accent-text)] hover:underline"
                   >
                     Page link
                     <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
@@ -274,8 +276,10 @@ export default function AnalyticsPanel({
               </div>
 
               <div>
-                <p className="text-[11px] text-[#9a9a9a]">Contacts</p>
-                <p className="mt-0.5 font-mono text-2xl font-bold tabular-nums text-white">
+                <p className="text-[11px] text-[var(--lg-text-muted)]">
+                  Contacts
+                </p>
+                <p className="mt-0.5 font-mono text-2xl font-bold tabular-nums text-[var(--lg-text-primary)]">
                   {contactStats.total}
                 </p>
               </div>
@@ -284,7 +288,7 @@ export default function AnalyticsPanel({
 
           <Link
             href="/dashboard/setup"
-            className="flex h-[220px] w-[208px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/15 bg-transparent text-xs font-semibold text-white/80 transition hover:border-white/35 hover:bg-white/[0.03] hover:text-white"
+            className="lg-jelly-btn lg-squircle-inner flex h-[120px] w-full flex-col items-center justify-center gap-2 border border-dashed border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/40 text-xs font-semibold text-[var(--lg-text-secondary)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] sm:h-[220px] sm:w-[208px]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add Channel
@@ -292,32 +296,37 @@ export default function AnalyticsPanel({
         </div>
       </section>
 
-      {/* Split Area Chart + Stacked Right Metrics Tiles (ManyChat signature Insights container) */}
+      {/* Split Area Chart + Stacked Right Metrics Tiles */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold text-white">Link Clicks &amp; Funnel</h2>
-          <span className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-[#141414] px-3 py-1.5 text-xs font-medium text-white">
+          <h2 className="text-lg font-bold text-[var(--lg-text-primary)]">
+            Link Clicks &amp; Funnel
+          </h2>
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--lg-text-primary)]">
             <span>{dateRangeLabel}</span>
-            <Calendar className="h-3.5 w-3.5 text-[#4da6ff]" aria-hidden="true" />
+            <Calendar
+              className="h-3.5 w-3.5 text-[var(--lg-accent-text)]"
+              aria-hidden="true"
+            />
           </span>
         </div>
 
-        <div className="grid overflow-hidden rounded-lg border border-white/10 bg-[#141414] lg:grid-cols-12">
+        <div className="lg-squircle-inner lg-surface-card grid overflow-hidden lg:grid-cols-12">
           {/* Left: Smooth Blue Area Chart */}
-          <div className="relative p-5 lg:col-span-9 lg:border-r lg:border-white/10">
+          <div className="relative p-4 sm:p-5 lg:col-span-9 lg:border-r lg:border-[var(--lg-glass-border)]">
             {loading && !data ? (
-              <div className="flex h-[220px] items-center justify-center text-xs text-[#9a9a9a]">
+              <div className="flex h-[220px] items-center justify-center text-xs text-[var(--lg-text-muted)]">
                 Loading chart...
               </div>
             ) : points.length === 0 ? (
-              <div className="flex h-[220px] items-center justify-center text-xs text-[#9a9a9a]">
+              <div className="flex h-[220px] items-center justify-center text-xs text-[var(--lg-text-muted)]">
                 No click data yet. Enable link tracking on an automation.
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2 overflow-x-auto">
                 <svg
                   viewBox={`0 0 ${W} ${H}`}
-                  className="h-[220px] w-full overflow-visible"
+                  className="h-[220px] w-full min-w-[300px] overflow-visible"
                   role="img"
                   aria-label="Daily link clicks area chart for the past 7 days"
                 >
@@ -348,14 +357,15 @@ export default function AnalyticsPanel({
                           x2={W - PAD_R}
                           y1={ty}
                           y2={ty}
-                          stroke="rgba(255,255,255,0.06)"
+                          stroke="currentColor"
+                          strokeOpacity={0.1}
                           strokeWidth={1}
                         />
                         <text
                           x={PAD_L - 8}
                           y={ty + 4}
                           textAnchor="end"
-                          fill="#9a9a9a"
+                          fill="var(--lg-text-muted)"
                           fontSize={10}
                           fontFamily="monospace"
                         >
@@ -393,7 +403,7 @@ export default function AnalyticsPanel({
                         x={pt.x}
                         y={H - 8}
                         textAnchor="middle"
-                        fill="#9a9a9a"
+                        fill="var(--lg-text-muted)"
                         fontSize={10}
                       >
                         {formatShortDate(pt.date)}
@@ -405,15 +415,15 @@ export default function AnalyticsPanel({
                             y={pt.y - 30}
                             width={56}
                             height={20}
-                            rx={4}
-                            fill="#262626"
-                            stroke="rgba(255,255,255,0.18)"
+                            rx={6}
+                            fill="var(--lg-surface-solid)"
+                            stroke="var(--lg-glass-border)"
                           />
                           <text
                             x={pt.x}
                             y={pt.y - 16}
                             textAnchor="middle"
-                            fill="#ffffff"
+                            fill="var(--lg-text-primary)"
                             fontSize={10}
                             fontFamily="monospace"
                             fontWeight={600}
@@ -427,7 +437,7 @@ export default function AnalyticsPanel({
                 </svg>
 
                 {total7DayClicks === 0 && (
-                  <p className="text-center text-xs text-[#9a9a9a]">
+                  <p className="text-center text-xs text-[var(--lg-text-muted)]">
                     0 link clicks recorded in the last 7 days.
                   </p>
                 )}
@@ -436,13 +446,15 @@ export default function AnalyticsPanel({
           </div>
 
           {/* Right: 3 Stacked Metric Tiles */}
-          <div className="divide-y divide-white/10 lg:col-span-3">
+          <div className="divide-y divide-[var(--lg-glass-border)] border-t border-[var(--lg-glass-border)] lg:col-span-3 lg:border-t-0">
             <RightTile label="Active Contacts" value={`${contactStats.active}`} />
             <RightTile
               label="Total Sent"
               value={`${totals.sent}`}
               sub={
-                totals.failed > 0 ? `${totals.failed} failed` : `${totals.triggered} triggered`
+                totals.failed > 0
+                  ? `${totals.failed} failed`
+                  : `${totals.triggered} triggered`
               }
             />
             <RightTile
@@ -455,12 +467,12 @@ export default function AnalyticsPanel({
       </section>
 
       {/* Rule Funnel Breakdown */}
-      <section className="overflow-hidden rounded-lg border border-white/10 bg-[#141414]">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
-          <h3 className="text-sm font-bold text-white">
+      <section className="lg-squircle-inner lg-surface-card overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[var(--lg-glass-border)] px-5 py-3.5">
+          <h3 className="text-sm font-bold text-[var(--lg-text-primary)]">
             Rule Funnel Breakdown
           </h3>
-          <span className="font-mono text-xs tabular-nums text-[#9a9a9a]">
+          <span className="font-mono text-xs tabular-nums text-[var(--lg-text-muted)]">
             {rules.length} rule{rules.length === 1 ? "" : "s"}
           </span>
         </div>
@@ -468,7 +480,7 @@ export default function AnalyticsPanel({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-white/10 text-[11px] font-semibold text-[#9a9a9a]">
+              <tr className="border-b border-[var(--lg-glass-border)] text-[11px] font-semibold text-[var(--lg-text-muted)]">
                 <th className="px-5 py-2.5">Rule</th>
                 <th className="px-4 py-2.5 text-right">Triggered</th>
                 <th className="px-4 py-2.5 text-right">Follow Gate</th>
@@ -478,12 +490,12 @@ export default function AnalyticsPanel({
                 <th className="px-5 py-2.5 text-right">CTR</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/10">
+            <tbody className="divide-y divide-[var(--lg-glass-border)]">
               {loading && !data ? (
                 <tr>
                   <td
                     colSpan={7}
-                    className="px-5 py-8 text-center text-[#9a9a9a]"
+                    className="px-5 py-8 text-center text-[var(--lg-text-muted)]"
                   >
                     Loading rule funnel...
                   </td>
@@ -492,7 +504,7 @@ export default function AnalyticsPanel({
                 <tr>
                   <td
                     colSpan={7}
-                    className="px-5 py-8 text-center text-[#9a9a9a]"
+                    className="px-5 py-8 text-center text-[var(--lg-text-muted)]"
                   >
                     No automation rules yet.
                   </td>
@@ -501,18 +513,21 @@ export default function AnalyticsPanel({
                 rules.map((rule) => (
                   <tr
                     key={rule.ruleId}
-                    className="transition-colors hover:bg-white/[0.03]"
+                    className="transition-colors hover:bg-[var(--lg-surface-2)]/50"
                   >
                     <td className="px-5 py-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className="rounded px-1.5 py-0.5 font-mono text-[9px] font-bold"
+                          className="rounded-full px-2 py-0.5 font-mono text-[9px] font-bold"
                           style={
                             rule.isActive
-                              ? { backgroundColor: "#f04438", color: "#fff" }
+                              ? {
+                                  backgroundColor: "var(--mc-live-bg)",
+                                  color: "var(--mc-live-text)",
+                                }
                               : {
-                                  backgroundColor: "#3a3a3a",
-                                  color: "#c7c7c7",
+                                  backgroundColor: "var(--mc-stopped-bg)",
+                                  color: "var(--mc-stopped-text)",
                                 }
                           }
                         >
@@ -520,37 +535,44 @@ export default function AnalyticsPanel({
                         </span>
                         <Link
                           href={`/dashboard/studio?edit=${encodeURIComponent(rule.ruleId)}`}
-                          className="font-semibold text-white hover:text-[#4da6ff]"
+                          className="font-semibold text-[var(--lg-text-primary)] hover:text-[var(--lg-accent-text)]"
                         >
                           {rule.name}
                         </Link>
-                        <span className="rounded bg-[#262626] px-1.5 py-0.5 font-mono text-[9px] text-[#9a9a9a]">
+                        <span className="rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--lg-text-muted)]">
                           {rule.triggerType}
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-white">
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-[var(--lg-text-primary)]">
                       {rule.triggered}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-[#4da6ff]">
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-[var(--lg-accent-text)]">
                       {rule.followPrompted}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-[#4ade80]">
+                    <td
+                      className="px-4 py-3 text-right font-mono tabular-nums"
+                      style={{ color: "var(--lg-positive-text)" }}
+                    >
                       {rule.sent}
                     </td>
                     <td
-                      className={`px-4 py-3 text-right font-mono tabular-nums ${
+                      className="px-4 py-3 text-right font-mono tabular-nums"
+                      style={
                         rule.failed > 0
-                          ? "font-semibold text-[#fca5a5]"
-                          : "text-[#9a9a9a]"
-                      }`}
+                          ? {
+                              color: "var(--lg-negative-text)",
+                              fontWeight: 600,
+                            }
+                          : { color: "var(--lg-text-muted)" }
+                      }
                     >
                       {rule.failed}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-white">
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-[var(--lg-text-primary)]">
                       {rule.clicks}
                     </td>
-                    <td className="px-5 py-3 text-right font-mono font-bold tabular-nums text-white">
+                    <td className="px-5 py-3 text-right font-mono font-bold tabular-nums text-[var(--lg-text-primary)]">
                       {rule.ctrPercent}%
                     </td>
                   </tr>
@@ -575,11 +597,13 @@ function RightTile({
 }) {
   return (
     <div className="flex flex-col justify-center px-5 py-5">
-      <p className="text-xs font-medium text-[#9a9a9a]">{label}</p>
-      <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-white">
+      <p className="text-xs font-medium text-[var(--lg-text-muted)]">{label}</p>
+      <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[var(--lg-text-primary)]">
         {value}
       </p>
-      {sub && <p className="mt-0.5 text-[11px] text-[#9a9a9a]">{sub}</p>}
+      {sub && (
+        <p className="mt-0.5 text-[11px] text-[var(--lg-text-muted)]">{sub}</p>
+      )}
     </div>
   );
 }

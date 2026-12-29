@@ -475,7 +475,7 @@ export default function ContactsPanel({
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search contacts..."
-              className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] pl-9 pr-3 text-xs text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-fill)] focus:outline-none"
+              className="h-10 w-full rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] pl-9 pr-3 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-fill)] focus:outline-none sm:h-9 sm:text-xs"
             />
           </div>
 
@@ -578,7 +578,7 @@ export default function ContactsPanel({
       )}
 
       {/* Contacts Table */}
-      <section className="overflow-hidden rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)]">
+      <section className="lg-squircle-inner lg-surface-card overflow-hidden">
         {loading ? (
           <div className="space-y-2 p-4" aria-busy="true">
             {[0, 1, 2, 3].map((i) => (
@@ -869,7 +869,7 @@ export default function ContactsPanel({
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-md flex-col border-l border-[var(--lg-glass-border)] bg-[var(--lg-surface)] shadow-2xl"
+            className="lg-glass-sheet flex h-full w-full max-w-md flex-col border-y-0 border-r-0 text-[var(--lg-text-primary)]"
           >
             <div className="flex items-center justify-between border-b border-[var(--lg-glass-border)] px-5 py-4">
               <div className="flex min-w-0 items-center gap-3">
@@ -934,7 +934,7 @@ export default function ContactsPanel({
                     value={draftName}
                     onChange={(e) => setDraftName(e.target.value)}
                     placeholder="Alex Rivera"
-                    className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-3 text-xs"
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-base sm:h-9 sm:text-xs"
                   />
                 </div>
                 <div>
@@ -946,7 +946,7 @@ export default function ContactsPanel({
                     value={draftEmail}
                     onChange={(e) => setDraftEmail(e.target.value)}
                     placeholder="name@example.com"
-                    className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-3 text-xs"
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-base sm:h-9 sm:text-xs"
                   />
                 </div>
                 <div>
@@ -957,7 +957,7 @@ export default function ContactsPanel({
                     value={draftPhone}
                     onChange={(e) => setDraftPhone(e.target.value)}
                     placeholder="+1 555 000 0000"
-                    className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-3 text-xs"
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-base sm:h-9 sm:text-xs"
                   />
                 </div>
                 <button
@@ -1071,21 +1071,21 @@ export default function ContactsPanel({
           <form
             onSubmit={handleCreateContact}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md space-y-4 rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-5 shadow-2xl"
+            className="lg-glass-sheet max-h-[92svh] w-full max-w-md space-y-4 overflow-y-auto rounded-3xl p-5 text-[var(--lg-text-primary)] sm:p-6"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">Create New Contact</h2>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="rounded-lg p-1 text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)]"
+                className="lg-jelly-btn rounded-full p-1.5 text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[var(--lg-text-muted)]">
                     Instagram username
@@ -1094,7 +1094,7 @@ export default function ContactsPanel({
                     value={newUsername}
                     onChange={(e) => setNewUsername(e.target.value)}
                     placeholder="@handle"
-                    className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-3"
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-base sm:h-9 sm:text-xs"
                   />
                 </div>
                 <div>
@@ -1105,7 +1105,7 @@ export default function ContactsPanel({
                     value={newIgUserId}
                     onChange={(e) => setNewIgUserId(e.target.value)}
                     placeholder="auto-generated"
-                    className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-3"
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-base sm:h-9 sm:text-xs"
                   />
                 </div>
               </div>
@@ -1117,10 +1117,10 @@ export default function ContactsPanel({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Alex Rivera"
-                  className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-3"
+                  className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-base sm:h-9 sm:text-xs"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[var(--lg-text-muted)]">
                     Email
@@ -1130,7 +1130,7 @@ export default function ContactsPanel({
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
                     placeholder="name@example.com"
-                    className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-3"
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-base sm:h-9 sm:text-xs"
                   />
                 </div>
                 <div>
@@ -1141,7 +1141,7 @@ export default function ContactsPanel({
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
                     placeholder="+1 555 000 0000"
-                    className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-3"
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-base sm:h-9 sm:text-xs"
                   />
                 </div>
               </div>
@@ -1153,7 +1153,7 @@ export default function ContactsPanel({
                   value={newTags}
                   onChange={(e) => setNewTags(e.target.value)}
                   placeholder="vip, lead-magnet"
-                  className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-3"
+                  className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-base sm:h-9 sm:text-xs"
                 />
               </div>
             </div>
@@ -1162,14 +1162,14 @@ export default function ContactsPanel({
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="h-9 rounded-lg border border-[var(--lg-glass-border)] px-3.5 text-xs font-semibold hover:bg-[var(--lg-surface-2)]"
+                className="lg-jelly-btn h-10 rounded-full border border-[var(--lg-glass-border)] px-4 text-xs font-semibold hover:bg-[var(--lg-surface-2)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={creating}
-                className="lg-prominent inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold disabled:opacity-60"
+                className="lg-prominent inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-semibold disabled:opacity-60"
               >
                 {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Create Contact

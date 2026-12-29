@@ -88,18 +88,18 @@ export default function TemplateGalleryModal({
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-6"
     >
-      {/* Exact ManyChat modal anatomy: 1200x756 rounded-lg matte charcoal */}
+      {/* Liquid Glass frosted modal sheet (Track A, <= 16px blur) */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[min(756px,90vh)] w-full max-w-[1200px] flex-col overflow-hidden rounded-lg border border-white/10 bg-[#1a1a1a] text-[#f3f3f3] shadow-2xl"
+        className="lg-glass-sheet flex h-[min(756px,92svh)] w-full max-w-[1200px] flex-col overflow-hidden rounded-2xl text-[var(--lg-text-primary)]"
       >
         {previewTpl ? (
-          /* STEP 2: READ-ONLY TEMPLATE PREVIEW (matches ManyChat < Back To List | Set Up Template) */
+          /* STEP 2: READ-ONLY TEMPLATE PREVIEW (dual-mode glossy sheet) */
           <div className="flex min-h-0 flex-1 flex-col md:flex-row">
             {/* Left Info Column */}
-            <div className="flex min-h-0 flex-1 flex-col justify-between p-7 md:p-9">
-              <div className="space-y-5 overflow-y-auto pr-2">
-                <div className="flex items-center gap-2 text-xs text-white/65">
+            <div className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto p-5 sm:p-7 md:p-9">
+              <div className="space-y-5 pr-1">
+                <div className="flex items-center gap-2 text-xs text-[var(--lg-text-muted)]">
                   <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Instagram</span>
                   <span aria-hidden="true">·</span>
@@ -111,30 +111,30 @@ export default function TemplateGalleryModal({
                 </div>
 
                 <div>
-                  <h2 className="text-2xl font-bold tracking-tight text-white">
+                  <h2 className="text-2xl font-bold tracking-tight text-[var(--lg-text-primary)]">
                     {previewTpl.title}
                   </h2>
-                  <p className="mt-2.5 text-sm leading-relaxed text-white/70">
+                  <p className="mt-2.5 text-sm leading-relaxed text-[var(--lg-text-secondary)]">
                     {previewTpl.description}
                   </p>
                 </div>
 
                 {previewTpl.businessValue && (
                   <div className="space-y-1.5">
-                    <h3 className="text-sm font-bold text-white">
+                    <h3 className="text-sm font-bold text-[var(--lg-text-primary)]">
                       Business value
                     </h3>
-                    <p className="text-sm leading-relaxed text-white/65">
+                    <p className="text-sm leading-relaxed text-[var(--lg-text-secondary)]">
                       {previewTpl.businessValue}
                     </p>
                   </div>
                 )}
 
                 <div className="space-y-1.5">
-                  <h3 className="text-sm font-bold text-white">
+                  <h3 className="text-sm font-bold text-[var(--lg-text-primary)]">
                     How does it work?
                   </h3>
-                  <p className="text-sm leading-relaxed text-white/65">
+                  <p className="text-sm leading-relaxed text-[var(--lg-text-secondary)]">
                     {previewTpl.howItWorks ||
                       `Triggered by ${previewTpl.triggerType.replace("_", " ")} matching ${
                         previewTpl.matchMode === "ANY"
@@ -145,11 +145,11 @@ export default function TemplateGalleryModal({
                 </div>
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--lg-glass-border)] pt-5">
                 <button
                   type="button"
                   onClick={() => setPreviewTpl(null)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4da6ff] hover:underline"
+                  className="lg-jelly-btn inline-flex min-h-[38px] items-center gap-1.5 text-xs font-semibold text-[var(--lg-accent-text)] hover:underline"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   Back To List
@@ -157,7 +157,7 @@ export default function TemplateGalleryModal({
                 <Link
                   href={`/dashboard/studio?template=${encodeURIComponent(previewTpl.id)}&mode=${previewTpl.mode}`}
                   onClick={onClose}
-                  className="inline-flex h-10 items-center justify-center rounded-md bg-[#0084ff] px-8 text-xs font-semibold text-white transition hover:opacity-90"
+                  className="lg-prominent inline-flex h-10 items-center justify-center rounded-full px-8 text-xs font-semibold"
                 >
                   Set Up Template
                 </Link>
@@ -165,12 +165,12 @@ export default function TemplateGalleryModal({
             </div>
 
             {/* Right Visual Flow Preview */}
-            <div className="relative flex w-full shrink-0 flex-col justify-center overflow-y-auto border-t border-white/10 bg-[#232323] p-7 md:w-[48%] md:border-l md:border-t-0">
+            <div className="relative flex w-full shrink-0 flex-col justify-center overflow-y-auto border-t border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/70 p-6 md:w-[48%] md:border-l md:border-t-0">
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close templates"
-                className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-md text-white/60 hover:bg-white/10 hover:text-white"
+                className="lg-jelly-btn absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface)] hover:text-[var(--lg-text-primary)]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -196,7 +196,7 @@ export default function TemplateGalleryModal({
                 {/* Opening DM / Follow Gate if present */}
                 {(previewTpl.requireFollow || previewTpl.followPromptMessage) && (
                   <>
-                    <ArrowDown className="mx-auto h-4 w-4 text-white/40" />
+                    <ArrowDown className="mx-auto h-4 w-4 text-[var(--lg-text-muted)]" />
                     <PreviewStep
                       label={
                         previewTpl.requireFollow
@@ -205,7 +205,7 @@ export default function TemplateGalleryModal({
                       }
                       icon={
                         previewTpl.requireFollow ? (
-                          <UserPlus className="h-3.5 w-3.5 text-[#4da6ff]" />
+                          <UserPlus className="h-3.5 w-3.5 text-[var(--lg-accent-text)]" />
                         ) : undefined
                       }
                       text={previewTpl.followPromptMessage || ""}
@@ -214,7 +214,7 @@ export default function TemplateGalleryModal({
                   </>
                 )}
 
-                <ArrowDown className="mx-auto h-4 w-4 text-white/40" />
+                <ArrowDown className="mx-auto h-4 w-4 text-[var(--lg-text-muted)]" />
 
                 {/* Main DM Step */}
                 <PreviewStep
@@ -231,7 +231,7 @@ export default function TemplateGalleryModal({
                 {/* Optional Delay & Follow-up */}
                 {previewTpl.followUpEnabled && (
                   <>
-                    <ArrowDown className="mx-auto h-4 w-4 text-white/40" />
+                    <ArrowDown className="mx-auto h-4 w-4 text-[var(--lg-text-muted)]" />
                     <div className="flex items-center justify-center gap-1.5 rounded-lg bg-[#ede9fe] py-2 text-xs font-semibold text-[#5b21b6]">
                       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                       Waiting {previewTpl.followUpDelayHours || 23} hr...
@@ -248,33 +248,36 @@ export default function TemplateGalleryModal({
         ) : (
           /* STEP 1: TEMPLATES GRID */
           <>
-            <header className="flex items-center justify-between gap-3 px-6 pb-3 pt-5">
-              <h2 className="text-lg font-bold tracking-tight">Templates</h2>
+            <header className="flex items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+              <h2 className="font-display text-lg font-bold tracking-tight">
+                Templates
+              </h2>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3">
                 <Link
                   href="/dashboard/studio"
                   onClick={onClose}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/15 bg-[#222222] px-3.5 text-xs font-semibold text-white transition hover:border-white/30 hover:bg-[#2a2a2a]"
+                  className="lg-jelly-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Start From Scratch
+                  <span className="hidden sm:inline">Start From Scratch</span>
+                  <span className="sm:hidden">Scratch</span>
                 </Link>
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Close templates"
-                  className="flex h-8 w-8 items-center justify-center rounded-md text-white/65 transition hover:bg-white/10 hover:text-white"
+                  className="lg-jelly-btn flex h-9 w-9 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </header>
 
-            <div className="px-6 pb-4">
+            <div className="px-4 pb-3 sm:px-6 sm:pb-4">
               <div className="relative">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--lg-text-muted)]"
                   aria-hidden="true"
                 />
                 <input
@@ -283,27 +286,28 @@ export default function TemplateGalleryModal({
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search Instagram templates..."
                   aria-label="Search Instagram templates"
-                  className="h-10 w-full rounded-md border border-white/10 bg-[#141414] pl-10 pr-4 text-sm text-white placeholder:text-white/40 focus:border-[#0084ff] focus:outline-none"
+                  className="h-10 w-full rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] pl-10 pr-4 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-fill)] focus:outline-none sm:text-sm"
                 />
               </div>
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-              <aside className="shrink-0 space-y-5 overflow-y-auto px-4 pb-6 md:w-[210px]">
+              {/* Mobile horizontal scrollable filter bar; Desktop sidebar */}
+              <aside className="flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-3 md:block md:w-[210px] md:space-y-5 md:overflow-y-auto md:pb-6">
                 <button
                   type="button"
                   onClick={() => setFilter({ kind: "ALL" })}
-                  className={`block w-full rounded-md px-3 py-2 text-left text-[13px] font-medium transition ${
+                  className={`lg-jelly-btn shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-left text-[13px] font-medium transition md:block md:w-full md:rounded-xl md:py-2 ${
                     filter.kind === "ALL"
-                      ? "bg-[#383838] font-semibold text-white"
-                      : "text-white/75 hover:bg-white/5 hover:text-white"
+                      ? "bg-[var(--lg-accent-fill)] font-semibold text-white"
+                      : "text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
                   }`}
                 >
                   All templates
                 </button>
 
-                <div className="space-y-1">
-                  <h3 className="px-3 pb-1 text-[13px] font-bold text-white">
+                <div className="flex shrink-0 gap-1.5 md:block md:space-y-1">
+                  <h3 className="hidden px-3 pb-1 text-[13px] font-bold text-[var(--lg-text-primary)] md:block">
                     By goal
                   </h3>
                   {TEMPLATE_GOALS.map((g) => {
@@ -314,10 +318,10 @@ export default function TemplateGalleryModal({
                         key={g.id}
                         type="button"
                         onClick={() => setFilter({ kind: "GOAL", value: g.id })}
-                        className={`block w-full rounded-md px-3 py-1.5 text-left text-[13px] transition ${
+                        className={`lg-jelly-btn shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-left text-[13px] transition md:block md:w-full md:rounded-xl ${
                           active
-                            ? "bg-[#383838] font-semibold text-white"
-                            : "text-white/75 hover:bg-white/5 hover:text-white"
+                            ? "bg-[var(--lg-accent-fill)] font-semibold text-white"
+                            : "text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
                         }`}
                       >
                         {g.label}
@@ -326,8 +330,8 @@ export default function TemplateGalleryModal({
                   })}
                 </div>
 
-                <div className="space-y-1">
-                  <h3 className="px-3 pb-1 text-[13px] font-bold text-white">
+                <div className="flex shrink-0 gap-1.5 md:block md:space-y-1">
+                  <h3 className="hidden px-3 pb-1 text-[13px] font-bold text-[var(--lg-text-primary)] md:block">
                     By trigger
                   </h3>
                   {TEMPLATE_TRIGGERS.map((t) => {
@@ -340,10 +344,10 @@ export default function TemplateGalleryModal({
                         onClick={() =>
                           setFilter({ kind: "TRIGGER", value: t.id })
                         }
-                        className={`block w-full rounded-md px-3 py-1.5 text-left text-[13px] transition ${
+                        className={`lg-jelly-btn shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-left text-[13px] transition md:block md:w-full md:rounded-xl ${
                           active
-                            ? "bg-[#383838] font-semibold text-white"
-                            : "text-white/75 hover:bg-white/5 hover:text-white"
+                            ? "bg-[var(--lg-accent-fill)] font-semibold text-white"
+                            : "text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
                         }`}
                       >
                         {t.label}
@@ -353,11 +357,11 @@ export default function TemplateGalleryModal({
                 </div>
               </aside>
 
-              <div className="flex-1 space-y-7 overflow-y-auto px-5 pb-6">
+              <div className="flex-1 space-y-7 overflow-y-auto px-4 pb-6 sm:px-5">
                 {recommended.length > 0 && (
                   <section className="space-y-3">
                     <h3 className="text-base font-bold">Recommended</h3>
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                       {recommended.map((tpl) => (
                         <TemplateCard
                           key={tpl.id}
@@ -376,18 +380,18 @@ export default function TemplateGalleryModal({
                       : `${rest.length} template${rest.length === 1 ? "" : "s"}`}
                   </h3>
                   {rest.length === 0 ? (
-                    <div className="rounded-md border border-dashed border-white/15 p-10 text-center text-sm text-white/55">
+                    <div className="lg-squircle-inner border border-dashed border-[var(--lg-glass-border)] p-10 text-center text-sm text-[var(--lg-text-muted)]">
                       No templates match your search.{" "}
                       <Link
                         href="/dashboard/studio"
                         onClick={onClose}
-                        className="font-semibold text-[#4da6ff] hover:underline"
+                        className="font-semibold text-[var(--lg-accent-text)] hover:underline"
                       >
                         Start from scratch
                       </Link>
                     </div>
                   ) : (
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                       {rest.map((tpl) => (
                         <TemplateCard
                           key={tpl.id}
@@ -466,19 +470,19 @@ function TemplateCard({
     <button
       type="button"
       onClick={onPreview}
-      className="flex min-h-[212px] flex-col justify-between rounded-md border border-white/10 bg-[#141414] p-5 text-left transition hover:border-white/30 hover:bg-[#1e1e1e]"
+      className="lg-jelly-btn lg-squircle-inner lg-surface-card flex min-h-[196px] flex-col justify-between p-5 text-left transition hover:border-[var(--lg-accent-fill)]/50"
     >
       <div>
-        <h4 className="line-clamp-2 text-[17px] font-bold leading-snug text-white">
+        <h4 className="line-clamp-2 text-[17px] font-bold leading-snug text-[var(--lg-text-primary)]">
           {tpl.title}
         </h4>
-        <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-white/60">
+        <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-[var(--lg-text-secondary)]">
           {tpl.description}
         </p>
       </div>
 
       <div className="flex items-center justify-between gap-2 pt-6">
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/55">
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--lg-text-muted)]">
           {tpl.mode === "quick" ? (
             <>
               <Zap className="h-3.5 w-3.5" aria-hidden="true" />
@@ -498,7 +502,7 @@ function TemplateCard({
               badge === "POPULAR" ? (
                 <span
                   key={badge}
-                  className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
+                  className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
                   style={{ backgroundColor: "#bb4f00" }}
                 >
                   POPULAR
@@ -506,7 +510,7 @@ function TemplateCard({
               ) : (
                 <span
                   key={badge}
-                  className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#141414]"
+                  className="rounded-full bg-[var(--lg-text-primary)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--lg-surface)]"
                 >
                   AI
                 </span>
