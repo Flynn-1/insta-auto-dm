@@ -124,16 +124,37 @@ const DEMO_MEDIA = [
     id: "demo_reel_1",
     caption: 'Comment "LINK" to get my free 2026 Creator Kit!',
     media_type: "VIDEO",
-  },
-  {
-    id: "demo_post_2",
-    caption: 'Drop "GUIDE" below and I will DM you the full checklist.',
-    media_type: "IMAGE",
+    media_product_type: "REELS",
   },
   {
     id: "demo_reel_3",
     caption: 'Reply "PRICING" for our 2026 studio packages.',
     media_type: "VIDEO",
+    media_product_type: "REELS",
+  },
+  {
+    id: "demo_post_2",
+    caption: 'Drop "GUIDE" below and I will DM you the full checklist.',
+    media_type: "IMAGE",
+    media_product_type: "FEED",
+  },
+  {
+    id: "demo_post_4",
+    caption: "Carousel: 5 Instagram hooks that doubled our Reel saves.",
+    media_type: "CAROUSEL_ALBUM",
+    media_product_type: "FEED",
+  },
+  {
+    id: "demo_story_1",
+    caption: 'Story: Reply "TEMPLATE" for today’s Notion link.',
+    media_type: "IMAGE",
+    media_product_type: "STORY",
+  },
+  {
+    id: "demo_live_1",
+    caption: 'Live Q&A: Comment "VIP" during stream for bonus access.',
+    media_type: "VIDEO",
+    media_product_type: "LIVE",
   },
 ];
 

@@ -12,6 +12,7 @@ export interface IgMediaItem {
   id: string;
   caption?: string;
   media_type: "IMAGE" | "VIDEO" | "CAROUSEL_ALBUM";
+  media_product_type?: "REELS" | "FEED" | "STORY" | "LIVE" | "AD" | string;
   media_url?: string;
   thumbnail_url?: string;
   permalink?: string;
@@ -155,16 +156,39 @@ export async function fetchInstagramMedia(
 ): Promise<IgMediaItem[]> {
   const params = new URLSearchParams({
     fields:
-      "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp",
+      "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp",
     limit: String(limit),
     access_token: accessToken,
   });
-  const res = await fetch(`${IG_GRAPH_BASE}/me/media?${params.toString()}`);
-  const data = await res.json();
-  if (!res.ok) {
+
+  const [mediaRes, storiesRes] = await Promise.all([
+    fetch(`${IG_GRAPH_BASE}/me/media?${params.toString()}`),
+    fetch(
+      `${IG_GRAPH_BASE}/me/stories?${new URLSearchParams({
+        fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp",
+        access_token: accessToken,
+      }).toString()}`
+    ).catch(() => null),
+  ]);
+
+  const data = await mediaRes.json();
+  if (!mediaRes.ok) {
     throw new Error(`Failed to fetch IG media: ${JSON.stringify(data)}`);
   }
-  return (data.data || []) as IgMediaItem[];
+
+  const feedItems = (data.data || []) as IgMediaItem[];
+
+  let storyItems: IgMediaItem[] = [];
+  if (storiesRes?.ok) {
+    const storiesData = await storiesRes.json().catch(() => ({}));
+    storyItems = ((storiesData.data || []) as IgMediaItem[]).map((item) => ({
+      ...item,
+      media_product_type: "STORY",
+      caption: item.caption || "Active Instagram Story (24h)",
+    }));
+  }
+
+  return [...feedItems, ...storyItems];
 }
 
 export async function sendInstagramDm(opts: {

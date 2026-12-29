@@ -1,21 +1,25 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Check,
   Film,
   Globe,
   Image as ImageIcon,
   Instagram,
-  MessageSquare,
+  Loader2,
+  MessageCircle,
+  Radio,
   RefreshCw,
+  Search,
   Sparkles,
   Trash2,
 } from "lucide-react";
-import FlowComposer from "./FlowComposer";
 import PhoneSimulator from "./PhoneSimulator";
 import JellySelect from "@/components/ui/JellySelect";
+import JellyTabs from "@/components/ui/JellyTabs";
 import type {
   AutomationRuleItem,
   DashboardStats,
@@ -24,6 +28,26 @@ import type {
   MatchMode,
   TriggerType,
 } from "./types";
+
+type MediaFilter = "ALL" | "REELS" | "FEED" | "STORY" | "LIVE" | "DM";
+
+function getMediaKind(item: IgMedia): "REELS" | "FEED" | "STORY" | "LIVE" {
+  const product = (item.media_product_type || "").toUpperCase();
+  if (product === "STORY") return "STORY";
+  if (product === "LIVE") return "LIVE";
+  if (product === "REELS" || (item.media_type === "VIDEO" && product !== "FEED")) {
+    return "REELS";
+  }
+  return "FEED";
+}
+
+function MediaIcon({ kind }: { kind: "REELS" | "FEED" | "STORY" | "LIVE" }) {
+  if (kind === "REELS") return <Film className="h-4 w-4" aria-hidden="true" />;
+  if (kind === "STORY")
+    return <Sparkles className="h-4 w-4" aria-hidden="true" />;
+  if (kind === "LIVE") return <Radio className="h-4 w-4" aria-hidden="true" />;
+  return <ImageIcon className="h-4 w-4" aria-hidden="true" />;
+}
 
 export default function ReelStudio() {
   const router = useRouter();
@@ -41,6 +65,11 @@ export default function ReelStudio() {
   const [toast, setToast] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
+  // Picker state
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Connected flow builder state
   const [name, setName] = useState("Reel Link Drop");
   const [triggerType, setTriggerType] = useState<TriggerType>("COMMENT");
   const [mediaId, setMediaId] = useState("ALL");
@@ -125,16 +154,26 @@ export default function ReelStudio() {
       body: JSON.stringify({ username: "my_creator_account" }),
     });
     if (res.ok) {
-      showToast("Demo account created and ready.");
+      showToast("Demo account ready.");
       await loadWorkspace();
     } else {
       setErrorBanner("Could not create demo account. Verify DATABASE_URL.");
     }
   };
 
-  const handleSelectReelCard = (nextTrigger: TriggerType, nextMediaId: string) => {
-    setTriggerType(nextTrigger);
-    setMediaId(nextMediaId);
+  const selectMediaItem = (item: IgMedia) => {
+    const kind = getMediaKind(item);
+    setMediaId(item.id);
+    if (kind === "STORY") {
+      setTriggerType("STORY_REPLY");
+      setPublicReplyEnabled(false);
+    } else {
+      setTriggerType("COMMENT");
+      if (kind === "LIVE") {
+        // Meta disables public replies on Live broadcasts
+        setPublicReplyEnabled(false);
+      }
+    }
   };
 
   const handleSaveRule = async (e: React.FormEvent) => {
@@ -148,6 +187,7 @@ export default function ReelStudio() {
     setSavingRule(true);
     try {
       const selectedMedia = media.find((m) => m.id === mediaId);
+      const isLive = selectedMedia && getMediaKind(selectedMedia) === "LIVE";
       const res = await fetch("/api/rules", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -157,12 +197,14 @@ export default function ReelStudio() {
           triggerType,
           mediaId,
           mediaCaption: selectedMedia?.caption || null,
+          mediaThumbnail: selectedMedia?.thumbnail_url || null,
           keywords,
           matchMode,
           dmMessage,
           buttonTitle: buttonTitle.trim() || null,
           buttonUrl: buttonUrl.trim() || null,
-          publicReplyEnabled: triggerType === "COMMENT" && publicReplyEnabled,
+          publicReplyEnabled:
+            triggerType === "COMMENT" && !isLive && publicReplyEnabled,
           publicReplyText: publicReplyText.trim() || null,
           isActive: true,
         }),
@@ -172,7 +214,7 @@ export default function ReelStudio() {
         throw new Error(
           typeof err.error === "string"
             ? err.error
-            : JSON.stringify(err.error || "Failed to activate automation")
+            : JSON.stringify(err.error || "Failed to save rule")
         );
       }
       showToast(`Activated "${name}".`);
@@ -220,42 +262,67 @@ export default function ReelStudio() {
     });
     const data = await res.json();
     await loadWorkspace();
-    if (data.matched) {
-      showToast(`Test DM matched (${data.status}).`);
-    }
+    if (data.matched) showToast(`Test DM matched (${data.status}).`);
     return { matched: Boolean(data.matched), status: data.status };
   };
 
+  const filteredMedia = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return media.filter((item) => {
+      const kind = getMediaKind(item);
+      if (mediaFilter !== "ALL" && mediaFilter !== "DM" && kind !== mediaFilter) {
+        return false;
+      }
+      if (mediaFilter === "DM") return false;
+      if (!q) return true;
+      return (
+        (item.caption || "").toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q)
+      );
+    });
+  }, [media, mediaFilter, searchQuery]);
+
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
   const selectedMedia = media.find((m) => m.id === mediaId);
-  const targetLabel =
-    triggerType === "DM"
-      ? "Direct Messages"
-      : triggerType === "STORY_REPLY"
-        ? "Story Replies"
-        : mediaId === "ALL"
-          ? "All Posts & Reels"
-          : (selectedMedia?.caption || mediaId).slice(0, 28);
+  const selectedKind = selectedMedia ? getMediaKind(selectedMedia) : null;
+  const isLiveSelected = selectedKind === "LIVE";
 
-  const countRulesFor = (mId: string, tType: TriggerType) =>
+  const countRulesFor = (mId: string, tType?: TriggerType) =>
     rules.filter(
       (r) =>
         r.isActive &&
-        r.triggerType === tType &&
-        (tType !== "COMMENT" || r.mediaId === mId)
+        r.mediaId === mId &&
+        (!tType || r.triggerType === tType)
     ).length;
 
   return (
-    <div className="space-y-8 text-[var(--lg-text-primary)]">
-      {/* Studio header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="heading-balance font-display text-3xl font-semibold tracking-[-0.025em]">
-            Reel Studio
-          </h1>
-          <p className="mt-1 text-sm text-[var(--lg-text-secondary)]">
-            Select a Reel or channel, compose your 3-step flow, and test it live.
-          </p>
+    <div className="space-y-5 text-[var(--lg-text-primary)]">
+      {/* Slim studio toolbar + inline telemetry line (no bulky KPI cards) */}
+      <div className="flex flex-col gap-3 border-b border-[var(--lg-glass-border)] pb-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-display text-2xl font-semibold tracking-[-0.025em]">
+              Studio
+            </h1>
+            <p className="font-mono text-xs tabular-nums text-[var(--lg-text-muted)]">
+              <strong className="text-[var(--lg-text-primary)]">
+                {stats.activeRules}
+              </strong>{" "}
+              active ·{" "}
+              <strong style={{ color: "var(--lg-positive-text)" }}>
+                {stats.sentCount}
+              </strong>{" "}
+              sent ·{" "}
+              <strong className="text-[var(--lg-text-primary)]">
+                {stats.pendingCount}
+              </strong>{" "}
+              queued ·{" "}
+              <strong style={{ color: "var(--lg-negative-text)" }}>
+                {stats.failedCount}
+              </strong>{" "}
+              failed
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -264,7 +331,7 @@ export default function ReelStudio() {
               ariaLabel="Active Instagram account"
               value={selectedAccountId}
               onChange={setSelectedAccountId}
-              className="min-w-[190px]"
+              className="min-w-[180px]"
               options={accounts.map((acc) => ({
                 value: acc.id,
                 label: `@${acc.username}${acc.igUserId.startsWith("demo_") ? " (Demo)" : ""}`,
@@ -274,22 +341,25 @@ export default function ReelStudio() {
           <button
             type="button"
             onClick={handleCreateDemoAccount}
-            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-sm font-medium text-[var(--lg-text-primary)] transition-opacity hover:opacity-80"
+            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition-opacity hover:opacity-80"
           >
-            <Sparkles className="h-4 w-4 text-[var(--lg-accent-text)]" aria-hidden="true" />
-            Demo account
+            <Sparkles
+              className="h-3.5 w-3.5 text-[var(--lg-accent-text)]"
+              aria-hidden="true"
+            />
+            Demo
           </button>
           <a
             href="/api/auth/instagram"
-            className="lg-prominent inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold"
+            className="lg-prominent inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-xs font-semibold"
           >
-            <Instagram className="h-4 w-4" aria-hidden="true" />
-            Connect Instagram
+            <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
+            Connect
           </a>
           <button
             type="button"
             onClick={loadWorkspace}
-            aria-label="Refresh workspace"
+            aria-label="Refresh studio"
             className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] transition-opacity hover:opacity-80"
           >
             <RefreshCw
@@ -319,102 +389,332 @@ export default function ReelStudio() {
         </div>
       )}
 
-      {/* Compact single-line telemetry summary (no heavy floating KPI boxes) */}
-      <section
-        aria-label="Automation metrics"
-        className="lg-squircle-inner lg-surface-card grid grid-cols-2 divide-y divide-[var(--lg-glass-border)] overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0"
-      >
-        <KpiCell label="Active rules" value={stats.activeRules} />
-        <KpiCell label="DMs sent" value={stats.sentCount} tone="mint" />
-        <KpiCell label="Queued" value={stats.pendingCount} tone="amber" />
-        <KpiCell label="Failed" value={stats.failedCount} tone="red" />
-      </section>
+      {/* 3-Pane Split Studio Workbench */}
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+        {/* LEFT PANE: Searchable Reel / Post / Story / Live / DM Picker */}
+        <section
+          aria-label="Select Instagram content"
+          className="lg-squircle-inner lg-surface-card flex flex-col overflow-hidden lg:col-span-4 xl:col-span-3"
+        >
+          <div className="space-y-2.5 border-b border-[var(--lg-glass-border)] p-3.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--lg-text-muted)]">
+              1. Pick Content
+            </h2>
 
-      {/* Single-row horizontal Reel Filmstrip (eliminates orphan cards) */}
-      <section aria-label="Target Reel and channel selector" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold tracking-tight">
-            1. Choose where this automation listens
-          </h2>
-          <span className="font-mono text-xs tabular-nums text-[var(--lg-text-muted)]">
-            {media.length + 2} targets
-          </span>
-        </div>
-
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
-          <TargetCard
-            selected={triggerType === "COMMENT" && mediaId === "ALL"}
-            icon={Globe}
-            tag="ALL MEDIA"
-            title="All Posts & Reels"
-            subtitle="Fires on comments across your profile."
-            activeCount={countRulesFor("ALL", "COMMENT")}
-            onClick={() => handleSelectReelCard("COMMENT", "ALL")}
-          />
-          <TargetCard
-            selected={triggerType === "DM" || triggerType === "STORY_REPLY"}
-            icon={MessageSquare}
-            tag="INBOX & STORY"
-            title="DMs & Story Replies"
-            subtitle="Matches direct messages or Story replies."
-            activeCount={
-              countRulesFor("ALL", "DM") + countRulesFor("ALL", "STORY_REPLY")
-            }
-            onClick={() => handleSelectReelCard("DM", "ALL")}
-          />
-          {media.map((item) => {
-            const Icon = item.media_type === "VIDEO" ? Film : ImageIcon;
-            return (
-              <TargetCard
-                key={item.id}
-                selected={triggerType === "COMMENT" && mediaId === item.id}
-                icon={Icon}
-                tag={item.media_type}
-                title={(item.caption || "Untitled post").slice(0, 56)}
-                subtitle={`ID: ${item.id}`}
-                activeCount={countRulesFor(item.id, "COMMENT")}
-                onClick={() => handleSelectReelCard("COMMENT", item.id)}
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--lg-text-muted)]"
+                aria-hidden="true"
               />
-            );
-          })}
-        </div>
-      </section>
+              <label htmlFor="media-picker-search" className="sr-only">
+                Search Reels, posts, stories, or live videos
+              </label>
+              <input
+                id="media-picker-search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search Reels, stories..."
+                className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] pl-9 pr-3 text-xs text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
+              />
+            </div>
 
-      {/* 2-Column Flow Composer + Interactive Phone Simulator */}
-      <section className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="lg:col-span-7">
-          <h2 className="mb-3 font-display text-lg font-semibold tracking-tight">
-            2. Compose your 3-step flow
-          </h2>
-          <FlowComposer
-            name={name}
-            setName={setName}
-            triggerType={triggerType}
-            setTriggerType={setTriggerType}
-            matchMode={matchMode}
-            setMatchMode={setMatchMode}
-            keywords={keywords}
-            setKeywords={setKeywords}
-            dmMessage={dmMessage}
-            setDmMessage={setDmMessage}
-            buttonTitle={buttonTitle}
-            setButtonTitle={setButtonTitle}
-            buttonUrl={buttonUrl}
-            setButtonUrl={setButtonUrl}
-            publicReplyEnabled={publicReplyEnabled}
-            setPublicReplyEnabled={setPublicReplyEnabled}
-            publicReplyText={publicReplyText}
-            setPublicReplyText={setPublicReplyText}
-            targetLabel={targetLabel}
-            saving={savingRule}
-            onSubmit={handleSaveRule}
-          />
-        </div>
+            <div className="overflow-x-auto pb-0.5">
+              <JellyTabs<MediaFilter>
+                ariaLabel="Filter content type"
+                value={mediaFilter}
+                onChange={setMediaFilter}
+                size="sm"
+                variant="light"
+                items={[
+                  { value: "ALL", label: "All" },
+                  { value: "REELS", label: "Reels" },
+                  { value: "FEED", label: "Posts" },
+                  { value: "STORY", label: "Stories" },
+                  { value: "LIVE", label: "Live" },
+                  { value: "DM", label: "DMs" },
+                ]}
+              />
+            </div>
+          </div>
 
-        <div className="lg:col-span-5">
-          <h2 className="mb-3 font-display text-lg font-semibold tracking-tight">
-            3. Live Reel &amp; DM test
-          </h2>
+          <div className="max-h-[420px] space-y-1 overflow-y-auto p-2 lg:max-h-[600px]">
+            {/* Universal targets */}
+            {(mediaFilter === "ALL" || mediaFilter === "REELS" || mediaFilter === "FEED") && (
+              <PickerRow
+                selected={triggerType === "COMMENT" && mediaId === "ALL"}
+                icon={<Globe className="h-4 w-4" aria-hidden="true" />}
+                badge="ALL MEDIA"
+                title="All Posts & Reels"
+                meta="Comments across profile"
+                activeCount={countRulesFor("ALL", "COMMENT")}
+                onClick={() => {
+                  setTriggerType("COMMENT");
+                  setMediaId("ALL");
+                }}
+              />
+            )}
+            {(mediaFilter === "ALL" || mediaFilter === "DM") && (
+              <PickerRow
+                selected={triggerType === "DM" && mediaId === "ALL"}
+                icon={<MessageCircle className="h-4 w-4" aria-hidden="true" />}
+                badge="DIRECT DM"
+                title="Incoming Direct Messages"
+                meta="Any DM matching keywords"
+                activeCount={countRulesFor("ALL", "DM")}
+                onClick={() => {
+                  setTriggerType("DM");
+                  setMediaId("ALL");
+                  setPublicReplyEnabled(false);
+                }}
+              />
+            )}
+
+            {/* Specific Reels, Posts, Stories, and Live streams */}
+            {filteredMedia.map((item) => {
+              const kind = getMediaKind(item);
+              const thumb = item.thumbnail_url || item.media_url;
+              return (
+                <PickerRow
+                  key={item.id}
+                  selected={mediaId === item.id}
+                  icon={<MediaIcon kind={kind} />}
+                  thumbnailUrl={thumb}
+                  badge={kind === "FEED" ? "POST" : kind === "REELS" ? "REEL" : kind}
+                  title={item.caption || `Untitled ${kind.toLowerCase()}`}
+                  meta={item.id}
+                  activeCount={countRulesFor(item.id)}
+                  onClick={() => selectMediaItem(item)}
+                />
+              );
+            })}
+
+            {mediaFilter !== "DM" && filteredMedia.length === 0 && (
+              <p className="px-3 py-6 text-center text-xs text-[var(--lg-text-muted)]">
+                No {mediaFilter === "ALL" ? "media" : mediaFilter.toLowerCase()} matched your search.
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* CENTER PANE: Connected Vertical Flow Pipeline (all editable at once) */}
+        <form
+          onSubmit={handleSaveRule}
+          className="space-y-4 lg:col-span-8 xl:col-span-5"
+        >
+          {/* Active Target Banner */}
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--lg-accent-text)]">
+                Target:{" "}
+                {selectedMedia
+                  ? `${selectedKind === "FEED" ? "Post" : selectedKind} · ${selectedMedia.id}`
+                  : triggerType === "DM"
+                    ? "Incoming Direct Messages"
+                    : "All Posts & Reels"}
+              </p>
+              <p className="truncate text-sm font-medium text-[var(--lg-text-primary)]">
+                {selectedMedia?.caption ||
+                  (triggerType === "DM"
+                    ? "Matches any incoming DM with your keywords"
+                    : "Matches comments across all posts & Reels")}
+              </p>
+            </div>
+          </div>
+
+          {/* Connected Vertical Stack */}
+          <div className="relative space-y-3 pl-5">
+            <span
+              aria-hidden="true"
+              className="absolute bottom-8 left-[9px] top-4 w-px bg-[var(--lg-glass-border)]"
+            />
+
+            {/* Node 1: Trigger */}
+            <section className="lg-squircle-inner lg-surface-card relative p-4 sm:p-5">
+              <span
+                aria-hidden="true"
+                className="absolute -left-[15px] top-6 h-2.5 w-2.5 rounded-full bg-[var(--lg-accent-fill)]"
+              />
+              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                2. Trigger &amp; Keywords
+              </h2>
+
+              <div className="space-y-3">
+                <div>
+                  <label
+                    htmlFor="wb-rule-name"
+                    className="mb-1 block text-xs font-semibold text-[var(--lg-text-secondary)]"
+                  >
+                    Automation name
+                  </label>
+                  <input
+                    id="wb-rule-name"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent-text)]"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="wb-match"
+                      className="mb-1 block text-xs font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      Match
+                    </label>
+                    <JellySelect
+                      id="wb-match"
+                      value={matchMode}
+                      onChange={(v) => setMatchMode(v as MatchMode)}
+                      triggerClassName="bg-[var(--lg-surface-2)] font-normal"
+                      options={[
+                        { value: "CONTAINS", label: "Contains" },
+                        { value: "EXACT", label: "Exact" },
+                        { value: "ANY", label: "Any text" },
+                      ]}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="wb-keywords"
+                      className="mb-1 block text-xs font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      Keywords (comma-separated)
+                    </label>
+                    <input
+                      id="wb-keywords"
+                      disabled={matchMode === "ANY"}
+                      value={keywords}
+                      onChange={(e) => setKeywords(e.target.value)}
+                      placeholder="link, guide, vip"
+                      className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent-text)] disabled:opacity-50"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Node 2: Private Reply */}
+            <section className="lg-squircle-inner lg-surface-card relative p-4 sm:p-5">
+              <span
+                aria-hidden="true"
+                className="absolute -left-[15px] top-6 h-2.5 w-2.5 rounded-full bg-[var(--lg-accent-fill)]"
+              />
+              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                3. Private Reply &amp; CTA
+              </h2>
+
+              <div className="space-y-3">
+                <div>
+                  <label
+                    htmlFor="wb-dm"
+                    className="mb-1 block text-xs font-semibold text-[var(--lg-text-secondary)]"
+                  >
+                    DM message
+                  </label>
+                  <textarea
+                    id="wb-dm"
+                    required
+                    rows={3}
+                    value={dmMessage}
+                    onChange={(e) => setDmMessage(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--lg-text-primary)] focus:border-[var(--lg-accent-text)]"
+                  />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="wb-btn-label"
+                      className="mb-1 block text-xs font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      Button label
+                    </label>
+                    <input
+                      id="wb-btn-label"
+                      maxLength={20}
+                      value={buttonTitle}
+                      onChange={(e) => setButtonTitle(e.target.value)}
+                      placeholder="Open Link"
+                      className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent-text)]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="wb-btn-url"
+                      className="mb-1 block text-xs font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      Destination URL
+                    </label>
+                    <input
+                      id="wb-btn-url"
+                      type="url"
+                      value={buttonUrl}
+                      onChange={(e) => setButtonUrl(e.target.value)}
+                      placeholder="https://yourdomain.com"
+                      className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent-text)]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Node 3: Public Reply (disabled automatically for Live / Stories / DMs) */}
+            {triggerType === "COMMENT" && !isLiveSelected ? (
+              <section className="lg-squircle-inner lg-surface-card relative p-4 sm:p-5">
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-[15px] top-6 h-2.5 w-2.5 rounded-full bg-[var(--lg-text-muted)]"
+                />
+                <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-[var(--lg-text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={publicReplyEnabled}
+                    onChange={(e) => setPublicReplyEnabled(e.target.checked)}
+                    style={{ accentColor: "var(--lg-accent-fill)" }}
+                    className="h-4 w-4 rounded"
+                  />
+                  Reply publicly under the comment
+                </label>
+                {publicReplyEnabled && (
+                  <input
+                    aria-label="Public comment reply text"
+                    value={publicReplyText}
+                    onChange={(e) => setPublicReplyText(e.target.value)}
+                    placeholder="Just sent it to your DMs!"
+                    className="mt-3 h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent-text)]"
+                  />
+                )}
+              </section>
+            ) : isLiveSelected ? (
+              <p className="rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 py-3 text-xs text-[var(--lg-text-secondary)]">
+                Meta disables public comment replies on Instagram Live — only
+                private DMs are sent while the broadcast is live.
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={savingRule}
+              className="lg-prominent inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold disabled:opacity-60"
+            >
+              {savingRule ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Activating...
+                </>
+              ) : (
+                <>
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  Save &amp; activate automation
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+
+        {/* RIGHT PANE: Sticky Always-Visible Phone Simulator */}
+        <div className="lg:col-span-12 xl:sticky xl:top-6 xl:col-span-4">
           <PhoneSimulator
             username={selectedAccount?.username || "your_account"}
             triggerType={triggerType}
@@ -431,18 +731,18 @@ export default function ReelStudio() {
             dmMessage={dmMessage}
             buttonTitle={buttonTitle}
             buttonUrl={buttonUrl}
-            publicReplyEnabled={publicReplyEnabled}
+            publicReplyEnabled={publicReplyEnabled && !isLiveSelected}
             publicReplyText={publicReplyText}
             canSimulateLive={Boolean(selectedAccountId && rules.length > 0)}
             onSimulateComment={handleSimulateComment}
           />
         </div>
-      </section>
+      </div>
 
-      {/* Saved Automations */}
-      <section className="lg-squircle-inner lg-surface-card p-5 sm:p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold tracking-tight">
+      {/* Saved Automations List */}
+      <section className="lg-squircle-inner lg-surface-card p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-display text-base font-semibold">
             Saved automations
           </h2>
           <span className="font-mono text-xs tabular-nums text-[var(--lg-text-muted)]">
@@ -451,28 +751,26 @@ export default function ReelStudio() {
         </div>
 
         {rules.length === 0 ? (
-          <p className="rounded-xl bg-[var(--lg-surface-2)] p-5 text-sm text-[var(--lg-text-muted)]">
-            No saved rules yet. Add a Demo Account (or connect Instagram) and
-            activate your first flow above.
+          <p className="rounded-xl bg-[var(--lg-surface-2)] p-4 text-sm text-[var(--lg-text-muted)]">
+            No saved rules yet. Pick a Reel, Post, Story, or Live stream above
+            to create your first automation.
           </p>
         ) : (
           <ul className="divide-y divide-[var(--lg-glass-border)]">
             {rules.map((r) => (
               <li
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-1 last:pb-1"
+                className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-1 last:pb-1"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold">{r.name}</span>
-                    <span className="rounded bg-[var(--lg-surface-2)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--lg-text-muted)]">
+                    <span className="rounded bg-[var(--lg-surface-2)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--lg-text-muted)]">
                       {r.triggerType}
                     </span>
-                    {r.mediaId !== "ALL" && (
-                      <span className="rounded bg-[var(--lg-positive-bg)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--lg-positive-text)]">
-                        Specific post
-                      </span>
-                    )}
+                    <span className="rounded bg-[var(--lg-surface-2)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--lg-text-secondary)]">
+                      {r.mediaId === "ALL" ? "ALL" : r.mediaId}
+                    </span>
                   </div>
                   <p className="mt-1 text-xs text-[var(--lg-text-muted)]">
                     {r.matchMode === "ANY"
@@ -490,7 +788,7 @@ export default function ReelStudio() {
                   <button
                     type="button"
                     onClick={() => handleToggleRule(r)}
-                    className="min-h-[38px] whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition-opacity hover:opacity-85"
+                    className="min-h-[36px] whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-opacity hover:opacity-85"
                     style={
                       r.isActive
                         ? {
@@ -533,20 +831,22 @@ export default function ReelStudio() {
   );
 }
 
-function TargetCard({
+function PickerRow({
   selected,
-  icon: Icon,
-  tag,
+  icon,
+  thumbnailUrl,
+  badge,
   title,
-  subtitle,
+  meta,
   activeCount,
   onClick,
 }: {
   selected: boolean;
-  icon: typeof Film;
-  tag: string;
+  icon: React.ReactNode;
+  thumbnailUrl?: string;
+  badge: string;
   title: string;
-  subtitle: string;
+  meta: string;
   activeCount: number;
   onClick: () => void;
 }) {
@@ -555,75 +855,56 @@ function TargetCard({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`flex min-h-[126px] w-[228px] shrink-0 snap-start flex-col justify-between rounded-2xl p-4 text-left transition-transform active:scale-[0.985] ${
+      className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors ${
         selected
-          ? "border-2 border-[var(--lg-accent-fill)] bg-[var(--lg-surface)] shadow-sm"
-          : "border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] hover:bg-[var(--lg-surface-2)]"
+          ? "bg-[var(--lg-surface-2)] ring-2 ring-[var(--lg-accent-fill)]"
+          : "hover:bg-[var(--lg-surface-2)]/70"
       }`}
     >
-      <div className="flex w-full items-center justify-between gap-2">
+      {thumbnailUrl ? (
+        <img
+          src={thumbnailUrl}
+          alt=""
+          width={44}
+          height={44}
+          className="h-11 w-11 shrink-0 rounded-lg object-cover"
+        />
+      ) : (
         <span
-          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold ${
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${
             selected
               ? "bg-[var(--lg-accent-fill)] text-white"
               : "bg-[var(--lg-surface-2)] text-[var(--lg-text-muted)]"
           }`}
         >
-          <Icon className="h-3 w-3" aria-hidden="true" />
-          {tag}
+          {icon}
         </span>
-        {activeCount > 0 && (
-          <span
-            className="rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
-            style={{
-              backgroundColor: "var(--lg-positive-bg)",
-              color: "var(--lg-positive-text)",
-            }}
-          >
-            {activeCount} active
-          </span>
-        )}
-      </div>
+      )}
 
-      <div className="mt-4 w-full">
-        <p className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--lg-text-primary)]">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-[10px] font-semibold text-[var(--lg-accent-text)]">
+            {badge}
+          </span>
+          {activeCount > 0 && (
+            <span
+              className="rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
+              style={{
+                backgroundColor: "var(--lg-positive-bg)",
+                color: "var(--lg-positive-text)",
+              }}
+            >
+              {activeCount}
+            </span>
+          )}
+        </div>
+        <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
           {title}
         </p>
-        <p className="mt-1 truncate text-xs text-[var(--lg-text-muted)]">
-          {subtitle}
+        <p className="truncate font-mono text-[10px] text-[var(--lg-text-muted)]">
+          {meta}
         </p>
       </div>
     </button>
-  );
-}
-
-function KpiCell({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone?: "mint" | "amber" | "red";
-}) {
-  const colorStyle =
-    tone === "mint"
-      ? { color: "var(--lg-positive-text)" }
-      : tone === "red"
-        ? { color: "var(--lg-negative-text)" }
-        : tone === "amber"
-          ? { color: "var(--lg-accent-text)" }
-          : undefined;
-
-  return (
-    <div className="px-5 py-4">
-      <p className="text-xs font-medium text-[var(--lg-text-muted)]">{label}</p>
-      <p
-        style={colorStyle}
-        className="mt-1.5 font-display text-3xl font-semibold leading-none tabular-nums text-[var(--lg-text-primary)]"
-      >
-        {value}
-      </p>
-    </div>
   );
 }

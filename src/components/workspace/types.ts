@@ -19,6 +19,7 @@ export interface IgMedia {
   id: string;
   caption?: string;
   media_type: string;
+  media_product_type?: "REELS" | "FEED" | "STORY" | "LIVE" | string;
   thumbnail_url?: string;
   media_url?: string;
 }
