@@ -147,8 +147,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
 :focus-visible {
-  outline: 2px solid var(--lg-accent-text);
+  outline: 1.5px solid var(--lg-front-btn-border);
   outline-offset: 2px;
 }
 
@@ -336,7 +340,7 @@ body {
 .lg-clear-glass:focus-visible,
 .lg-glass-sheet:focus-visible,
 .lg-prominent:focus-visible {
-  outline: 2px solid var(--lg-text-primary);
+  outline: 1.5px solid var(--lg-front-btn-border);
   outline-offset: 2px;
 }
 
@@ -395,12 +399,34 @@ body {
   }
 }
 
+@keyframes jelly-squish-y {
+  0% {
+    transform: scale3d(1, 1, 1);
+  }
+  28% {
+    transform: scale3d(0.86, 1.18, 1);
+  }
+  58% {
+    transform: scale3d(1.06, 0.94, 1);
+  }
+  80% {
+    transform: scale3d(0.98, 1.02, 1);
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+}
+
 .jelly-pill-track {
   transition: transform 360ms var(--lg-ease-jelly);
 }
 
 .jelly-pill-squish {
   animation: jelly-squish 420ms var(--lg-ease-press);
+}
+
+.jelly-pill-squish-y {
+  animation: jelly-squish-y 420ms var(--lg-ease-press);
 }
 
 .jelly-pill-gloss {
@@ -478,6 +504,7 @@ body {
     transition: none;
   }
   .jelly-pill-squish,
+  .jelly-pill-squish-y,
   .jelly-menu-panel {
     animation: none;
   }

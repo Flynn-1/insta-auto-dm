@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
+import JellyNav from "@/components/ui/JellyNav";
 import AutomationSidebar from "./AutomationSidebar";
 import type { AuthUser } from "./types";
 
@@ -108,6 +109,9 @@ export default function WorkspaceShell({
     return pathname.startsWith(href);
   };
 
+  const activeNavHref =
+    NAV_ITEMS.find((item) => isRouteActive(item.href))?.href ?? "";
+
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
@@ -163,42 +167,23 @@ export default function WorkspaceShell({
           </div>
 
           {/* Primary Nav */}
-          <nav aria-label="Workspace navigation" className="space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = isRouteActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  title={collapsed ? item.label : undefined}
-                  aria-current={active ? "page" : undefined}
-                  className={`lg-jelly-btn relative flex min-h-[42px] items-center rounded-full text-[13px] transition-colors ${
-                    collapsed ? "justify-center px-0" : "gap-3 px-3.5"
-                  } ${
-                    active
-                      ? "lg-liquid-pill font-semibold text-[var(--lg-front-btn-text)]"
-                      : "font-medium text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)]/60 hover:text-[var(--lg-text-primary)]"
-                  }`}
-                >
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      active ? "text-[var(--lg-accent-text)]" : ""
-                    }`}
-                    aria-hidden="true"
-                  />
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                </Link>
-              );
-            })}
-          </nav>
+          <JellyNav
+            orientation="vertical"
+            ariaLabel="Workspace navigation"
+            items={NAV_ITEMS}
+            activeHref={activeNavHref}
+            collapsed={collapsed}
+          />
         </div>
 
         {/* Bottom Collapse Toggle + Quota Meter + User */}
         <div className="space-y-2.5">
           <button
             type="button"
-            onClick={() => setCollapsed((prev) => !prev)}
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
+              setCollapsed((prev) => !prev);
+            }}
             aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={
@@ -262,7 +247,10 @@ export default function WorkspaceShell({
             )}
             <button
               type="button"
-              onClick={handleSignOut}
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                handleSignOut();
+              }}
               disabled={signingOut}
               aria-label="Sign out"
               title="Sign out"
@@ -310,35 +298,20 @@ export default function WorkspaceShell({
       </div>
 
       {/* Floating mobile bottom capsule (5 touch-safe destinations) */}
-      <nav
-        aria-label="Mobile workspace navigation"
+      <div
         style={{ bottom: "max(12px, env(safe-area-inset-bottom))" }}
         className="fixed inset-x-3 z-20 md:hidden"
       >
         <div className="lg-clear-glass mx-auto max-w-[460px] rounded-full p-1.5">
-          <div className="grid grid-cols-5">
-            {MOBILE_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = isRouteActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-colors ${
-                    active
-                      ? "bg-[var(--lg-surface)] text-[var(--lg-accent-text)] shadow-sm"
-                      : "text-[var(--lg-text-primary)]"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  <span>{item.shortLabel}</span>
-                </Link>
-              );
-            })}
-          </div>
+          <JellyNav
+            orientation="horizontal"
+            compact
+            ariaLabel="Mobile workspace navigation"
+            items={MOBILE_NAV_ITEMS}
+            activeHref={activeNavHref}
+          />
         </div>
-      </nav>
+      </div>
     </div>
   );
 }

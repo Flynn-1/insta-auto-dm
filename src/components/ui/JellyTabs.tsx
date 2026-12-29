@@ -128,7 +128,10 @@ export default function JellyTabs<T extends string | number>({
             type="button"
             role="tab"
             aria-selected={active}
-            onClick={() => onChange(item.value)}
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
+              onChange(item.value);
+            }}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-colors ${heightClass} ${
               active
                 ? activeTextClass
