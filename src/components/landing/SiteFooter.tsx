@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Github, Plus } from "lucide-react";
+import { ArrowRight, ArrowUp, CheckCircle2, Github, Plus } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 
 const FOOTER_GROUPS = [
@@ -13,8 +13,19 @@ const FOOTER_GROUPS = [
     links: [
       { label: "Live Stage", href: "#live-stage", external: false },
       { label: "How It Works", href: "#how-it-works", external: false },
-      { label: "Platform", href: "#platform", external: false },
+      { label: "Pricing", href: "#pricing", external: false },
       { label: "Reel Studio", href: "/dashboard", external: false },
+    ],
+  },
+  {
+    id: "capabilities",
+    heading: "Capabilities",
+    ariaLabel: "Capabilities links",
+    links: [
+      { label: "Comment-to-DM", href: "/dashboard/automations", external: false },
+      { label: "Follow Gate", href: "/dashboard/studio", external: false },
+      { label: "Contacts CRM", href: "/dashboard/contacts", external: false },
+      { label: "Insights & CTR", href: "/dashboard/analytics", external: false },
     ],
   },
   {
@@ -24,6 +35,7 @@ const FOOTER_GROUPS = [
     links: [
       { label: "Setup Guide", href: "/dashboard/setup", external: false },
       { label: "Webhook Logs", href: "/dashboard/activity", external: false },
+      { label: "FAQ", href: "#faq", external: false },
       {
         label: "Meta Graph API",
         href: "https://developers.facebook.com/docs/instagram-platform",
@@ -60,18 +72,18 @@ export default function SiteFooter() {
   };
 
   return (
-    <footer className="px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 text-[var(--lg-text-primary)] md:px-8 md:pb-12 md:pt-12">
-      <div className="mx-auto max-w-[1160px] space-y-4">
-        {/* Floating Liquid Glass Sign-Off Banner */}
-        <section
-          aria-label="Get started"
-          className="lg-squircle lg-clear-glass flex flex-col gap-6 p-6 sm:p-8 md:flex-row md:items-end md:justify-between md:p-10"
-        >
-          <div className="max-w-xl">
+    <footer className="mt-8 w-full text-[var(--lg-text-primary)]">
+      {/* Band 1: Full-width edge-to-edge Liquid Glass CTA Strip */}
+      <section
+        aria-label="Get started"
+        className="lg-clear-glass w-full border-x-0 border-y border-[var(--lg-glass-border)]"
+      >
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-6 px-5 py-10 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:px-14 lg:py-14">
+          <div className="max-w-2xl">
             <p className="inline-flex items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-1 font-mono text-[11px] font-semibold text-[var(--lg-accent-text)]">
               Meta Graph API v22
             </p>
-            <h2 className="heading-balance mt-4 font-display text-[clamp(1.85rem,4vw,3rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-[var(--lg-text-primary)]">
+            <h2 className="heading-balance mt-4 font-display text-[clamp(2rem,4.4vw,3.5rem)] font-semibold leading-[1.04] tracking-[-0.03em] text-[var(--lg-text-primary)]">
               Own every conversation.
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-[var(--lg-text-secondary)] sm:text-base">
@@ -82,25 +94,27 @@ export default function SiteFooter() {
           <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
             <Link
               href="/login"
-              className="lg-prominent inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-semibold"
+              className="lg-prominent inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-7 text-sm font-semibold"
             >
               Start Free
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
               href="/dashboard/setup"
-              className="lg-jelly-btn inline-flex min-h-[46px] items-center justify-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-6 text-sm font-semibold text-[var(--lg-text-primary)] hover:opacity-85"
+              className="lg-jelly-btn inline-flex min-h-[48px] items-center justify-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-7 text-sm font-semibold text-[var(--lg-text-primary)] hover:opacity-85"
             >
               Explore Setup
             </Link>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Main Bento Footer Card */}
-        <div className="lg-squircle lg-surface-card p-6 sm:p-8 md:p-10">
-          <div className="grid gap-10 lg:grid-cols-12">
-            {/* Brand + Status + Newsletter */}
-            <div className="lg:col-span-5">
+      {/* Band 2: Full-width Directory & Brand Surface */}
+      <div className="w-full bg-[var(--lg-surface)]/55">
+        <div className="mx-auto max-w-[1600px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-12 sm:px-8 lg:px-14 lg:pb-12 lg:pt-16">
+          <div className="grid gap-10 lg:grid-cols-12 xl:gap-16">
+            {/* Brand + Tagline + Status + Newsletter */}
+            <div className="lg:col-span-4">
               <Link
                 href="/"
                 className="inline-flex min-h-[44px] items-center gap-2.5 rounded-full pr-2"
@@ -111,7 +125,11 @@ export default function SiteFooter() {
                 </span>
               </Link>
 
-              <p className="mt-3 flex w-fit items-center gap-2 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--lg-text-secondary)]">
+              <p className="mt-3 max-w-sm text-sm leading-relaxed text-[var(--lg-text-secondary)]">
+                Reel-first Instagram automation built for creators and agencies.
+              </p>
+
+              <p className="mt-4 flex w-fit items-center gap-2 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--lg-text-secondary)]">
                 <CheckCircle2
                   className="h-3.5 w-3.5 shrink-0"
                   style={{ color: "var(--lg-positive-text)" }}
@@ -120,7 +138,7 @@ export default function SiteFooter() {
                 <span>Webhooks &amp; API Operational</span>
               </p>
 
-              <form onSubmit={handleSubscribe} className="mt-6 max-w-sm">
+              <form onSubmit={handleSubscribe} className="mt-6 max-w-md">
                 <label
                   htmlFor="footer-email"
                   className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-primary)]"
@@ -160,9 +178,8 @@ export default function SiteFooter() {
               </form>
             </div>
 
-            {/* Directory: Accordion on mobile, 3-column grid on tablet/desktop */}
-            <div className="lg:col-span-7">
-              {/* Mobile collapsible sections */}
+            {/* 4-column directory on tablet/desktop, accordions on mobile */}
+            <div className="lg:col-span-8">
               <div className="divide-y divide-[var(--lg-glass-border)] border-y border-[var(--lg-glass-border)] sm:hidden">
                 {FOOTER_GROUPS.map((group, idx) => (
                   <details
@@ -190,14 +207,13 @@ export default function SiteFooter() {
                 ))}
               </div>
 
-              {/* Tablet & Desktop 3-column grid */}
-              <div className="hidden sm:grid sm:grid-cols-3 sm:gap-8">
+              <div className="hidden sm:grid sm:grid-cols-2 sm:gap-8 md:grid-cols-4">
                 {FOOTER_GROUPS.map((group) => (
                   <nav key={group.id} aria-label={group.ariaLabel}>
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--lg-text-primary)]">
                       {group.heading}
                     </h3>
-                    <ul className="mt-3 space-y-1 text-sm">
+                    <ul className="mt-4 space-y-1 text-sm">
                       {group.links.map((link) => (
                         <li key={link.label}>
                           <FooterLinkItem link={link} />
@@ -210,23 +226,40 @@ export default function SiteFooter() {
             </div>
           </div>
 
-          {/* Bottom Legal Bar */}
-          <div className="mt-8 flex flex-col gap-4 border-t border-[var(--lg-glass-border)] pt-6 text-xs text-[var(--lg-text-muted)] sm:flex-row sm:items-center sm:justify-between">
+          {/* Bottom Architectural Bar */}
+          <div className="mt-12 flex flex-col gap-4 border-t border-[var(--lg-glass-border)] pt-6 text-xs text-[var(--lg-text-muted)] sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span>&copy; {year} AutoDM Studio</span>
               <span className="rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-2.5 py-1 text-[11px] font-medium text-[var(--lg-text-secondary)]">
                 Official Meta Instagram API
               </span>
+              <span className="font-mono text-[11px] text-[var(--lg-text-muted)]">
+                Self-Hosted · Node.js + MySQL
+              </span>
             </div>
-            <a
-              href="https://github.com/Flynn-1"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="GitHub profile"
-              className="lg-jelly-btn inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)] hover:opacity-80"
-            >
-              <Github className="h-4 w-4" aria-hidden="true" />
-            </a>
+
+            <div className="flex items-center gap-2">
+              <a
+                href="https://github.com/Flynn-1"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="GitHub profile"
+                className="lg-jelly-btn inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)] hover:opacity-80"
+              >
+                <Github className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <button
+                type="button"
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="lg-jelly-btn inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] hover:opacity-80"
+              >
+                <span>Top</span>
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
