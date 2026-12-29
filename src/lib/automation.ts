@@ -106,6 +106,54 @@ export function makeShortCode(): string {
   return crypto.randomBytes(4).toString("base64url").slice(0, 6);
 }
 
+function editDistanceAtMostOne(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i += 1;
+      j += 1;
+    } else {
+      if (edits === 1) return false;
+      edits += 1;
+      if (a.length > b.length) i += 1;
+      else if (b.length > a.length) j += 1;
+      else {
+        i += 1;
+        j += 1;
+      }
+    }
+  }
+  if (i < a.length || j < b.length) edits += 1;
+  return edits <= 1;
+}
+
+export function shouldModerateComment(
+  text: string,
+  opts: {
+    moderationEnabled: boolean;
+    moderationBlockLinks: boolean;
+    moderationKeywords: string;
+  }
+): boolean {
+  if (!opts.moderationEnabled) return false;
+  const lower = text.toLowerCase();
+  if (
+    opts.moderationBlockLinks &&
+    /(https?:\/\/|www\.|\.(com|net|org|io|co|xyz|me)\b)/i.test(text)
+  ) {
+    return true;
+  }
+  const blocked = opts.moderationKeywords
+    .split(",")
+    .map((k) => k.trim().toLowerCase())
+    .filter(Boolean);
+  return blocked.some((term) => lower.includes(term));
+}
+
 export function matchesKeywords(
   text: string,
   keywordsCsv: string,
@@ -127,6 +175,19 @@ export function matchesKeywords(
 
   if (matchMode === "EXACT") {
     return keywords.some((kw) => normalizedText === kw);
+  }
+
+  if (matchMode === "FUZZY") {
+    const tokens = normalizedText
+      .split(/[^a-z0-9]+/i)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    return keywords.some(
+      (kw) =>
+        normalizedText.includes(kw) ||
+        (kw.length >= 3 &&
+          tokens.some((tok) => tok.length >= 3 && editDistanceAtMostOne(tok, kw)))
+    );
   }
 
   return keywords.some((kw) => normalizedText.includes(kw));

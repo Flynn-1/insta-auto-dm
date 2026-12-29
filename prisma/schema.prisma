@@ -50,6 +50,9 @@ model AccountBasicSettings {
   optOutEnabled        Boolean          @default(true)
   optOutKeywords       String           @default("stop, unsubscribe") @db.Text
   optOutMessage        String           @default("You've been unsubscribed from automated DMs. Send START anytime to opt back in.") @db.Text
+  moderationEnabled    Boolean          @default(false)
+  moderationBlockLinks Boolean          @default(true)
+  moderationKeywords   String           @default("crypto, whatsapp me, telegram, free money, dm for promo") @db.Text
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 }

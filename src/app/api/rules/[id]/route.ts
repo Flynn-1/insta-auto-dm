@@ -25,7 +25,7 @@ const updateRuleSchema = z.object({
   mediaId: z.string().optional(),
   mediaCaption: z.string().optional().nullable(),
   keywords: z.string().optional(),
-  matchMode: z.enum(["CONTAINS", "EXACT", "ANY"]).optional(),
+  matchMode: z.enum(["CONTAINS", "EXACT", "FUZZY", "ANY"]).optional(),
   dmMessage: z.string().min(1).max(1000).optional(),
   buttonTitle: z.string().max(20).optional().nullable(),
   buttonUrl: z.string().url().optional().or(z.literal("")).nullable(),

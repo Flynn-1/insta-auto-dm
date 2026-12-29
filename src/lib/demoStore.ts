@@ -70,7 +70,7 @@ interface DemoRule {
   mediaCaption: string | null;
   mediaThumbnail: string | null;
   keywords: string;
-  matchMode: "CONTAINS" | "EXACT" | "ANY";
+  matchMode: "CONTAINS" | "EXACT" | "FUZZY" | "ANY";
   dmMessage: string;
   buttonTitle: string | null;
   buttonUrl: string | null;
@@ -472,7 +472,7 @@ export function demoCreateRule(input: {
   mediaCaption?: string | null;
   mediaThumbnail?: string | null;
   keywords: string;
-  matchMode: "CONTAINS" | "EXACT" | "ANY";
+  matchMode: "CONTAINS" | "EXACT" | "FUZZY" | "ANY";
   dmMessage: string;
   buttonTitle?: string | null;
   buttonUrl?: string | null;
@@ -577,6 +577,10 @@ export function demoGetBasicSettings(accountId: string): BasicSettingsItem {
       optOutKeywords: "stop, unsubscribe",
       optOutMessage:
         "You've been unsubscribed from automated DMs. Send START anytime to opt back in.",
+      moderationEnabled: false,
+      moderationBlockLinks: true,
+      moderationKeywords:
+        "crypto, whatsapp me, telegram, free money, dm for promo",
     };
   }
   return s.basicSettings[accountId];
@@ -589,6 +593,9 @@ export function demoUpdateBasicSettings(
     optOutEnabled: boolean;
     optOutKeywords: string;
     optOutMessage: string;
+    moderationEnabled?: boolean;
+    moderationBlockLinks?: boolean;
+    moderationKeywords?: string;
   }
 ): BasicSettingsItem {
   const s = getState();
@@ -599,6 +606,11 @@ export function demoUpdateBasicSettings(
     optOutEnabled: patch.optOutEnabled,
     optOutKeywords: patch.optOutKeywords,
     optOutMessage: patch.optOutMessage,
+    moderationEnabled: patch.moderationEnabled ?? false,
+    moderationBlockLinks: patch.moderationBlockLinks ?? true,
+    moderationKeywords:
+      patch.moderationKeywords ??
+      "crypto, whatsapp me, telegram, free money, dm for promo",
   };
   return s.basicSettings[accountId];
 }

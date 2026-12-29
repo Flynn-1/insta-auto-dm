@@ -5,7 +5,10 @@ import {
   enqueueAndRunAutomation,
   FOLLOW_CHECK_PREFIX,
   handleFollowCheckPostback,
+  shouldModerateComment,
 } from "@/lib/automation";
+import { decryptToken } from "@/lib/crypto";
+import { hideInstagramComment } from "@/lib/instagram";
 import { upsertContact } from "@/lib/contacts";
 import { handleFlowReply } from "@/lib/flows";
 
@@ -113,6 +116,39 @@ export async function POST(request: NextRequest) {
           change.value?.from?.id
         ) {
           const recipientId = String(change.value.from.id);
+
+          // Auto-hide spam/link comments when comment moderation is enabled
+          if (change.field === "comments" && recipientId !== account.igUserId) {
+            try {
+              const basic = await prisma.accountBasicSettings.findUnique({
+                where: { accountId: account.id },
+              });
+              if (
+                basic &&
+                shouldModerateComment(change.value.text, basic)
+              ) {
+                const token = decryptToken(account.accessTokenEnc);
+                await hideInstagramComment({
+                  accessToken: token,
+                  commentId: String(change.value.id),
+                  hide: true,
+                });
+                await prisma.webhookLog.create({
+                  data: {
+                    eventType: "COMMENT_HIDDEN",
+                    summary: `Auto-hidden spam comment from @${change.value.from.username || recipientId}`,
+                    payloadJson: JSON.stringify({
+                      commentId: change.value.id,
+                      text: change.value.text,
+                    }),
+                  },
+                });
+                continue;
+              }
+            } catch (modErr) {
+              console.warn("Comment moderation warning:", modErr);
+            }
+          }
           try {
             await upsertContact({
               accountId: account.id,

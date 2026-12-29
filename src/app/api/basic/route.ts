@@ -29,6 +29,12 @@ const settingsSchema = z.object({
     .default(
       "You've been unsubscribed from automated DMs. Send START anytime to opt back in."
     ),
+  moderationEnabled: z.boolean().default(false),
+  moderationBlockLinks: z.boolean().default(true),
+  moderationKeywords: z
+    .string()
+    .max(600)
+    .default("crypto, whatsapp me, telegram, free money, dm for promo"),
 });
 
 export async function GET(request: NextRequest) {
@@ -62,6 +68,10 @@ export async function GET(request: NextRequest) {
         optOutKeywords: "stop, unsubscribe",
         optOutMessage:
           "You've been unsubscribed from automated DMs. Send START anytime to opt back in.",
+        moderationEnabled: false,
+        moderationBlockLinks: true,
+        moderationKeywords:
+          "crypto, whatsapp me, telegram, free money, dm for promo",
       },
     });
   }
@@ -80,6 +90,9 @@ export async function GET(request: NextRequest) {
       optOutEnabled: row.optOutEnabled,
       optOutKeywords: row.optOutKeywords,
       optOutMessage: row.optOutMessage,
+      moderationEnabled: row.moderationEnabled,
+      moderationBlockLinks: row.moderationBlockLinks,
+      moderationKeywords: row.moderationKeywords,
     },
   });
 }
@@ -99,8 +112,16 @@ export async function PUT(request: NextRequest) {
     );
   }
 
-  const { accountId, conversationStarters, optOutEnabled, optOutKeywords, optOutMessage } =
-    parsed.data;
+  const {
+    accountId,
+    conversationStarters,
+    optOutEnabled,
+    optOutKeywords,
+    optOutMessage,
+    moderationEnabled,
+    moderationBlockLinks,
+    moderationKeywords,
+  } = parsed.data;
 
   if (isDemoUser(user)) {
     return NextResponse.json({
@@ -109,6 +130,9 @@ export async function PUT(request: NextRequest) {
         optOutEnabled,
         optOutKeywords,
         optOutMessage,
+        moderationEnabled,
+        moderationBlockLinks,
+        moderationKeywords,
       }),
     });
   }
@@ -120,6 +144,9 @@ export async function PUT(request: NextRequest) {
       optOutEnabled,
       optOutKeywords,
       optOutMessage,
+      moderationEnabled,
+      moderationBlockLinks,
+      moderationKeywords,
     },
     create: {
       accountId,
@@ -127,6 +154,9 @@ export async function PUT(request: NextRequest) {
       optOutEnabled,
       optOutKeywords,
       optOutMessage,
+      moderationEnabled,
+      moderationBlockLinks,
+      moderationKeywords,
     },
   });
 
@@ -137,6 +167,9 @@ export async function PUT(request: NextRequest) {
       optOutEnabled: saved.optOutEnabled,
       optOutKeywords: saved.optOutKeywords,
       optOutMessage: saved.optOutMessage,
+      moderationEnabled: saved.moderationEnabled,
+      moderationBlockLinks: saved.moderationBlockLinks,
+      moderationKeywords: saved.moderationKeywords,
     },
   });
 }

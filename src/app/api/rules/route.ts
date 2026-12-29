@@ -25,7 +25,7 @@ const createRuleSchema = z.object({
   mediaCaption: z.string().optional().nullable(),
   mediaThumbnail: z.string().optional().nullable(),
   keywords: z.string().default(""),
-  matchMode: z.enum(["CONTAINS", "EXACT", "ANY"]).default("CONTAINS"),
+  matchMode: z.enum(["CONTAINS", "EXACT", "FUZZY", "ANY"]).default("CONTAINS"),
   dmMessage: z.string().min(1).max(1000),
   buttonTitle: z.string().max(20).optional().nullable(),
   buttonUrl: z.string().url().optional().or(z.literal("")).nullable(),

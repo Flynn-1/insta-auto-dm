@@ -32,7 +32,7 @@ export type TriggerType =
   | "STORY_MENTION"
   | "WELCOME"
   | "DEFAULT_FALLBACK";
-export type MatchMode = "CONTAINS" | "EXACT" | "ANY";
+export type MatchMode = "CONTAINS" | "EXACT" | "FUZZY" | "ANY";
 
 export interface CarouselCardItem {
   title: string;
@@ -53,6 +53,9 @@ export interface BasicSettingsItem {
   optOutEnabled: boolean;
   optOutKeywords: string;
   optOutMessage: string;
+  moderationEnabled?: boolean;
+  moderationBlockLinks?: boolean;
+  moderationKeywords?: string;
 }
 
 export interface AutomationRuleItem {

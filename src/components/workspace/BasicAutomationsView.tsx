@@ -8,6 +8,7 @@ import {
   MessageSquareDashed,
   MessageSquareText,
   Plus,
+  ShieldAlert,
   ShieldBan,
   Trash2,
 } from "lucide-react";
@@ -42,6 +43,11 @@ export default function BasicAutomationsView() {
   const [optOutKeywords, setOptOutKeywords] = useState("stop, unsubscribe");
   const [optOutMessage, setOptOutMessage] = useState(
     "You've been unsubscribed from automated DMs. Send START anytime to opt back in."
+  );
+  const [moderationEnabled, setModerationEnabled] = useState(false);
+  const [moderationBlockLinks, setModerationBlockLinks] = useState(true);
+  const [moderationKeywords, setModerationKeywords] = useState(
+    "crypto, whatsapp me, telegram, free money, dm for promo"
   );
 
   const [saving, setSaving] = useState(false);
@@ -91,6 +97,9 @@ export default function BasicAutomationsView() {
           setOptOutEnabled(s.optOutEnabled);
           setOptOutKeywords(s.optOutKeywords);
           setOptOutMessage(s.optOutMessage);
+          setModerationEnabled(Boolean(s.moderationEnabled));
+          setModerationBlockLinks(s.moderationBlockLinks ?? true);
+          if (s.moderationKeywords) setModerationKeywords(s.moderationKeywords);
         }
       }
     } catch {
@@ -170,6 +179,9 @@ export default function BasicAutomationsView() {
             optOutEnabled,
             optOutKeywords,
             optOutMessage,
+            moderationEnabled,
+            moderationBlockLinks,
+            moderationKeywords,
           }),
         }),
       ]);
@@ -451,6 +463,62 @@ export default function BasicAutomationsView() {
               onChange={(e) => setOptOutMessage(e.target.value)}
               className="w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-2 text-sm"
             />
+          </div>
+        </section>
+
+        {/* 5. Comment Moderation (Auto-hide spam & links) */}
+        <section className="lg-squircle-inner lg-surface-card space-y-3 p-5 lg:col-span-2">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--lg-surface-2)] text-[var(--lg-accent-text)]">
+                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-sm font-semibold">
+                  Comment Moderation (Auto-Hide Spam)
+                </h2>
+                <p className="text-xs text-[var(--lg-text-muted)]">
+                  Automatically hides spam links and blocked phrases on your
+                  Posts and Reels via Meta API.
+                </p>
+              </div>
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={moderationEnabled}
+                onChange={(e) => setModerationEnabled(e.target.checked)}
+                style={{ accentColor: "var(--lg-accent-fill)" }}
+                className="h-4 w-4 rounded"
+              />
+              {moderationEnabled ? "On" : "Off"}
+            </label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)]">
+              <input
+                type="checkbox"
+                checked={moderationBlockLinks}
+                onChange={(e) => setModerationBlockLinks(e.target.checked)}
+                style={{ accentColor: "var(--lg-accent-fill)" }}
+                className="h-4 w-4 rounded"
+              />
+              Auto-hide comments containing external links
+            </label>
+            <div>
+              <label
+                htmlFor="mod-keywords"
+                className="mb-1 block text-xs font-semibold text-[var(--lg-text-secondary)]"
+              >
+                Blocked phrases (comma-separated)
+              </label>
+              <input
+                id="mod-keywords"
+                value={moderationKeywords}
+                onChange={(e) => setModerationKeywords(e.target.value)}
+                className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs"
+              />
+            </div>
           </div>
         </section>
       </div>

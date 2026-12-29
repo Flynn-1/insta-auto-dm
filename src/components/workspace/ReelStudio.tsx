@@ -693,6 +693,7 @@ export default function ReelStudio() {
                       triggerClassName="bg-[var(--lg-surface-2)] font-normal"
                       options={[
                         { value: "CONTAINS", label: "Contains" },
+                        { value: "FUZZY", label: "Fuzzy (typo-safe)" },
                         { value: "EXACT", label: "Exact" },
                         { value: "ANY", label: "Any text" },
                       ]}

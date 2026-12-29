@@ -274,6 +274,26 @@ export async function replyToInstagramComment(opts: {
   return data;
 }
 
+export async function hideInstagramComment(opts: {
+  accessToken: string;
+  commentId: string;
+  hide?: boolean;
+}): Promise<unknown> {
+  const params = new URLSearchParams({
+    hide: String(opts.hide ?? true),
+    access_token: opts.accessToken,
+  });
+  const res = await fetch(
+    `${IG_GRAPH_BASE}/${opts.commentId}?${params.toString()}`,
+    { method: "POST" }
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(`Comment moderation failed: ${JSON.stringify(data)}`);
+  }
+  return data;
+}
+
 export async function sendInstagramPostbackButton(opts: {
   accessToken: string;
   recipientId?: string;
