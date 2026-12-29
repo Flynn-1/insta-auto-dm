@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   ChevronUp,
@@ -19,6 +20,7 @@ import TemplateGalleryModal from "./TemplateGalleryModal";
 import type { AutomationRuleItem } from "./types";
 
 export default function AutomationsView() {
+  const router = useRouter();
   const [rules, setRules] = useState<AutomationRuleItem[]>([]);
   const [search, setSearch] = useState("");
   const [triggerFilter, setTriggerFilter] = useState("ALL");
@@ -151,7 +153,18 @@ export default function AutomationsView() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setTemplatesOpen(true)}
+            onClick={() => {
+              let showModal = true;
+              try {
+                if (localStorage.getItem("autodm:showTemplatesModal") === "false") {
+                  showModal = false;
+                }
+              } catch {
+                // ignore storage errors
+              }
+              if (showModal) setTemplatesOpen(true);
+              else router.push("/dashboard/studio");
+            }}
             className="lg-prominent inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />

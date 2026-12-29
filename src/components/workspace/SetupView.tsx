@@ -4,19 +4,12 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
-  ArrowRight,
   Check,
+  CheckCircle2,
   Copy,
-  FileCode2,
   Instagram,
-  LayoutGrid,
-  Power,
   RefreshCw,
-  ScrollText,
-  Sliders,
-  Tag,
-  Trash2,
-  Webhook,
+  Search,
 } from "lucide-react";
 import type {
   AutomationRuleItem,
@@ -35,36 +28,39 @@ type SettingsTab =
 
 const SETTINGS_GROUPS: Array<{
   heading: string;
-  items: Array<{ id: SettingsTab; label: string; icon: React.ComponentType<{ className?: string }> }>;
+  items: Array<{ id: SettingsTab; label: string; isInstagram?: boolean }>;
 }> = [
   {
     heading: "Main",
     items: [
-      { id: "general", label: "General", icon: Sliders },
-      { id: "logs", label: "Logs", icon: ScrollText },
-      { id: "display", label: "Display", icon: LayoutGrid },
+      { id: "general", label: "General" },
+      { id: "logs", label: "Logs" },
+      { id: "display", label: "Display" },
     ],
   },
   {
     heading: "Channels",
-    items: [{ id: "instagram", label: "Instagram", icon: Instagram }],
+    items: [{ id: "instagram", label: "Instagram", isInstagram: true }],
   },
   {
     heading: "Automation",
     items: [
-      { id: "tags", label: "Tags", icon: Tag },
-      { id: "api", label: "API & Webhooks", icon: Webhook },
-      { id: "templates", label: "Installed Templates", icon: FileCode2 },
+      { id: "tags", label: "Tags" },
+      { id: "api", label: "API & Webhooks" },
+      { id: "templates", label: "Installed Templates" },
     ],
   },
 ];
 
 export default function SetupView({ appUrl }: { appUrl: string }) {
-  const [activeTab, setActiveTab] = useState<SettingsTab>("instagram");
+  const [activeTab, setActiveTab] = useState<SettingsTab>("general");
   const [accounts, setAccounts] = useState<IgAccount[]>([]);
   const [rules, setRules] = useState<AutomationRuleItem[]>([]);
   const [logs, setLogs] = useState<WebhookLogItem[]>([]);
-  const [tagCounts, setTagCounts] = useState<Array<{ tag: string; count: number }>>([]);
+  const [tagCounts, setTagCounts] = useState<
+    Array<{ tag: string; count: number }>
+  >([]);
+  const [tagSearch, setTagSearch] = useState("");
   const [logFilter, setLogFilter] = useState<"ALL" | "MODERATION">("ALL");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -73,7 +69,8 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
     text: string;
   } | null>(null);
 
-  // Local display preferences
+  // Wired local display preferences
+  const [showTemplateModal, setShowTemplateModal] = useState(true);
   const [showTemplateHints, setShowTemplateHints] = useState(true);
   const [defaultMode, setDefaultMode] = useState<"quick" | "flow">("quick");
   const [timeZone, setTimeZone] = useState("UTC");
@@ -114,11 +111,11 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
         setTagCounts(
           Array.from(counts.entries())
             .map(([tag, count]) => ({ tag, count }))
-            .sort((a, b) => b.count - a.count)
+            .sort((a, b) => a.tag.localeCompare(b.tag))
         );
       }
     } catch {
-      // ignore transient errors
+      // ignore transient network errors
     }
   }, []);
 
@@ -126,8 +123,10 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
     loadAll();
     try {
       setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+      const savedModal = localStorage.getItem("autodm:showTemplatesModal");
       const savedHints = localStorage.getItem("autodm:showHints");
       const savedMode = localStorage.getItem("autodm:defaultMode");
+      if (savedModal !== null) setShowTemplateModal(savedModal === "true");
       if (savedHints !== null) setShowTemplateHints(savedHints === "true");
       if (savedMode === "flow" || savedMode === "quick") {
         setDefaultMode(savedMode);
@@ -208,6 +207,17 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
     }
   };
 
+  const primaryAccount = accounts[0] || null;
+  const primaryDaysLeft = primaryAccount
+    ? Math.max(
+        0,
+        Math.round(
+          (new Date(primaryAccount.tokenExpiresAt).getTime() - Date.now()) /
+            86400000
+        )
+      )
+    : 0;
+
   const visibleLogs = useMemo(() => {
     if (logFilter === "MODERATION") {
       return logs.filter((l) => l.eventType === "COMMENT_HIDDEN");
@@ -215,26 +225,30 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
     return logs;
   }, [logs, logFilter]);
 
-  return (
-    <div className="flex min-h-screen flex-1 flex-col text-[var(--lg-text-primary)] lg:flex-row">
-      {/* ManyChat-accurate grouped Settings left sidebar */}
-      <aside
-        aria-label="Settings sections"
-        className="w-full shrink-0 border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-4 lg:w-[228px] lg:border-b-0 lg:border-r"
-      >
-        <h1 className="px-2.5 pb-3 font-display text-lg font-semibold">
-          Settings
-        </h1>
+  const filteredTags = useMemo(() => {
+    const q = tagSearch.trim().toLowerCase();
+    if (!q) return tagCounts;
+    return tagCounts.filter((t) => t.tag.toLowerCase().includes(q));
+  }, [tagCounts, tagSearch]);
 
-        <div className="flex gap-4 overflow-x-auto lg:block lg:space-y-5">
+  return (
+    <div className="min-h-screen flex-1 bg-[#1e1e1e] px-5 py-6 text-[#f3f3f3] md:px-10 md:py-7">
+      {/* Top bold Settings heading spanning cleanly above sidebar + content */}
+      <h1 className="mb-6 text-2xl font-bold tracking-tight">Settings</h1>
+
+      <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
+        {/* ManyChat-exact left secondary menu: NO background box, NO pill, green active text */}
+        <aside
+          aria-label="Settings sections"
+          className="flex gap-6 overflow-x-auto pb-2 lg:block lg:w-[208px] lg:shrink-0 lg:space-y-6 lg:overflow-visible lg:pb-0"
+        >
           {SETTINGS_GROUPS.map((group) => (
-            <div key={group.heading} className="shrink-0 space-y-1">
-              <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
+            <div key={group.heading} className="shrink-0 space-y-1.5">
+              <p className="text-[13px] font-bold text-white">
                 {group.heading}
               </p>
-              <nav className="flex gap-1 lg:block lg:space-y-0.5">
+              <nav className="flex gap-4 lg:block lg:space-y-0.5">
                 {group.items.map((item) => {
-                  const Icon = item.icon;
                   const active = activeTab === item.id;
                   return (
                     <button
@@ -242,17 +256,20 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                       type="button"
                       onClick={() => setActiveTab(item.id)}
                       aria-current={active ? "page" : undefined}
-                      className={`flex h-9 items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13px] font-medium transition lg:w-full ${
+                      className={`flex h-8 items-center gap-2 whitespace-nowrap bg-transparent text-left text-[13px] transition-colors lg:w-full ${
                         active
-                          ? "bg-[var(--lg-surface-2)] font-semibold text-[var(--lg-text-primary)]"
-                          : "text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)]/60 hover:text-[var(--lg-text-primary)]"
+                          ? "font-medium text-[#22c55e]"
+                          : "text-[#9a9a9a] hover:text-white"
                       }`}
                     >
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          active ? "text-[var(--lg-accent-text)]" : ""
-                        }`}
-                      />
+                      {item.isInstagram && (
+                        <span
+                          aria-hidden="true"
+                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white"
+                        >
+                          <Instagram className="h-2.5 w-2.5" />
+                        </span>
+                      )}
                       <span>{item.label}</span>
                     </button>
                   );
@@ -260,526 +277,528 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
               </nav>
             </div>
           ))}
-        </div>
-      </aside>
+        </aside>
 
-      {/* Main Settings Content */}
-      <div className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-5 py-6 md:px-8 md:py-8">
-        {message && (
-          <div
-            role={message.type === "err" ? "alert" : "status"}
-            className="rounded-xl px-4 py-3 text-sm font-medium"
-            style={
-              message.type === "ok"
-                ? {
-                    backgroundColor: "var(--lg-positive-bg)",
-                    color: "var(--lg-positive-text)",
-                  }
-                : {
-                    backgroundColor: "var(--lg-negative-bg)",
-                    color: "var(--lg-negative-text)",
-                  }
-            }
-          >
-            {message.text}
-          </div>
-        )}
-
-        {/* CHANNELS -> INSTAGRAM */}
-        {activeTab === "instagram" && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-2xl font-semibold tracking-tight">
-                  Instagram
-                </h2>
-                <p className="mt-1 text-sm text-[var(--lg-text-muted)]">
-                  Manage connected channels, token health, permissions, and
-                  global Instagram replies.
-                </p>
-              </div>
-              <a
-                href="/api/auth/instagram"
-                className="lg-prominent inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
-              >
-                <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
-                Connect Instagram
-              </a>
+        {/* Right Content Area */}
+        <div className="min-w-0 flex-1 space-y-5">
+          {message && (
+            <div
+              role={message.type === "err" ? "alert" : "status"}
+              className="rounded-lg px-4 py-2.5 text-xs font-medium"
+              style={
+                message.type === "ok"
+                  ? {
+                      backgroundColor: "rgba(34, 197, 94, 0.16)",
+                      color: "#4ade80",
+                    }
+                  : {
+                      backgroundColor: "rgba(240, 68, 56, 0.16)",
+                      color: "#fca5a5",
+                    }
+              }
+            >
+              {message.text}
             </div>
+          )}
 
-            <section className="rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-5">
-              <h3 className="text-sm font-semibold">Connected Channels</h3>
-              {accounts.length === 0 ? (
-                <p className="mt-3 rounded-lg bg-[var(--lg-surface-2)] p-4 text-xs text-[var(--lg-text-muted)]">
-                  No Instagram accounts connected yet. Click Connect Instagram
-                  above or enable Demo Mode.
-                </p>
-              ) : (
-                <ul className="mt-3 divide-y divide-[var(--lg-glass-border)]">
-                  {accounts.map((acc) => {
-                    const daysLeft = Math.max(
-                      0,
-                      Math.round(
-                        (new Date(acc.tokenExpiresAt).getTime() - Date.now()) /
-                          86400000
-                      )
-                    );
-                    const isBusy = busyId === acc.id;
-                    return (
-                      <li
-                        key={acc.id}
-                        className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-1 last:pb-1"
+          {/* GENERAL (Exact ManyChat 3-column horizontal rows card) */}
+          {activeTab === "general" && (
+            <SettingsCard>
+              <SettingsRow
+                label="Card URL Shortener"
+                control={
+                  <div className="flex h-10 w-full items-center justify-center rounded-md border border-white/15 bg-transparent px-3 font-mono text-xs text-white/90">
+                    {cleanUrl.replace(/^https?:\/\//, "")}/r/...
+                  </div>
+                }
+                help="If link shortening is disabled, we won't be able to provide Click-Through Rate (CTR) data for your DM buttons."
+              />
+
+              <SettingsRow
+                label="Account Time Zone"
+                control={
+                  <div className="flex h-10 w-full items-center rounded-md border border-white/15 bg-transparent px-3 text-xs text-white">
+                    {timeZone}
+                  </div>
+                }
+                help="All data, analytics, and Follow-Up delay schedules are displayed according to this timezone."
+              />
+
+              <SettingsRow
+                label="Default Builder Mode"
+                control={
+                  <div className="flex gap-2">
+                    {(["quick", "flow"] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          setDefaultMode(m);
+                          localStorage.setItem("autodm:defaultMode", m);
+                          setMessage({
+                            type: "ok",
+                            text: `Default builder set to ${m === "quick" ? "Quick Automation" : "Flow Builder"}.`,
+                          });
+                        }}
+                        className={`h-9 flex-1 rounded-md border px-3 text-xs font-semibold transition ${
+                          defaultMode === m
+                            ? "border-[#0084ff] bg-[#0084ff] text-white"
+                            : "border-white/15 bg-transparent text-white/80 hover:border-white/30"
+                        }`}
                       >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-semibold">
-                              @{acc.username}
-                              {acc.igUserId.startsWith("demo_") ? " (Demo)" : ""}
-                            </p>
-                            <span
-                              className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold"
-                              style={
-                                acc.isActive
-                                  ? {
-                                      backgroundColor: "var(--mc-live-bg)",
-                                      color: "var(--mc-live-text)",
-                                    }
-                                  : {
-                                      backgroundColor: "var(--mc-stopped-bg)",
-                                      color: "var(--mc-stopped-text)",
-                                    }
-                              }
-                            >
-                              {acc.isActive ? "ACTIVE" : "DISABLED"}
-                            </span>
-                            <span className="rounded bg-[var(--lg-surface-2)] px-2 py-0.5 font-mono text-[10px] tabular-nums text-[var(--lg-text-secondary)]">
-                              Token: {daysLeft}d left
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-                            {acc._count?.rules ?? 0} automations ·{" "}
-                            {acc._count?.dmJobs ?? 0} DM logs
-                          </p>
-                        </div>
+                        {m === "quick" ? "Quick Automation" : "Flow Builder"}
+                      </button>
+                    ))}
+                  </div>
+                }
+                help="Choose which editor opens by default when creating a new automation from scratch."
+              />
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleRefreshPermissions(acc)}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold hover:opacity-85 disabled:opacity-50"
-                          >
-                            <RefreshCw
-                              className={`h-3.5 w-3.5 ${isBusy ? "animate-spin" : ""}`}
-                            />
-                            Refresh Permissions
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleToggleAccount(acc)}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold hover:bg-[var(--lg-surface-2)] disabled:opacity-50"
-                          >
-                            <Power className="h-3.5 w-3.5" />
-                            {acc.isActive ? "Disable" : "Enable"}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleRemoveAccount(acc)}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[var(--lg-negative-text)] hover:bg-[var(--lg-negative-bg)] disabled:opacity-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Remove
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
+              <SettingsRow
+                label="Instagram Channel"
+                control={
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("instagram")}
+                    className="h-9 rounded-md bg-[#0084ff] px-4 text-xs font-semibold text-white transition hover:opacity-90"
+                  >
+                    Manage Instagram
+                  </button>
+                }
+                help="Connect your Instagram Business or Creator account, refresh permissions, or disable webhooks."
+              />
+            </SettingsCard>
+          )}
 
-            {/* ManyChat Settings -> Instagram shortcuts */}
-            <section className="rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-semibold">
-                    Default Reply, Story Mentions &amp; Conversation Starters
-                  </h3>
-                  <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-                    Configure always-on Instagram replies, opt-out keywords, and
-                    spam comment moderation.
-                  </p>
-                </div>
-                <Link
-                  href="/dashboard/basic"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold hover:opacity-85"
+          {/* INSTAGRAM (Exact ManyChat account header card + 3-column rows card) */}
+          {activeTab === "instagram" && (
+            <div className="space-y-5">
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white"
                 >
-                  Open Basic Automations
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </section>
-
-            {/* Migration warning in dark-safe amber */}
-            <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>
-                <p className="font-semibold">
-                  Migrating from ManyChat or another DM tool?
-                </p>
-                <p className="mt-1 leading-relaxed text-amber-200/85">
-                  Disconnect the previous tool and give this app conversation
-                  control in Meta Business Suite. Otherwise Follow Gate button
-                  taps can fail with &ldquo;not the thread owner&rdquo;.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* MAIN -> GENERAL */}
-        {activeTab === "general" && (
-          <div className="space-y-5">
-            <div>
-              <h2 className="font-display text-2xl font-semibold tracking-tight">
-                General
-              </h2>
-              <p className="mt-1 text-sm text-[var(--lg-text-muted)]">
-                Workspace link shortening, timezone, and core settings.
-              </p>
-            </div>
-
-            <div className="divide-y divide-[var(--lg-glass-border)] rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)]">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-                <div>
-                  <h3 className="text-sm font-semibold">Card URL Shortener</h3>
-                  <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-                    Tracked redirects run via <code className="font-mono">/r/[code]</code> to measure real Click-Through Rate (CTR).
-                  </p>
-                </div>
-                <span className="rounded-lg bg-[var(--lg-surface-2)] px-3 py-1.5 font-mono text-xs text-[var(--lg-text-primary)]">
-                  {cleanUrl}/r/...
+                  <Instagram className="h-4 w-4" />
                 </span>
+                <h2 className="text-xl font-bold">Instagram</h2>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-                <div>
-                  <h3 className="text-sm font-semibold">Account Time Zone</h3>
-                  <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-                    Used for Analytics, Follow-Up delays, and DM activity timestamps.
-                  </p>
-                </div>
-                <span className="rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-1.5 font-mono text-xs">
-                  {timeZone}
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* MAIN -> LOGS */}
-        {activeTab === "logs" && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-2xl font-semibold tracking-tight">
-                  Logs
-                </h2>
-                <p className="mt-1 text-sm text-[var(--lg-text-muted)]">
-                  Recent webhook events and automated comment moderation actions.
-                </p>
-              </div>
-              <div className="inline-flex rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-0.5 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setLogFilter("ALL")}
-                  className={`rounded-md px-3 py-1 ${
-                    logFilter === "ALL"
-                      ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                      : "text-[var(--lg-text-muted)]"
-                  }`}
-                >
-                  General
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLogFilter("MODERATION")}
-                  className={`rounded-md px-3 py-1 ${
-                    logFilter === "MODERATION"
-                      ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                      : "text-[var(--lg-text-muted)]"
-                  }`}
-                >
-                  Moderation
-                </button>
-              </div>
-            </div>
-
-            <section className="overflow-hidden rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)]">
-              {visibleLogs.length === 0 ? (
-                <p className="p-8 text-center text-sm text-[var(--lg-text-muted)]">
-                  No error or webhook logs yet.
-                </p>
-              ) : (
-                <ul className="divide-y divide-[var(--lg-glass-border)]">
-                  {visibleLogs.slice(0, 30).map((log) => (
-                    <li
-                      key={log.id}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <span className="mr-2 rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-semibold">
-                          {log.eventType}
-                        </span>
-                        <span className="text-[var(--lg-text-secondary)]">
-                          {log.summary}
-                        </span>
-                      </div>
-                      <span className="shrink-0 font-mono text-[10px] text-[var(--lg-text-muted)]">
-                        {new Date(log.createdAt).toLocaleString()}
+              {/* Connected Account Header Card */}
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/10 bg-[#141414] px-6 py-5">
+                {primaryAccount ? (
+                  <>
+                    <div className="flex items-center gap-3.5">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-sm font-bold uppercase text-[#141414]">
+                        {primaryAccount.username.slice(0, 2)}
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
-        )}
+                      <div>
+                        <p className="text-lg font-bold text-white">
+                          @{primaryAccount.username}
+                          {primaryAccount.igUserId.startsWith("demo_")
+                            ? " (Demo)"
+                            : ""}
+                        </p>
+                        <p className="text-xs text-[#9a9a9a]">
+                          {primaryAccount.isActive ? "Active" : "Disabled"} ·{" "}
+                          Token expires in {primaryDaysLeft}d ·{" "}
+                          {primaryAccount._count?.rules ?? 0} automations
+                        </p>
+                      </div>
+                    </div>
+                    <a
+                      href="/api/auth/instagram"
+                      className="inline-flex h-9 items-center rounded-md border border-white/15 bg-transparent px-4 text-xs font-semibold text-white transition hover:border-white/30"
+                    >
+                      Connect Another
+                    </a>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <p className="text-sm font-semibold">
+                        No Instagram account connected
+                      </p>
+                      <p className="text-xs text-[#9a9a9a]">
+                        Connect your Instagram Business or Creator account via
+                        official Meta OAuth.
+                      </p>
+                    </div>
+                    <a
+                      href="/api/auth/instagram"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#0084ff] px-4 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      Connect Instagram
+                    </a>
+                  </>
+                )}
+              </div>
 
-        {/* MAIN -> DISPLAY */}
-        {activeTab === "display" && (
-          <div className="space-y-5">
-            <div>
-              <h2 className="font-display text-2xl font-semibold tracking-tight">
-                Display
-              </h2>
-              <p className="mt-1 text-sm text-[var(--lg-text-muted)]">
-                Customize how your workspace opens automations and helper notes.
-              </p>
-            </div>
+              {/* 3-Column Instagram Settings Card */}
+              <SettingsCard>
+                <SettingsRow
+                  label="Default Reply"
+                  control={
+                    <div className="flex gap-2">
+                      <Link
+                        href="/dashboard/basic"
+                        className="inline-flex h-9 flex-1 items-center justify-center rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-white transition hover:border-white/30"
+                      >
+                        Create New Reply
+                      </Link>
+                      <Link
+                        href="/dashboard/automations"
+                        className="inline-flex h-9 flex-1 items-center justify-center rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-white transition hover:border-white/30"
+                      >
+                        Select Existing
+                      </Link>
+                    </div>
+                  }
+                  help="Triggered when your contact types something your automations cannot recognize, like if no keyword matched."
+                />
 
-            <div className="divide-y divide-[var(--lg-glass-border)] rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)]">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+                <SettingsRow
+                  label="Conversation Starters"
+                  control={
+                    <Link
+                      href="/dashboard/basic"
+                      className="inline-flex h-9 w-full items-center justify-center rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-white transition hover:border-white/30"
+                    >
+                      Edit
+                    </Link>
+                  }
+                  help="Up to 4 quick-tap FAQ buttons displayed inside Instagram Direct before a user types a message."
+                />
+
+                <SettingsRow
+                  label="Story Mention Reply"
+                  control={
+                    <Link
+                      href="/dashboard/basic"
+                      className="inline-flex h-9 w-full items-center justify-center rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-white transition hover:border-white/30"
+                    >
+                      Edit
+                    </Link>
+                  }
+                  help="Automatically send a thank-you DM whenever followers mention your account in their Instagram Story."
+                />
+
+                <SettingsRow
+                  label="Opt-out & Moderation"
+                  control={
+                    <Link
+                      href="/dashboard/basic"
+                      className="inline-flex h-9 w-full items-center justify-center rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-white transition hover:border-white/30"
+                    >
+                      Edit
+                    </Link>
+                  }
+                  help="Manage unsubscribe keywords and automatic hiding of spam links/phrases on Posts and Reels."
+                />
+
+                {primaryAccount && (
+                  <>
+                    <SettingsRow
+                      label="Refresh Instagram Permissions"
+                      control={
+                        <button
+                          type="button"
+                          disabled={busyId === primaryAccount.id}
+                          onClick={() => handleRefreshPermissions(primaryAccount)}
+                          className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-[#0084ff] px-3 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${
+                              busyId === primaryAccount.id ? "animate-spin" : ""
+                            }`}
+                          />
+                          Refresh Permissions
+                        </button>
+                      }
+                      help="If content stops sending or permissions drift, refresh your Instagram connection token first."
+                    />
+
+                    <SettingsRow
+                      label="Disable Instagram Channel"
+                      control={
+                        <button
+                          type="button"
+                          disabled={busyId === primaryAccount.id}
+                          onClick={() => handleToggleAccount(primaryAccount)}
+                          className="h-9 w-full rounded-md bg-[#0084ff] px-3 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                        >
+                          {primaryAccount.isActive ? "Disable" : "Enable"}
+                        </button>
+                      }
+                      help="Temporarily pause webhooks and automations without deleting your rules or contacts."
+                    />
+
+                    <SettingsRow
+                      label="Remove Instagram Account"
+                      control={
+                        <button
+                          type="button"
+                          disabled={busyId === primaryAccount.id}
+                          onClick={() => handleRemoveAccount(primaryAccount)}
+                          className="h-9 w-full rounded-md border border-white/15 bg-transparent px-3 text-xs font-semibold text-[#f87171] transition hover:border-[#f87171]/50 hover:bg-[#f87171]/10 disabled:opacity-50"
+                        >
+                          Remove
+                        </button>
+                      }
+                      help="Completely remove this Instagram account along with its automations and DM logs."
+                    />
+                  </>
+                )}
+              </SettingsCard>
+
+              <div className="flex items-start gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
-                  <h3 className="text-sm font-semibold">
-                    Default Builder Mode
-                  </h3>
-                  <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-                    Choose which editor opens when starting from scratch.
+                  <p className="font-semibold">
+                    Migrating from ManyChat or another DM tool?
+                  </p>
+                  <p className="mt-1 leading-relaxed text-amber-200/80">
+                    Disconnect the previous tool and give this app conversation
+                    control in Meta Business Suite so Follow Gate button taps
+                    don&apos;t fail.
                   </p>
                 </div>
-                <div className="inline-flex rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-0.5 text-xs font-semibold">
-                  {(["quick", "flow"] as const).map((m) => (
+              </div>
+            </div>
+          )}
+
+          {/* DISPLAY (Exact ManyChat pill toggle switches!) */}
+          {activeTab === "display" && (
+            <SettingsCard>
+              <SettingsRow
+                label="Ready-to-Go Templates"
+                control={
+                  <ToggleSwitch
+                    checked={showTemplateModal}
+                    label="Show Templates modal"
+                    onChange={(next) => {
+                      setShowTemplateModal(next);
+                      localStorage.setItem(
+                        "autodm:showTemplatesModal",
+                        String(next)
+                      );
+                    }}
+                  />
+                }
+                help='Show the "Templates" modal when creating a new Automation.'
+              />
+
+              <SettingsRow
+                label="Flow Builder notes"
+                control={
+                  <ToggleSwitch
+                    checked={showTemplateHints}
+                    label="Show canvas sticky notes"
+                    onChange={(next) => {
+                      setShowTemplateHints(next);
+                      localStorage.setItem("autodm:showHints", String(next));
+                    }}
+                  />
+                }
+                help="Display warm helper notes explaining Meta rules directly on the Flow Builder canvas."
+              />
+            </SettingsCard>
+          )}
+
+          {/* LOGS (No outer card — clean underline tabs + calm empty state) */}
+          {activeTab === "logs" && (
+            <div className="space-y-6">
+              <div className="flex gap-6 border-b border-white/10">
+                {(
+                  [
+                    { id: "ALL", label: "General" },
+                    { id: "MODERATION", label: "Comment Moderation" },
+                  ] as const
+                ).map((t) => {
+                  const active = logFilter === t.id;
+                  return (
                     <button
-                      key={m}
+                      key={t.id}
                       type="button"
-                      onClick={() => {
-                        setDefaultMode(m);
-                        localStorage.setItem("autodm:defaultMode", m);
-                        setMessage({
-                          type: "ok",
-                          text: "Display preference saved.",
-                        });
-                      }}
-                      className={`rounded-md px-3 py-1 ${
-                        defaultMode === m
-                          ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                          : "text-[var(--lg-text-muted)]"
+                      onClick={() => setLogFilter(t.id)}
+                      className={`border-b-2 pb-2.5 text-sm font-semibold transition ${
+                        active
+                          ? "border-[#0084ff] text-white"
+                          : "border-transparent text-[#9a9a9a] hover:text-white"
                       }`}
                     >
-                      {m === "quick" ? "Quick Automation" : "Flow Builder"}
+                      {t.label}
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
 
-              <label className="flex cursor-pointer items-center justify-between gap-3 p-5">
-                <div>
-                  <h3 className="text-sm font-semibold">
-                    Show Flow Builder sticky notes
-                  </h3>
-                  <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-                    Display warm helper notes explaining Meta rules on the canvas.
+              {visibleLogs.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-20 text-center">
+                  <CheckCircle2
+                    className="h-12 w-12 text-[#22c55e]/70"
+                    aria-hidden="true"
+                  />
+                  <h2 className="mt-4 text-base font-bold text-white">
+                    No error or warning logs!
+                  </h2>
+                  <p className="mt-1 max-w-sm text-xs text-[#9a9a9a]">
+                    Incoming webhook events and automated moderation logs will
+                    appear here once triggered.
                   </p>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={showTemplateHints}
-                  onChange={(e) => {
-                    setShowTemplateHints(e.target.checked);
-                    localStorage.setItem(
-                      "autodm:showHints",
-                      String(e.target.checked)
-                    );
-                  }}
-                  style={{ accentColor: "var(--lg-accent-fill)" }}
-                  className="h-4 w-4 rounded"
-                />
-              </label>
-            </div>
-          </div>
-        )}
-
-        {/* AUTOMATION -> TAGS */}
-        {activeTab === "tags" && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-2xl font-semibold tracking-tight">
-                  Tags
-                </h2>
-                <p className="mt-1 text-sm text-[var(--lg-text-muted)]">
-                  Active tags assigned across your Instagram contacts.
-                </p>
-              </div>
-              <Link
-                href="/dashboard/contacts"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold hover:bg-[var(--lg-surface-2)]"
-              >
-                Manage in Contacts
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            <section className="rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-5">
-              {tagCounts.length === 0 ? (
-                <p className="text-sm text-[var(--lg-text-muted)]">
-                  No tags created yet. Add tags on any contact inside Contacts.
-                </p>
               ) : (
-                <ul className="divide-y divide-[var(--lg-glass-border)]">
-                  {tagCounts.map(({ tag, count }) => (
-                    <li
-                      key={tag}
-                      className="flex items-center justify-between py-2.5 text-sm"
+                <div className="divide-y divide-white/10 border-t border-white/10">
+                  {visibleLogs.slice(0, 30).map((log) => (
+                    <div
+                      key={log.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
                     >
-                      <span className="font-mono text-xs font-semibold">
-                        {tag}
+                      <div className="min-w-0">
+                        <span className="mr-2 rounded bg-[#2a2a2a] px-1.5 py-0.5 font-mono text-[10px] font-semibold">
+                          {log.eventType}
+                        </span>
+                        <span className="text-white/80">{log.summary}</span>
+                      </div>
+                      <span className="font-mono text-[10px] text-[#9a9a9a]">
+                        {new Date(log.createdAt).toLocaleString()}
                       </span>
-                      <span className="font-mono text-xs tabular-nums text-[var(--lg-text-muted)]">
-                        {count} contact{count === 1 ? "" : "s"}
-                      </span>
-                    </li>
+                    </div>
                   ))}
-                </ul>
+                </div>
               )}
-            </section>
-          </div>
-        )}
-
-        {/* AUTOMATION -> API & WEBHOOKS */}
-        {activeTab === "api" && (
-          <div className="space-y-5">
-            <div>
-              <h2 className="font-display text-2xl font-semibold tracking-tight">
-                API &amp; Webhooks
-              </h2>
-              <p className="mt-1 text-sm text-[var(--lg-text-muted)]">
-                Meta OAuth callbacks, webhook endpoint, and Hostinger cron setup.
-              </p>
             </div>
+          )}
 
-            <section className="space-y-5 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-5">
-              <CopyRow
-                label="1. Meta OAuth Redirect URI"
-                value={oauthCallbackUrl}
-                copied={copiedKey === "oauth"}
-                onCopy={() => copyText("oauth", oauthCallbackUrl)}
-              />
-              <CopyRow
-                label="2. Meta Webhook Callback URL"
-                value={webhookUrl}
-                copied={copiedKey === "webhook"}
-                onCopy={() => copyText("webhook", webhookUrl)}
-              />
-              <CopyRow
-                label="3. Hostinger Cron Job (run every 1 minute)"
-                value={cronCommand}
-                copied={copiedKey === "cron"}
-                onCopy={() => copyText("cron", cronCommand)}
-              />
-            </section>
-
-            <section className="rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-5">
-              <h3 className="text-sm font-semibold">Deployment checklist</h3>
-              <ol className="mt-3 list-inside list-decimal space-y-2.5 text-xs leading-relaxed text-[var(--lg-text-secondary)]">
-                <li>
-                  Open <strong>developers.facebook.com</strong> → add{" "}
-                  <strong>Instagram API with Instagram Login</strong>.
-                </li>
-                <li>
-                  Paste the OAuth Redirect URI under{" "}
-                  <strong>Business Login for Instagram → Settings</strong> and
-                  set <code className="font-mono">INSTAGRAM_APP_ID</code> /{" "}
-                  <code className="font-mono">INSTAGRAM_APP_SECRET</code>.
-                </li>
-                <li>
-                  Subscribe webhooks to{" "}
-                  <code className="font-mono">comments</code>,{" "}
-                  <code className="font-mono">live_comments</code>,{" "}
-                  <code className="font-mono">messages</code>, and{" "}
-                  <code className="font-mono">messaging_postbacks</code>.
-                </li>
-                <li>
-                  In <strong>Hostinger hPanel</strong>: exclude{" "}
-                  <code className="font-mono">/api/*</code> from caching, run{" "}
-                  <code className="font-mono">npx prisma db push</code> over SSH,
-                  and add the 1-minute Cron Job above.
-                </li>
-              </ol>
-            </section>
-          </div>
-        )}
-
-        {/* AUTOMATION -> INSTALLED TEMPLATES */}
-        {activeTab === "templates" && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-2xl font-semibold tracking-tight">
-                  Installed Templates
-                </h2>
-                <p className="mt-1 text-sm text-[var(--lg-text-muted)]">
-                  Active and paused automations in your workspace.
-                </p>
+          {/* TAGS (Search ABOVE card + Tags header + table rows) */}
+          {activeTab === "tags" && (
+            <div className="space-y-4">
+              <div className="relative max-w-xs">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9a9a9a]" />
+                <input
+                  type="search"
+                  value={tagSearch}
+                  onChange={(e) => setTagSearch(e.target.value)}
+                  placeholder="Search by Tag name"
+                  aria-label="Search by Tag name"
+                  className="h-9 w-full rounded-md border border-white/15 bg-transparent pl-9 pr-3 text-xs text-white placeholder:text-[#737373] focus:border-[#0084ff] focus:outline-none"
+                />
               </div>
-              <Link
-                href="/dashboard/automations"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold hover:bg-[var(--lg-surface-2)]"
-              >
-                Open My Automations
-              </Link>
-            </div>
 
-            <section className="overflow-hidden rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)]">
+              <div className="overflow-hidden rounded-lg border border-white/10 bg-[#141414]">
+                <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+                  <h2 className="text-base font-bold">Tags</h2>
+                  <Link
+                    href="/dashboard/contacts"
+                    className="inline-flex h-9 items-center rounded-md bg-[#0084ff] px-4 text-xs font-semibold text-white hover:opacity-90"
+                  >
+                    Manage in Contacts
+                  </Link>
+                </div>
+
+                <div className="border-b border-white/10 px-5 py-2.5 text-xs font-semibold text-[#9a9a9a]">
+                  Name
+                </div>
+
+                {filteredTags.length === 0 ? (
+                  <p className="px-5 py-8 text-center text-xs text-[#9a9a9a]">
+                    No tags found. Add tags to contacts inside Contacts.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-white/10">
+                    {filteredTags.map(({ tag, count }) => (
+                      <li
+                        key={tag}
+                        className="flex items-center justify-between px-5 py-3 text-xs"
+                      >
+                        <span className="font-medium text-white">{tag}</span>
+                        <span className="font-mono text-[11px] tabular-nums text-[#9a9a9a]">
+                          {count} contact{count === 1 ? "" : "s"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* API & WEBHOOKS (3-column rows card) */}
+          {activeTab === "api" && (
+            <SettingsCard>
+              <SettingsRow
+                label="Meta OAuth Redirect URI"
+                control={
+                  <CopyControl
+                    value={oauthCallbackUrl}
+                    copied={copiedKey === "oauth"}
+                    onCopy={() => copyText("oauth", oauthCallbackUrl)}
+                  />
+                }
+                help="Paste under Business Login for Instagram → Settings in developers.facebook.com."
+              />
+              <SettingsRow
+                label="Meta Webhook Callback URL"
+                control={
+                  <CopyControl
+                    value={webhookUrl}
+                    copied={copiedKey === "webhook"}
+                    onCopy={() => copyText("webhook", webhookUrl)}
+                  />
+                }
+                help="Subscribe to comments, live_comments, messages, and messaging_postbacks."
+              />
+              <SettingsRow
+                label="Hostinger Cron Job"
+                control={
+                  <CopyControl
+                    value={cronCommand}
+                    copied={copiedKey === "cron"}
+                    onCopy={() => copyText("cron", cronCommand)}
+                  />
+                }
+                help="Run every 1 minute in Hostinger hPanel to process queued DMs and 23h follow-ups."
+              />
+            </SettingsCard>
+          )}
+
+          {/* INSTALLED TEMPLATES */}
+          {activeTab === "templates" && (
+            <div className="overflow-hidden rounded-lg border border-white/10 bg-[#141414]">
+              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+                <h2 className="text-base font-bold">Installed Templates</h2>
+                <Link
+                  href="/dashboard/automations"
+                  className="inline-flex h-8 items-center rounded-md border border-white/15 px-3 text-xs font-semibold text-white hover:border-white/30"
+                >
+                  Open My Automations
+                </Link>
+              </div>
               {rules.length === 0 ? (
-                <p className="p-8 text-center text-sm text-[var(--lg-text-muted)]">
+                <p className="px-5 py-10 text-center text-xs text-[#9a9a9a]">
                   No automations installed yet.
                 </p>
               ) : (
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 text-[11px] font-semibold text-[var(--lg-text-muted)]">
-                      <th className="px-4 py-2.5">Name</th>
+                    <tr className="border-b border-white/10 text-[11px] font-semibold text-[#9a9a9a]">
+                      <th className="px-5 py-2.5">Name</th>
                       <th className="px-4 py-2.5">Trigger</th>
                       <th className="px-4 py-2.5">Status</th>
-                      <th className="px-4 py-2.5 text-right">Runs</th>
+                      <th className="px-5 py-2.5 text-right">Runs</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--lg-glass-border)]">
+                  <tbody className="divide-y divide-white/10">
                     {rules.map((r) => (
                       <tr key={r.id}>
-                        <td className="px-4 py-3 font-semibold">
+                        <td className="px-5 py-3 font-semibold text-white">
                           <Link
                             href={`/dashboard/studio?edit=${encodeURIComponent(r.id)}`}
-                            className="hover:text-[var(--lg-accent-text)]"
+                            className="hover:text-[#4da6ff]"
                           >
                             {r.name}
                           </Link>
                         </td>
-                        <td className="px-4 py-3 font-mono text-[11px] text-[var(--lg-text-muted)]">
+                        <td className="px-4 py-3 font-mono text-[11px] text-[#9a9a9a]">
                           {r.triggerType}
                         </td>
                         <td className="px-4 py-3">
@@ -787,20 +806,17 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                             className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold"
                             style={
                               r.isActive
-                                ? {
-                                    backgroundColor: "var(--mc-live-bg)",
-                                    color: "var(--mc-live-text)",
-                                  }
+                                ? { backgroundColor: "#f04438", color: "#fff" }
                                 : {
-                                    backgroundColor: "var(--mc-stopped-bg)",
-                                    color: "var(--mc-stopped-text)",
+                                    backgroundColor: "#3a3a3a",
+                                    color: "#c7c7c7",
                                   }
                             }
                           >
                             {r.isActive ? "LIVE" : "STOPPED"}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums">
+                        <td className="px-5 py-3 text-right font-mono tabular-nums text-white/80">
                           {r.triggerCount}
                         </td>
                       </tr>
@@ -808,55 +824,109 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                   </tbody>
                 </table>
               )}
-            </section>
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-function CopyRow({
+function SettingsCard({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="divide-y divide-white/10 overflow-hidden rounded-lg border border-white/10 bg-[#141414]">
+      {children}
+    </div>
+  );
+}
+
+function SettingsRow({
   label,
+  control,
+  help,
+}: {
+  label: string;
+  control: React.ReactNode;
+  help: string;
+}) {
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 px-6 py-5 md:grid-cols-12 md:items-center md:gap-6">
+      <div className="text-[13px] font-bold text-white md:col-span-3">
+        {label}
+      </div>
+      <div className="min-w-0 md:col-span-4">{control}</div>
+      <p className="text-xs leading-relaxed text-[#9a9a9a] md:col-span-5">
+        {help}
+      </p>
+    </div>
+  );
+}
+
+function ToggleSwitch({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  label: string;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex items-center gap-3 text-left text-xs font-medium text-white"
+    >
+      <span
+        className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
+          checked ? "bg-[#0084ff]" : "bg-[#525252]"
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+            checked ? "translate-x-4" : "translate-x-0.5"
+          }`}
+        />
+      </span>
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function CopyControl({
   value,
   copied,
   onCopy,
 }: {
-  label: string;
   value: string;
   copied: boolean;
   onCopy: () => void;
 }) {
   return (
-    <div>
-      <p className="mb-1.5 text-xs font-semibold text-[var(--lg-text-primary)]">
-        {label}
-      </p>
-      <div className="flex items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-2">
-        <code className="font-mono-code min-w-0 flex-1 overflow-x-auto text-xs text-[var(--lg-text-primary)]">
-          {value}
-        </code>
-        <button
-          type="button"
-          onClick={onCopy}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
-        >
-          {copied ? (
-            <>
-              <Check
-                className="h-3.5 w-3.5"
-                style={{ color: "var(--lg-positive-text)" }}
-              />
-              Copied
-            </>
-          ) : (
-            <>
-              <Copy className="h-3.5 w-3.5" />
-              Copy
-            </>
-          )}
-        </button>
-      </div>
+    <div className="flex items-center gap-2 rounded-md border border-white/15 bg-transparent px-3 py-1.5">
+      <code className="min-w-0 flex-1 overflow-x-auto font-mono text-[11px] text-white/90">
+        {value}
+      </code>
+      <button
+        type="button"
+        onClick={onCopy}
+        aria-label="Copy value"
+        className="inline-flex h-7 shrink-0 items-center gap-1 rounded px-2 text-[11px] font-semibold text-[#4da6ff] hover:bg-white/10"
+      >
+        {copied ? (
+          <>
+            <Check className="h-3.5 w-3.5 text-[#4ade80]" />
+            Copied
+          </>
+        ) : (
+          <>
+            <Copy className="h-3.5 w-3.5" />
+            Copy
+          </>
+        )}
+      </button>
     </div>
   );
 }

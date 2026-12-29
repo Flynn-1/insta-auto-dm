@@ -95,10 +95,10 @@ export default function WorkspaceShell({
     pathname.startsWith("/dashboard/sequences");
 
   useEffect(() => {
-    if (isStudioRoute) {
+    if (isStudioRoute || isSettingsRoute) {
       setCollapsed(true);
     }
-  }, [isStudioRoute]);
+  }, [isStudioRoute, isSettingsRoute]);
 
   const isRouteActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
