@@ -21,6 +21,8 @@ export interface AutomationTemplate {
   id: string;
   title: string;
   description: string;
+  businessValue?: string;
+  howItWorks?: string;
   badges?: TemplateBadge[];
   recommended?: boolean;
   mode: "quick" | "flow";
@@ -283,6 +285,10 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     title: "Follow first, then freebie",
     description:
       "Wanna freebie? Gotta follow first. Reward the fans, not the lurkers.",
+    businessValue:
+      "Turn viral Reel comments into loyal followers instead of one-time link clickers.",
+    howItWorks:
+      "Works across ALL your Reels. When someone comments your keyword, we ask them to follow and check their follow status before delivering the freebie.",
     mode: "flow",
     goals: ["GROW_FOLLOWERS"],
     triggerBucket: "COMMENT",
@@ -290,7 +296,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     folder: "Growth",
     triggerType: "COMMENT",
     matchMode: "CONTAINS",
-    keywords: "freebie, kit, template",
+    keywords: "freebie, guide, kit",
     publicReplyEnabled: true,
     publicReplies: [
       "Check your DMs to unlock it!",
@@ -299,8 +305,8 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     ],
     requireFollow: true,
     followPromptMessage:
-      "Hey {username}! Please follow our page first to unlock the freebie, then tap below.",
-    followButtonLabel: "Yes, I followed!",
+      "Hey {username}! This freebie is exclusive to my followers — follow my account and tap below so I can DM it right over!",
+    followButtonLabel: "Following you!",
     notFollowingMessage:
       "Looks like you haven't followed yet! Tap Follow on our profile and press confirm again.",
     dmMessage:
@@ -312,26 +318,34 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     id: "grow-email-list",
     title: "Grow your email list",
     description: "Collect emails on Instagram with a freebie offer",
+    businessValue:
+      "You don't own your Instagram follower list — you do own your email list. Build a direct channel you always control.",
+    howItWorks:
+      "Hook followers with a freebie via Story reply or DM and ask for their email right inside the chat. Emails sent in DMs are automatically captured into Contacts.",
     mode: "flow",
     goals: ["DRIVE_TRAFFIC"],
     triggerBucket: "DM",
     name: "Grow your email list",
     folder: "Leads",
-    triggerType: "DM",
+    triggerType: "STORY_REPLY",
     matchMode: "CONTAINS",
-    keywords: "email, newsletter, freebie",
+    keywords: "ebook, email, freebie",
     publicReplyEnabled: false,
     requireFollow: false,
     dmMessage:
-      "Hey {username}! Reply with your email address below and I'll send the freebie straight to your inbox:",
-    buttonTitle: "Or Sign Up Here",
-    buttonUrl: "https://cylrc.com/newsletter",
+      "Hi {username}! Glad you're interested in the freebie. Want it delivered to your email? Reply with your email address below — or grab it here on IG:",
+    buttonTitle: "Here on IG",
+    buttonUrl: "https://cylrc.com/ebook",
   },
   {
     id: "run-giveaway",
     title: "Run a giveaway",
     description:
       "Run a giveaway to grow Instagram followers. Want your IG comment section to look like a Black Friday line? Run a giveaway. People love free stuff, and they’ll happily engage with your content to get it",
+    businessValue:
+      "Supercharge comment volume and follower growth during product launches or seasonal promos.",
+    howItWorks:
+      "Post a Reel with your giveaway item and ask people to comment to enter. We verify they follow you first, record their entry in Contacts, and send confirmation automatically.",
     mode: "flow",
     goals: ["GROW_FOLLOWERS", "ENGAGE_AUDIENCE"],
     triggerBucket: "COMMENT",
@@ -348,12 +362,12 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     ],
     requireFollow: true,
     followPromptMessage:
-      "To lock in your entry, {username}, follow our page first and tap Confirm Entry below!",
-    followButtonLabel: "Confirm Entry",
+      "Hey {username}! Ready to enter our giveaway? Follow our account first, then hit the button below!",
+    followButtonLabel: "Let's go!",
     notFollowingMessage:
-      "Tap Follow first so your entry counts, then hit Confirm Entry again!",
+      "Tap Follow first so your entry counts, then hit the button again!",
     dmMessage:
-      "You're officially entered, {username}! Winner will be announced soon:",
+      "You're officially entered, {username}! Good luck — winner will be announced soon:",
     buttonTitle: "Giveaway Rules",
     buttonUrl: "https://cylrc.com/giveaway",
   },
@@ -406,26 +420,29 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     title: "Opening DM + Follow-up",
     description:
       "Send your link, then a reminder 23 hours later if they haven’t clicked it.",
+    businessValue:
+      "Boost link click-through rate with a polite nudge inside Meta's 24-hour messaging window.",
+    howItWorks:
+      "User comments your keyword → receives an Opening DM with a button → tapping delivers your link → sends a follow-up reminder 23 hours later.",
     mode: "flow",
     goals: ["DRIVE_TRAFFIC"],
     triggerBucket: "DM",
     name: "Opening DM + Follow-up",
     folder: "Lead Magnets",
-    triggerType: "DM",
+    triggerType: "COMMENT",
     matchMode: "CONTAINS",
-    keywords: "guide, link, send",
-    publicReplyEnabled: false,
+    keywords: "keyword, guide, link",
+    publicReplyEnabled: true,
+    publicReplies: DEFAULT_REPLIES,
     requireFollow: false,
-    followPromptMessage:
-      "Hey {username}! Ready for the link? Tap below and I'll send it over.",
-    followButtonLabel: "Yes, send it!",
-    dmMessage: "Here is the link you asked for, {username}:",
-    buttonTitle: "Open Link",
+    followPromptMessage: "Thanks for your comment! Want the link?",
+    followButtonLabel: "Send me the link",
+    dmMessage: "Here you go!",
+    buttonTitle: "Get the link",
     buttonUrl: "https://cylrc.com/guide",
     followUpEnabled: true,
     followUpDelayHours: 23,
-    followUpMessage:
-      "Hey {username}, just checking in — did you get a chance to check out the link above?",
+    followUpMessage: "Just a quick reminder! Grab your link above anytime.",
   },
   {
     id: "recognize-questions-ai",
@@ -452,6 +469,10 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     title: "Solo DM",
     description:
       "Send your link in one DM as soon as someone comments on the post.",
+    businessValue:
+      "Fastest 1-step delivery when you want zero friction between comment and link click.",
+    howItWorks:
+      "User comments your keyword on a post or Reel and immediately gets one Private Reply DM with your link button.",
     mode: "flow",
     goals: ["DRIVE_TRAFFIC"],
     triggerBucket: "DM",
@@ -459,12 +480,12 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     folder: "Lead Magnets",
     triggerType: "COMMENT",
     matchMode: "CONTAINS",
-    keywords: "link, drop",
+    keywords: "keyword, link, drop",
     publicReplyEnabled: true,
     publicReplies: DEFAULT_REPLIES,
     requireFollow: false,
-    dmMessage: "Here's your link, {username}:",
-    buttonTitle: "Open Link",
+    dmMessage: "Hey! Here's the link you asked for!",
+    buttonTitle: "Get the link",
     buttonUrl: "https://cylrc.com",
   },
   {
@@ -472,21 +493,26 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     title: "Opening DM",
     description:
       "Start the conversation first, then send your link once they reply.",
+    businessValue:
+      "Higher engagement and unlocks Meta's full 24-hour DM window once the user taps your opening button.",
+    howItWorks:
+      "User comments your keyword → receives an Opening Private Reply asking them to tap Send me the link → unlocks your 2nd DM with the link.",
     mode: "flow",
     goals: ["ENGAGE_AUDIENCE"],
     triggerBucket: "DM",
     name: "Opening DM",
     folder: "Lead Magnets",
-    triggerType: "DM",
+    triggerType: "COMMENT",
     matchMode: "CONTAINS",
-    keywords: "info, yes, hi",
-    publicReplyEnabled: false,
+    keywords: "keyword, info, yes",
+    publicReplyEnabled: true,
+    publicReplies: DEFAULT_REPLIES,
     requireFollow: false,
     followPromptMessage:
-      "Hey {username}! Thanks for reaching out — want me to send the link?",
-    followButtonLabel: "Yes please!",
-    dmMessage: "Awesome! Here are all the details you asked for:",
-    buttonTitle: "View Details",
+      "Thanks for your comment! Want the link? Tap below and I'll send it.",
+    followButtonLabel: "Send me the link",
+    dmMessage: "Here you go!",
+    buttonTitle: "Get the link",
     buttonUrl: "https://cylrc.com/details",
   },
   {
@@ -649,6 +675,10 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     title: "Qualify with a quiz",
     description:
       "People love to talk about themselves. So, let ‘em. Quiz ‘em, tag ‘em, and send the right offer at the right time.",
+    businessValue:
+      "Segment new followers automatically and route beginners vs pros to the right offer.",
+    howItWorks:
+      "Someone sends your keyword → receives a quick question with clickable choices → tap routes them directly to the best matching resource.",
     mode: "flow",
     goals: ["ENGAGE_AUDIENCE", "DRIVE_TRAFFIC"],
     triggerBucket: "DM",
@@ -659,11 +689,10 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     keywords: "quiz, start, recommend",
     publicReplyEnabled: false,
     requireFollow: false,
-    dmMessage:
-      "Let's find the best fit for you, {username}! Pick an option below:",
-    buttonTitle: "Option A: Beginner",
+    dmMessage: "Hey! Which of these best describes you?",
+    buttonTitle: "New to content",
     buttonUrl: "https://cylrc.com/starter",
-    button2Title: "Option B: Pro",
+    button2Title: "Already a pro",
     button2Url: "https://cylrc.com/pro",
   },
   {
