@@ -16,15 +16,15 @@ export default function AutomationSidebar() {
 
   return (
     <>
-      {/* Desktop vertical secondary sidebar (ManyChat /cms pattern) */}
+      {/* Floating Liquid Glass secondary sidebar (desktop) */}
       <aside
         aria-label="Automation sections"
-        className="hidden w-[204px] shrink-0 border-r border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-3 lg:block"
+        className="lg-clear-glass lg-squircle hidden lg:sticky lg:top-3 lg:my-3 lg:mr-1 lg:block lg:h-[calc(100vh-24px)] lg:w-[212px] lg:shrink-0 lg:p-3.5"
       >
-        <p className="mb-2.5 px-2.5 text-xs font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
+        <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
           Automation
         </p>
-        <nav className="space-y-0.5">
+        <nav className="space-y-1">
           {AUTOMATION_SUBNAV.map((item) => {
             const Icon = item.icon;
             const active = pathname.startsWith(item.href);
@@ -33,10 +33,10 @@ export default function AutomationSidebar() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors ${
+                className={`lg-jelly-btn flex min-h-[42px] items-center gap-3 rounded-full px-3.5 text-[13px] transition-colors ${
                   active
-                    ? "bg-[var(--lg-surface-2)] font-semibold text-[var(--lg-text-primary)]"
-                    : "text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)]/60 hover:text-[var(--lg-text-primary)]"
+                    ? "lg-liquid-pill font-semibold text-[var(--lg-front-btn-text)]"
+                    : "font-medium text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)]/60 hover:text-[var(--lg-text-primary)]"
                 }`}
               >
                 <Icon
@@ -55,7 +55,7 @@ export default function AutomationSidebar() {
       {/* Tablet/mobile horizontal strip */}
       <nav
         aria-label="Automation sections"
-        className="flex gap-1 overflow-x-auto border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 py-2 lg:hidden"
+        className="flex gap-1.5 overflow-x-auto border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 py-2 lg:hidden"
       >
         {AUTOMATION_SUBNAV.map((item) => {
           const Icon = item.icon;
@@ -65,10 +65,10 @@ export default function AutomationSidebar() {
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`lg-jelly-btn inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 active
-                  ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                  : "text-[var(--lg-text-muted)]"
+                  ? "lg-liquid-pill text-[var(--lg-front-btn-text)]"
+                  : "text-[var(--lg-text-secondary)]"
               }`}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
