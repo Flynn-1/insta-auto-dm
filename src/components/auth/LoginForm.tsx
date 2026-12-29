@@ -93,12 +93,12 @@ export default function LoginForm() {
   const errorId = "auth-form-error";
 
   return (
-    <div className="hairline card-shadow rounded-2xl bg-surface p-6 sm:p-8">
+    <div className="lg-squircle lg-surface-card p-6 sm:p-8">
       <div className="mb-6">
-        <h2 className="heading-balance font-display text-3xl font-semibold leading-tight tracking-[-0.02em] text-ink">
+        <h2 className="heading-balance font-display text-3xl font-semibold leading-tight tracking-[-0.02em] text-[var(--lg-text-primary)]">
           {mode === "login" ? "Sign in to Studio" : "Create your studio"}
         </h2>
-        <p className="mt-1.5 text-sm text-muted">
+        <p className="mt-1.5 text-sm text-[var(--lg-text-secondary)]">
           {mode === "login"
             ? "Access your Reels, flows, and live DM activity."
             : "Set up an owner account for your self-hosted dashboard."}
@@ -122,7 +122,7 @@ export default function LoginForm() {
         <div
           id={errorId}
           role="alert"
-          className="mb-5 flex items-start gap-2.5 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-3 text-sm text-[#991B1B]"
+          className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#FECACA] bg-[var(--lg-negative-bg)] px-3.5 py-3 text-sm text-[var(--lg-negative-text)]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
@@ -134,7 +134,7 @@ export default function LoginForm() {
           <div>
             <label
               htmlFor="auth-name"
-              className="mb-1.5 block text-sm font-medium text-ink"
+              className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
             >
               Full name
             </label>
@@ -149,7 +149,7 @@ export default function LoginForm() {
               aria-invalid={Boolean(error && !name.trim())}
               aria-describedby={error ? errorId : undefined}
               placeholder="Smit Mandaliya"
-              className="hairline h-11 w-full rounded-[10px] bg-surface px-3.5 text-sm text-ink placeholder:text-stone-400 focus:border-cobalt"
+              className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
             />
           </div>
         )}
@@ -157,7 +157,7 @@ export default function LoginForm() {
         <div>
           <label
             htmlFor="auth-email"
-            className="mb-1.5 block text-sm font-medium text-ink"
+            className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
           >
             Email address
           </label>
@@ -174,14 +174,14 @@ export default function LoginForm() {
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
             placeholder="you@yourdomain.com"
-            className="hairline h-11 w-full rounded-[10px] bg-surface px-3.5 text-sm text-ink placeholder:text-stone-400 focus:border-cobalt"
+            className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
           />
         </div>
 
         <div>
           <label
             htmlFor="auth-password"
-            className="mb-1.5 block text-sm font-medium text-ink"
+            className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
           >
             Password
           </label>
@@ -202,13 +202,13 @@ export default function LoginForm() {
               placeholder={
                 mode === "login" ? "Enter your password" : "Minimum 8 characters"
               }
-              className="hairline h-11 w-full rounded-[10px] bg-surface pl-3.5 pr-12 text-sm text-ink placeholder:text-stone-400 focus:border-cobalt"
+              className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] pl-3.5 pr-12 text-sm text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[10px] text-muted transition hover:text-ink"
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-[var(--lg-text-muted)] transition-opacity hover:opacity-75"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -218,7 +218,7 @@ export default function LoginForm() {
             </button>
           </div>
           {mode === "register" && (
-            <p className="mt-1.5 text-xs text-muted">
+            <p className="mt-1.5 text-xs text-[var(--lg-text-muted)]">
               At least 8 characters. Hashed with scrypt before saving.
             </p>
           )}
@@ -227,7 +227,7 @@ export default function LoginForm() {
         <button
           type="submit"
           disabled={submitting || enteringDemo}
-          className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-cobalt px-5 text-sm font-semibold text-white transition hover:bg-cobalt-hover active:scale-[0.98] disabled:opacity-60"
+          className="lg-prominent mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-semibold disabled:opacity-60"
         >
           {submitting ? (
             <>
@@ -243,17 +243,17 @@ export default function LoginForm() {
         </button>
       </form>
 
-      <div className="my-5 flex items-center gap-3 text-xs text-muted">
-        <span className="h-px flex-1 bg-black/[0.09]" aria-hidden="true" />
+      <div className="my-5 flex items-center gap-3 text-xs text-[var(--lg-text-muted)]">
+        <span className="h-px flex-1 bg-[var(--lg-glass-border)]" aria-hidden="true" />
         <span>or</span>
-        <span className="h-px flex-1 bg-black/[0.09]" aria-hidden="true" />
+        <span className="h-px flex-1 bg-[var(--lg-glass-border)]" aria-hidden="true" />
       </div>
 
       <button
         type="button"
         onClick={handleDemoMode}
         disabled={enteringDemo || submitting}
-        className="hairline inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-rail px-4 text-sm font-semibold text-ink transition hover:bg-surface-hover active:scale-[0.98] disabled:opacity-60"
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-sm font-semibold text-[var(--lg-text-primary)] transition-opacity hover:opacity-85 disabled:opacity-60"
       >
         {enteringDemo ? (
           <>
@@ -262,12 +262,15 @@ export default function LoginForm() {
           </>
         ) : (
           <>
-            <Sparkles className="h-4 w-4 text-cobalt" aria-hidden="true" />
+            <Sparkles
+              className="h-4 w-4 text-[var(--lg-accent-text)]"
+              aria-hidden="true"
+            />
             Continue in Demo Mode
           </>
         )}
       </button>
-      <p className="mt-2 text-center text-xs text-muted">
+      <p className="mt-2 text-center text-xs text-[var(--lg-text-muted)]">
         Explore sample Reels, rules, and simulator without MySQL.
       </p>
     </div>

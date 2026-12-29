@@ -65,24 +65,31 @@ export default function JellyTabs<T extends string | number>({
     return () => observer.disconnect();
   }, [items, value]);
 
-  const pillColor =
+  const pillClass =
     variant === "cobalt"
-      ? "bg-cobalt shadow-sm"
+      ? "bg-[var(--lg-accent-fill)] shadow-sm"
       : variant === "ink"
-        ? "bg-ink shadow-sm"
-        : "bg-surface shadow-sm";
+        ? "bg-[var(--lg-text-primary)] shadow-sm"
+        : "bg-[var(--lg-surface)] shadow-sm";
 
-  const activeText =
-    variant === "cobalt" || variant === "ink" ? "text-white" : "text-ink";
+  const activeTextClass =
+    variant === "cobalt"
+      ? "text-white"
+      : variant === "ink"
+        ? "text-[var(--lg-surface)]"
+        : "text-[var(--lg-text-primary)]";
 
-  const heightClass = size === "sm" ? "min-h-[40px] px-3 text-xs" : "min-h-[44px] px-3.5 text-sm";
+  const heightClass =
+    size === "sm"
+      ? "min-h-[38px] px-3 text-xs"
+      : "min-h-[44px] px-3.5 text-sm";
 
   return (
     <div
       ref={containerRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`relative rounded-xl bg-rail p-1 ${
+      className={`relative rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-1 ${
         fullWidth ? "grid" : "inline-flex flex-wrap gap-0.5"
       } ${className}`}
       style={
@@ -103,7 +110,7 @@ export default function JellyTabs<T extends string | number>({
         >
           <span
             key={bounceKey}
-            className={`block h-full w-full rounded-lg ${pillColor} ${
+            className={`block h-full w-full rounded-lg ${pillClass} ${
               bounceKey > 0 ? "jelly-pill-squish" : ""
             }`}
           />
@@ -123,7 +130,9 @@ export default function JellyTabs<T extends string | number>({
             aria-selected={active}
             onClick={() => onChange(item.value)}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-semibold transition-colors ${heightClass} ${
-              active ? activeText : "text-muted hover:text-ink"
+              active
+                ? activeTextClass
+                : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
             }`}
           >
             {item.label}

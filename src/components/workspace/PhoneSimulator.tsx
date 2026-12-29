@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Film, Link2, Loader2, MessageCircle, Send } from "lucide-react";
+import {
+  CheckCircle2,
+  Film,
+  Link2,
+  Loader2,
+  MessageCircle,
+  Send,
+} from "lucide-react";
 import JellyTabs from "@/components/ui/JellyTabs";
 import type { MatchMode, TriggerType } from "./types";
 
@@ -83,62 +90,92 @@ export default function PhoneSimulator({
   return (
     <section
       aria-label="Interactive phone preview"
-      className="hairline card-shadow rounded-[24px] bg-surface p-3"
+      className="lg-squircle-inner lg-surface-card overflow-hidden"
     >
-      <div className="overflow-hidden rounded-[14px] bg-canvas">
-        <div className="border-b border-black/[0.08] bg-rail/60 p-1.5">
-          <JellyTabs<"reel" | "dm">
-            ariaLabel="Simulator view"
-            value={view}
-            onChange={setView}
-            fullWidth
-            size="sm"
-            variant="light"
-            items={[
-              {
-                value: "reel",
-                label: (
-                  <>
-                    <Film className="h-3.5 w-3.5" aria-hidden="true" />
-                    {triggerType === "COMMENT"
-                      ? "Reel & comments"
-                      : triggerType === "STORY_REPLY"
-                        ? "Story reply"
-                        : "Incoming DM"}
-                  </>
-                ),
-              },
-              {
-                value: "dm",
-                label: (
-                  <>
-                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    DM inbox
-                    {latestMatch && (
-                      <span
-                        className="h-2 w-2 rounded-full bg-mint"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </>
-                ),
-              },
-            ]}
-          />
+      {/* Clean iOS-style top switcher */}
+      <div className="border-b border-[var(--lg-glass-border)] p-3">
+        <JellyTabs<"reel" | "dm">
+          ariaLabel="Simulator view"
+          value={view}
+          onChange={setView}
+          fullWidth
+          size="sm"
+          variant="light"
+          items={[
+            {
+              value: "reel",
+              label: (
+                <>
+                  <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                  {triggerType === "COMMENT"
+                    ? "Reel & comments"
+                    : triggerType === "STORY_REPLY"
+                      ? "Story reply"
+                      : "Incoming DM"}
+                </>
+              ),
+            },
+            {
+              value: "dm",
+              label: (
+                <>
+                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  DM inbox
+                  {latestMatch && (
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: "var(--lg-positive-text)" }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </>
+              ),
+            },
+          ]}
+        />
+      </div>
+
+      {/* Chat / comment canvas */}
+      <div className="space-y-4 p-4">
+        {/* Account header */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--lg-accent-fill)] text-xs font-semibold uppercase text-white"
+            >
+              {username.slice(0, 1)}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-[var(--lg-text-primary)]">
+                @{username}
+              </p>
+              <p className="truncate text-xs text-[var(--lg-text-muted)]">
+                {view === "reel" ? triggerType : "Automated reply"}
+              </p>
+            </div>
+          </div>
+
+          <span
+            className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+            style={{
+              backgroundColor: "var(--lg-positive-bg)",
+              color: "var(--lg-positive-text)",
+            }}
+          >
+            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+            {view === "dm" ? latestMatch?.status || "Preview" : "Ready"}
+          </span>
         </div>
 
         {view === "reel" ? (
-          <div className="space-y-3.5 p-4">
-            <div className="rounded-xl bg-ink p-4 text-canvas">
-              <div className="flex items-center justify-between text-[11px] text-stone-300">
-                <span className="font-semibold text-canvas">@{username}</span>
-                <span className="font-mono uppercase">{triggerType}</span>
-              </div>
-              <p className="mt-5 font-display text-base font-semibold leading-snug">
+          <>
+            <div className="rounded-2xl bg-[var(--lg-surface-2)] p-4">
+              <p className="text-sm font-semibold leading-snug text-[var(--lg-text-primary)]">
                 {mediaCaption || "All Instagram Posts & Reels"}
               </p>
-              <p className="mt-2 text-xs text-stone-400">
-                Trigger:{" "}
+              <p className="mt-1.5 font-mono text-[11px] text-[var(--lg-text-muted)]">
+                trigger:{" "}
                 {matchMode === "ANY"
                   ? "any text"
                   : `${matchMode.toLowerCase()} "${keywords || "link"}"`}
@@ -147,29 +184,32 @@ export default function PhoneSimulator({
 
             <div className="space-y-2.5 text-xs" aria-live="polite">
               {entries.length === 0 ? (
-                <p className="rounded-lg bg-rail/70 px-3 py-2.5 text-muted">
+                <p className="px-1 text-[var(--lg-text-muted)]">
                   {canSimulateLive
-                    ? "Type a comment below to run a real database test against your saved rules."
+                    ? "Type a comment below to run a live test against your saved rules."
                     : "Save a rule or add a Demo Account to run live database tests."}
                 </p>
               ) : (
                 entries.map((entry) => (
-                  <div key={entry.id} className="space-y-1">
-                    <p className="text-ink">
+                  <div
+                    key={entry.id}
+                    className="space-y-1.5 rounded-xl border border-[var(--lg-glass-border)] p-3"
+                  >
+                    <p className="text-[var(--lg-text-primary)]">
                       <span className="font-semibold">@test_follower</span>{" "}
                       {entry.text}
                     </p>
                     {entry.matched ? (
-                      <p className="pl-3 text-muted">
-                        <span className="font-semibold text-ink">
+                      <p className="text-[var(--lg-text-muted)]">
+                        <span className="font-semibold text-[var(--lg-text-primary)]">
                           @{username}
                         </span>{" "}
                         {publicReplyEnabled && triggerType === "COMMENT"
                           ? publicReplyText || "Sent to your DMs!"
-                          : "Matched rule — DM dispatched."}
+                          : "Rule matched — DM dispatched."}
                       </p>
                     ) : (
-                      <p className="pl-3 text-[#991B1B]">
+                      <p style={{ color: "var(--lg-negative-text)" }}>
                         No active saved rule matched this text.
                       </p>
                     )}
@@ -191,13 +231,13 @@ export default function PhoneSimulator({
                     ? "Type a test comment..."
                     : "Type a test message..."
                 }
-                className="hairline h-11 min-w-0 flex-1 rounded-[10px] bg-surface px-3 text-sm text-ink placeholder:text-stone-400 focus:border-cobalt"
+                className="h-11 min-w-0 flex-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-sm text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
               />
               <button
                 type="submit"
                 disabled={sending || !draft.trim()}
                 aria-label="Send test event"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-cobalt text-white transition hover:bg-cobalt-hover active:scale-[0.98] disabled:opacity-50"
+                className="lg-prominent inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-45"
               >
                 {sending ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -206,43 +246,23 @@ export default function PhoneSimulator({
                 )}
               </button>
             </form>
-          </div>
+          </>
         ) : (
-          <div className="space-y-4 p-4">
-            <div className="flex items-center justify-between border-b border-black/[0.08] pb-3">
-              <div className="flex items-center gap-2.5">
-                <div
-                  aria-hidden="true"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-semibold uppercase text-canvas"
-                >
-                  {username.slice(0, 1)}
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-ink">@{username}</p>
-                  <p className="text-[11px] text-muted">Automated reply</p>
-                </div>
+          <div className="space-y-3">
+            {/* Simulated incoming message bubble */}
+            <div className="flex justify-end">
+              <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-[var(--lg-accent-fill)] px-3.5 py-2.5 text-sm text-white">
+                {latestMatch?.text || (keywords.split(",")[0] || "LINK").trim()}
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-mint-soft px-2.5 py-1 text-[11px] font-semibold text-mint">
-                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                {latestMatch?.status || "Preview"}
-              </span>
             </div>
 
-            {latestMatch && (
-              <p className="text-xs text-muted">
-                Fired by{" "}
-                <span className="font-semibold text-ink">
-                  &ldquo;{latestMatch.text}&rdquo;
-                </span>
-              </p>
-            )}
-
-            <div className="hairline max-w-[92%] rounded-2xl rounded-tl-sm bg-surface p-3.5 text-sm leading-relaxed text-ink shadow-sm">
+            {/* Automated reply bubble */}
+            <div className="max-w-[90%] rounded-2xl rounded-bl-sm bg-[var(--lg-surface-2)] p-3.5 text-sm leading-relaxed text-[var(--lg-text-primary)]">
               <p className="whitespace-pre-wrap">
                 {dmMessage || "Write your DM message in Step 2."}
               </p>
               {buttonTitle && buttonUrl && (
-                <div className="mt-3 flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-cobalt-soft px-3 text-xs font-semibold text-cobalt">
+                <div className="mt-3 flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[var(--lg-accent-text)]">
                   <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="truncate">{buttonTitle}</span>
                 </div>
@@ -252,7 +272,7 @@ export default function PhoneSimulator({
             <button
               type="button"
               onClick={() => setView("reel")}
-              className="hairline inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] bg-surface px-4 text-xs font-semibold text-ink transition hover:bg-surface-hover"
+              className="inline-flex min-h-[42px] w-full items-center justify-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition-opacity hover:opacity-80"
             >
               Back to test input
             </button>

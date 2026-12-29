@@ -130,13 +130,13 @@ export default function JellySelect({
         aria-controls={listboxId}
         onClick={toggleOpen}
         onKeyDown={handleKeyDown}
-        className={`hairline flex h-11 w-full items-center justify-between gap-2 rounded-[10px] bg-surface px-3 text-left text-sm font-medium text-ink transition-transform active:scale-[0.985] focus:border-cobalt disabled:opacity-50 ${triggerClassName}`}
+        className={`flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-left text-sm font-medium text-[var(--lg-text-primary)] transition-transform active:scale-[0.985] focus:border-[var(--lg-accent-text)] disabled:opacity-50 ${triggerClassName}`}
       >
         <span className="truncate">{selected?.label || placeholder}</span>
         <ChevronDown
           aria-hidden="true"
-          className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${
-            open ? "rotate-180 text-ink" : ""
+          className={`h-4 w-4 shrink-0 text-[var(--lg-text-muted)] transition-transform duration-200 ${
+            open ? "rotate-180 text-[var(--lg-text-primary)]" : ""
           }`}
         />
       </button>
@@ -146,7 +146,7 @@ export default function JellySelect({
           id={listboxId}
           role="listbox"
           aria-labelledby={triggerId}
-          className="jelly-menu-panel hairline card-shadow absolute left-0 right-0 top-[calc(100%+6px)] z-30 max-h-64 overflow-y-auto rounded-xl bg-surface p-1.5"
+          className="jelly-menu-panel absolute left-0 right-0 top-[calc(100%+6px)] z-30 max-h-64 overflow-y-auto rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-1.5 shadow-xl shadow-black/10"
         >
           {options.map((option, idx) => {
             const isSelected = option.value === value;
@@ -158,12 +158,12 @@ export default function JellySelect({
                 aria-selected={isSelected}
                 onMouseEnter={() => setActiveIndex(idx)}
                 onClick={() => commit(option.value)}
-                className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-lg px-3 text-sm transition-colors ${
+                className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-sm transition-colors ${
                   isSelected
-                    ? "bg-cobalt-soft font-semibold text-cobalt"
+                    ? "bg-[var(--lg-surface-2)] font-semibold text-[var(--lg-accent-text)]"
                     : isActive
-                      ? "bg-rail text-ink"
-                      : "text-ink hover:bg-rail"
+                      ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
+                      : "text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
                 }`}
               >
                 <span className="truncate">{option.label}</span>

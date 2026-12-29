@@ -64,10 +64,10 @@ export default function FlowComposer({
   return (
     <form
       onSubmit={onSubmit}
-      className="hairline card-shadow rounded-2xl bg-surface p-5 sm:p-6"
+      className="lg-squircle-inner lg-surface-card p-5 sm:p-6"
     >
-      {/* Stepper */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.08] pb-4">
+      {/* Unified jelly stepper */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--lg-glass-border)] pb-4">
         <JellyTabs<"1" | "2" | "3">
           ariaLabel="Flow composer steps"
           value={String(step) as "1" | "2" | "3"}
@@ -90,8 +90,9 @@ export default function FlowComposer({
             ),
           }))}
         />
-        <span className="truncate text-xs font-medium text-muted">
-          Target: <strong className="text-ink">{targetLabel}</strong>
+        <span className="truncate text-xs font-medium text-[var(--lg-text-muted)]">
+          Target:{" "}
+          <strong className="text-[var(--lg-text-primary)]">{targetLabel}</strong>
         </span>
       </div>
 
@@ -102,7 +103,7 @@ export default function FlowComposer({
             <div>
               <label
                 htmlFor="flow-name"
-                className="mb-1.5 block text-sm font-medium text-ink"
+                className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
               >
                 Automation name
               </label>
@@ -112,14 +113,14 @@ export default function FlowComposer({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Reel Freebie Link"
-                className="hairline h-11 w-full rounded-[10px] bg-canvas/60 px-3.5 text-sm text-ink placeholder:text-stone-400 focus:border-cobalt"
+                className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="flow-trigger"
-                className="mb-1.5 block text-sm font-medium text-ink"
+                className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
               >
                 Trigger event
               </label>
@@ -127,7 +128,7 @@ export default function FlowComposer({
                 id="flow-trigger"
                 value={triggerType}
                 onChange={(v) => setTriggerType(v as TriggerType)}
-                triggerClassName="bg-canvas/60 font-normal"
+                triggerClassName="bg-[var(--lg-surface-2)] font-normal"
                 options={[
                   { value: "COMMENT", label: "Comment on Post / Reel" },
                   { value: "DM", label: "Incoming Direct Message" },
@@ -141,7 +142,7 @@ export default function FlowComposer({
             <div>
               <label
                 htmlFor="flow-match"
-                className="mb-1.5 block text-sm font-medium text-ink"
+                className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
               >
                 Match mode
               </label>
@@ -149,7 +150,7 @@ export default function FlowComposer({
                 id="flow-match"
                 value={matchMode}
                 onChange={(v) => setMatchMode(v as MatchMode)}
-                triggerClassName="bg-canvas/60 font-normal"
+                triggerClassName="bg-[var(--lg-surface-2)] font-normal"
                 options={[
                   { value: "CONTAINS", label: "Contains" },
                   { value: "EXACT", label: "Exact match" },
@@ -160,7 +161,7 @@ export default function FlowComposer({
             <div className="sm:col-span-2">
               <label
                 htmlFor="flow-keywords"
-                className="mb-1.5 block text-sm font-medium text-ink"
+                className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
               >
                 Keywords (comma-separated)
               </label>
@@ -170,7 +171,7 @@ export default function FlowComposer({
                 value={keywords}
                 onChange={(e) => setKeywords(e.target.value)}
                 placeholder="link, guide, pdf"
-                className="hairline h-11 w-full rounded-[10px] bg-canvas/60 px-3.5 text-sm text-ink placeholder:text-stone-400 focus:border-cobalt disabled:opacity-50"
+                className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] disabled:opacity-50"
               />
             </div>
           </div>
@@ -183,7 +184,7 @@ export default function FlowComposer({
           <div>
             <label
               htmlFor="flow-dm-message"
-              className="mb-1.5 block text-sm font-medium text-ink"
+              className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
             >
               Auto-DM reply message
             </label>
@@ -193,7 +194,7 @@ export default function FlowComposer({
               rows={4}
               value={dmMessage}
               onChange={(e) => setDmMessage(e.target.value)}
-              className="hairline w-full rounded-[10px] bg-canvas/60 px-3.5 py-2.5 text-sm leading-relaxed text-ink focus:border-cobalt"
+              className="w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--lg-text-primary)] focus:border-[var(--lg-accent-text)]"
             />
           </div>
 
@@ -201,7 +202,7 @@ export default function FlowComposer({
             <div>
               <label
                 htmlFor="flow-btn-title"
-                className="mb-1.5 block text-sm font-medium text-ink"
+                className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
               >
                 Button label (max 20 chars)
               </label>
@@ -211,13 +212,13 @@ export default function FlowComposer({
                 value={buttonTitle}
                 onChange={(e) => setButtonTitle(e.target.value)}
                 placeholder="Open Link"
-                className="hairline h-11 w-full rounded-[10px] bg-canvas/60 px-3.5 text-sm text-ink focus:border-cobalt"
+                className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent-text)]"
               />
             </div>
             <div>
               <label
                 htmlFor="flow-btn-url"
-                className="mb-1.5 block text-sm font-medium text-ink"
+                className="mb-1.5 block text-xs font-semibold text-[var(--lg-text-secondary)]"
               >
                 Button destination URL
               </label>
@@ -227,19 +228,20 @@ export default function FlowComposer({
                 value={buttonUrl}
                 onChange={(e) => setButtonUrl(e.target.value)}
                 placeholder="https://yourdomain.com/guide"
-                className="hairline h-11 w-full rounded-[10px] bg-canvas/60 px-3.5 text-sm text-ink focus:border-cobalt"
+                className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent-text)]"
               />
             </div>
           </div>
 
           {triggerType === "COMMENT" && (
-            <div className="rounded-xl bg-rail p-4">
-              <label className="flex min-h-[28px] cursor-pointer items-center gap-2.5 text-sm font-medium text-ink">
+            <div className="rounded-xl bg-[var(--lg-surface-2)] p-4">
+              <label className="flex min-h-[28px] cursor-pointer items-center gap-2.5 text-sm font-medium text-[var(--lg-text-primary)]">
                 <input
                   type="checkbox"
                   checked={publicReplyEnabled}
                   onChange={(e) => setPublicReplyEnabled(e.target.checked)}
-                  className="h-4 w-4 rounded accent-cobalt"
+                  style={{ accentColor: "var(--lg-accent-fill)" }}
+                  className="h-4 w-4 rounded"
                 />
                 Also reply publicly under the comment
               </label>
@@ -253,7 +255,7 @@ export default function FlowComposer({
                     value={publicReplyText}
                     onChange={(e) => setPublicReplyText(e.target.value)}
                     placeholder="Just sent it to your DMs!"
-                    className="hairline h-11 w-full rounded-[10px] bg-surface px-3.5 text-sm text-ink focus:border-cobalt"
+                    className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent-text)]"
                   />
                 </div>
               )}
@@ -265,43 +267,50 @@ export default function FlowComposer({
       {/* Step 3: Review & Activate */}
       {step === 3 && (
         <div className="space-y-4">
-          <dl className="divide-y divide-black/[0.08] rounded-xl bg-canvas px-4 text-sm">
+          <dl className="divide-y divide-[var(--lg-glass-border)] rounded-xl bg-[var(--lg-surface-2)] px-4 text-sm">
             <div className="flex items-center justify-between gap-4 py-3">
-              <dt className="text-muted">Automation</dt>
-              <dd className="font-semibold text-ink">{name || "Untitled"}</dd>
+              <dt className="text-[var(--lg-text-muted)]">Automation</dt>
+              <dd className="font-semibold text-[var(--lg-text-primary)]">
+                {name || "Untitled"}
+              </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-3">
-              <dt className="text-muted">Target</dt>
-              <dd className="font-semibold text-ink">{targetLabel}</dd>
+              <dt className="text-[var(--lg-text-muted)]">Target</dt>
+              <dd className="font-semibold text-[var(--lg-text-primary)]">
+                {targetLabel}
+              </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-3">
-              <dt className="text-muted">Trigger</dt>
-              <dd className="font-medium text-ink">
+              <dt className="text-[var(--lg-text-muted)]">Trigger</dt>
+              <dd className="font-medium text-[var(--lg-text-primary)]">
                 {triggerType} ·{" "}
                 {matchMode === "ANY" ? "Any text" : keywords || "No keywords"}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-3">
-              <dt className="text-muted">CTA Button</dt>
-              <dd className="truncate font-medium text-cobalt">
+              <dt className="text-[var(--lg-text-muted)]">CTA Button</dt>
+              <dd className="truncate font-semibold text-[var(--lg-accent-text)]">
                 {buttonTitle && buttonUrl ? buttonTitle : "None"}
               </dd>
             </div>
           </dl>
-          <p className="text-xs text-muted">
+          <p className="text-xs leading-relaxed text-[var(--lg-text-muted)]">
             Once activated, matching Meta webhooks immediately queue and send
-            your Private Reply. You can test it right now in the Phone Simulator.
+            your Private Reply. Test it right now in the simulator beside this
+            card.
           </p>
         </div>
       )}
 
       {/* Step navigation actions */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.08] pt-4">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--lg-glass-border)] pt-4">
         <button
           type="button"
-          onClick={() => setStep((prev) => (prev === 1 ? 1 : ((prev - 1) as 1 | 2 | 3)))}
+          onClick={() =>
+            setStep((prev) => (prev === 1 ? 1 : ((prev - 1) as 1 | 2 | 3)))
+          }
           disabled={step === 1}
-          className="hairline inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-surface px-4 text-sm font-semibold text-ink transition hover:bg-surface-hover disabled:opacity-40"
+          className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 text-sm font-semibold text-[var(--lg-text-primary)] transition-opacity hover:opacity-80 disabled:opacity-40"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back
@@ -311,7 +320,7 @@ export default function FlowComposer({
           <button
             type="button"
             onClick={() => setStep((prev) => ((prev + 1) as 1 | 2 | 3))}
-            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-cobalt px-5 text-sm font-semibold text-white transition hover:bg-cobalt-hover active:scale-[0.98]"
+            className="lg-prominent inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl px-5 text-sm font-semibold"
           >
             Next step
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -320,7 +329,7 @@ export default function FlowComposer({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-[10px] bg-cobalt px-5 text-sm font-semibold text-white transition hover:bg-cobalt-hover active:scale-[0.98] disabled:opacity-60"
+            className="lg-prominent inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-xl px-5 text-sm font-semibold disabled:opacity-60"
           >
             {saving ? (
               <>
