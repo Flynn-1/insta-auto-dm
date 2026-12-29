@@ -5,8 +5,13 @@
 :root {
   color-scheme: light dark;
 
-  /* Pearlescent light mode — clearer crystal glass with +20% light pass-through */
-  --lg-canvas: #eef3fb;
+  /* Glacier Prism light mode — soft ice-pearl with cyan & lavender light pools */
+  --lg-canvas: #e8f0fc;
+  --lg-ambient-mesh:
+    radial-gradient(56% 48% at 10% 8%, rgba(125, 211, 252, 0.44), transparent 64%),
+    radial-gradient(52% 46% at 88% 12%, rgba(196, 181, 253, 0.38), transparent 64%),
+    radial-gradient(54% 44% at 50% 96%, rgba(56, 189, 248, 0.24), transparent 66%),
+    linear-gradient(160deg, #eef5ff 0%, #e4edfc 52%, #ebe7fb 100%);
   --lg-surface: rgba(255, 255, 255, 0.72);
   --lg-surface-solid: #ffffff;
   --lg-surface-2: rgba(255, 255, 255, 0.44);
@@ -58,15 +63,20 @@
   --mc-live-text: #ffffff;
   --mc-stopped-bg: #64748b;
   --mc-stopped-text: #ffffff;
-  --lg-scroll-edge: rgba(238, 243, 251, 0.92);
+  --lg-scroll-edge: rgba(232, 240, 252, 0.92);
   --lg-ease-press: cubic-bezier(0.22, 1, 0.36, 1);
   --lg-ease-jelly: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    /* Deep luminous obsidian-glass dark mode — clear glass with +20% brightness */
-    --lg-canvas: #0b0f17;
+    /* Glacier Prism dark mode — deep midnight ocean with teal-cyan & indigo aurora */
+    --lg-canvas: #09111f;
+    --lg-ambient-mesh:
+      radial-gradient(54% 46% at 12% 10%, rgba(14, 165, 233, 0.34), transparent 64%),
+      radial-gradient(50% 44% at 88% 14%, rgba(99, 102, 241, 0.32), transparent 64%),
+      radial-gradient(52% 44% at 48% 95%, rgba(34, 211, 238, 0.2), transparent 66%),
+      linear-gradient(160deg, #070e1b 0%, #0b1629 52%, #11152c 100%);
     --lg-surface: rgba(19, 24, 36, 0.66);
     --lg-surface-solid: #151924;
     --lg-surface-2: rgba(255, 255, 255, 0.08);
@@ -118,7 +128,7 @@
     --mc-live-text: #ffffff;
     --mc-stopped-bg: #3b4254;
     --mc-stopped-text: #d4d9e6;
-    --lg-scroll-edge: rgba(11, 15, 23, 0.92);
+    --lg-scroll-edge: rgba(9, 17, 31, 0.92);
   }
 }
 
@@ -158,11 +168,8 @@ body {
 
 .lg-ambient {
   background-color: var(--lg-canvas);
-  background-image:
-    radial-gradient(50% 42% at 10% 8%, rgba(56, 189, 248, 0.28), transparent 62%),
-    radial-gradient(48% 40% at 90% 10%, rgba(167, 139, 250, 0.26), transparent 62%),
-    radial-gradient(48% 40% at 50% 94%, rgba(34, 211, 238, 0.16), transparent 64%),
-    radial-gradient(36% 32% at 72% 48%, rgba(251, 191, 36, 0.1), transparent 68%);
+  background-image: var(--lg-ambient-mesh);
+  background-attachment: fixed;
 }
 
 /* Track B functional-layer Liquid Glass: ultra-clear, +20% light pass-through, edge refraction */
@@ -318,10 +325,10 @@ body {
 }
 
 .mc-dot-canvas {
-  background-color: #141722;
+  background-color: #0b1322;
   background-image:
-    radial-gradient(55% 45% at 18% 12%, rgba(56, 189, 248, 0.1), transparent 62%),
-    radial-gradient(48% 42% at 82% 85%, rgba(167, 139, 250, 0.1), transparent 62%),
+    radial-gradient(55% 45% at 16% 12%, rgba(14, 165, 233, 0.16), transparent 62%),
+    radial-gradient(48% 42% at 84% 85%, rgba(99, 102, 241, 0.16), transparent 62%),
     radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
   background-size: auto, auto, 22px 22px;
 }
