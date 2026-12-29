@@ -135,7 +135,7 @@ export default function WorkspaceShell({
           {/* Workspace Header */}
           <div
             className={`flex items-center ${
-              collapsed ? "justify-center" : "justify-between gap-2 px-1"
+              collapsed ? "justify-center" : "px-1"
             }`}
           >
             <Link
@@ -160,31 +160,7 @@ export default function WorkspaceShell({
                 </div>
               )}
             </Link>
-
-            {!collapsed && (
-              <button
-                type="button"
-                onClick={() => setCollapsed(true)}
-                aria-label="Collapse navigation"
-                title="Collapse sidebar"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
-              >
-                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
           </div>
-
-          {collapsed && (
-            <button
-              type="button"
-              onClick={() => setCollapsed(false)}
-              aria-label="Expand navigation"
-              title="Expand sidebar"
-              className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
-            >
-              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
 
           {/* Primary Nav */}
           <nav aria-label="Workspace navigation" className="space-y-1">
@@ -218,8 +194,32 @@ export default function WorkspaceShell({
           </nav>
         </div>
 
-        {/* Bottom Quota Meter + User */}
+        {/* Bottom Collapse Toggle + Quota Meter + User */}
         <div className="space-y-2.5">
+          <button
+            type="button"
+            onClick={() => setCollapsed((prev) => !prev)}
+            aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={
+              collapsed
+                ? "lg-jelly-btn mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+                : "lg-jelly-btn flex min-h-[38px] w-full items-center gap-2.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 px-3.5 text-xs font-medium text-[var(--lg-text-secondary)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+            }
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <>
+                <PanelLeftClose
+                  className="h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>Collapse</span>
+              </>
+            )}
+          </button>
+
           {!collapsed && (
             <div className="rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-3">
               <div className="flex items-center justify-between text-[11px]">
