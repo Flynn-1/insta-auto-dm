@@ -41,7 +41,6 @@ export default function ReelStudio() {
   const [toast, setToast] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  // Composer state
   const [name, setName] = useState("Reel Link Drop");
   const [triggerType, setTriggerType] = useState<TriggerType>("COMMENT");
   const [mediaId, setMediaId] = useState("ALL");
@@ -247,16 +246,15 @@ export default function ReelStudio() {
     ).length;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 text-[var(--lg-text-primary)]">
       {/* Studio header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="heading-balance font-display text-3xl font-semibold tracking-[-0.025em] text-ink">
+          <h1 className="heading-balance font-display text-3xl font-semibold tracking-[-0.025em]">
             Reel Studio
           </h1>
-          <p className="mt-1 text-sm text-muted">
-            Select a Reel or channel, compose your 3-step flow, and test it in
-            the phone simulator.
+          <p className="mt-1 text-sm text-[var(--lg-text-secondary)]">
+            Select a Reel or channel, compose your 3-step flow, and test it live.
           </p>
         </div>
 
@@ -276,14 +274,14 @@ export default function ReelStudio() {
           <button
             type="button"
             onClick={handleCreateDemoAccount}
-            className="hairline inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-surface px-3.5 text-sm font-medium text-ink transition hover:bg-surface-hover"
+            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-sm font-medium text-[var(--lg-text-primary)] transition-opacity hover:opacity-80"
           >
-            <Sparkles className="h-4 w-4 text-cobalt" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 text-[var(--lg-accent-text)]" aria-hidden="true" />
             Demo account
           </button>
           <a
             href="/api/auth/instagram"
-            className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-[10px] bg-ink px-4 text-sm font-semibold text-canvas transition hover:bg-stone-800"
+            className="lg-prominent inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold"
           >
             <Instagram className="h-4 w-4" aria-hidden="true" />
             Connect Instagram
@@ -292,7 +290,7 @@ export default function ReelStudio() {
             type="button"
             onClick={loadWorkspace}
             aria-label="Refresh workspace"
-            className="hairline inline-flex h-11 w-11 items-center justify-center rounded-[10px] bg-surface text-ink transition hover:bg-surface-hover"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] transition-opacity hover:opacity-80"
           >
             <RefreshCw
               className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
@@ -305,7 +303,7 @@ export default function ReelStudio() {
       {errorBanner && (
         <div
           role="alert"
-          className="flex items-start justify-between gap-3 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#991B1B]"
+          className="flex items-start justify-between gap-3 rounded-xl border border-[#FECACA] bg-[var(--lg-negative-bg)] px-4 py-3 text-sm text-[var(--lg-negative-text)]"
         >
           <div className="flex items-start gap-2.5">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -321,49 +319,35 @@ export default function ReelStudio() {
         </div>
       )}
 
-      {/* Hairline KPI strip */}
+      {/* Compact single-line telemetry summary (no heavy floating KPI boxes) */}
       <section
         aria-label="Automation metrics"
-        className="hairline card-shadow grid grid-cols-2 overflow-hidden rounded-2xl bg-surface lg:grid-cols-4"
+        className="lg-squircle-inner lg-surface-card grid grid-cols-2 divide-y divide-[var(--lg-glass-border)] overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0"
       >
-        <KpiCell
-          label="Active rules"
-          value={stats.activeRules}
-          className="border-b border-r border-black/[0.08] lg:border-b-0"
-        />
-        <KpiCell
-          label="DMs sent"
-          value={stats.sentCount}
-          tone="mint"
-          className="border-b border-black/[0.08] lg:border-b-0 lg:border-r"
-        />
-        <KpiCell
-          label="Queued"
-          value={stats.pendingCount}
-          tone="amber"
-          className="border-r border-black/[0.08]"
-        />
+        <KpiCell label="Active rules" value={stats.activeRules} />
+        <KpiCell label="DMs sent" value={stats.sentCount} tone="mint" />
+        <KpiCell label="Queued" value={stats.pendingCount} tone="amber" />
         <KpiCell label="Failed" value={stats.failedCount} tone="red" />
       </section>
 
-      {/* Visual Reel & Channel Selector Grid */}
+      {/* Single-row horizontal Reel Filmstrip (eliminates orphan cards) */}
       <section aria-label="Target Reel and channel selector" className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold tracking-tight text-ink">
+          <h2 className="font-display text-lg font-semibold tracking-tight">
             1. Choose where this automation listens
           </h2>
-          <span className="font-mono text-xs tabular-nums text-muted">
+          <span className="font-mono text-xs tabular-nums text-[var(--lg-text-muted)]">
             {media.length + 2} targets
           </span>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
           <TargetCard
             selected={triggerType === "COMMENT" && mediaId === "ALL"}
             icon={Globe}
             tag="ALL MEDIA"
             title="All Posts & Reels"
-            subtitle="Fires on comments across your entire profile."
+            subtitle="Fires on comments across your profile."
             activeCount={countRulesFor("ALL", "COMMENT")}
             onClick={() => handleSelectReelCard("COMMENT", "ALL")}
           />
@@ -372,13 +356,13 @@ export default function ReelStudio() {
             icon={MessageSquare}
             tag="INBOX & STORY"
             title="DMs & Story Replies"
-            subtitle="Triggers when followers message or reply to Stories."
+            subtitle="Matches direct messages or Story replies."
             activeCount={
               countRulesFor("ALL", "DM") + countRulesFor("ALL", "STORY_REPLY")
             }
             onClick={() => handleSelectReelCard("DM", "ALL")}
           />
-          {media.slice(0, 6).map((item) => {
+          {media.map((item) => {
             const Icon = item.media_type === "VIDEO" ? Film : ImageIcon;
             return (
               <TargetCard
@@ -399,7 +383,7 @@ export default function ReelStudio() {
       {/* 2-Column Flow Composer + Interactive Phone Simulator */}
       <section className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-7">
-          <h2 className="mb-3 font-display text-lg font-semibold tracking-tight text-ink">
+          <h2 className="mb-3 font-display text-lg font-semibold tracking-tight">
             2. Compose your 3-step flow
           </h2>
           <FlowComposer
@@ -428,8 +412,8 @@ export default function ReelStudio() {
         </div>
 
         <div className="lg:col-span-5">
-          <h2 className="mb-3 font-display text-lg font-semibold tracking-tight text-ink">
-            3. Live Reel & DM test
+          <h2 className="mb-3 font-display text-lg font-semibold tracking-tight">
+            3. Live Reel &amp; DM test
           </h2>
           <PhoneSimulator
             username={selectedAccount?.username || "your_account"}
@@ -456,23 +440,23 @@ export default function ReelStudio() {
       </section>
 
       {/* Saved Automations */}
-      <section className="hairline card-shadow rounded-2xl bg-surface p-5 sm:p-6">
+      <section className="lg-squircle-inner lg-surface-card p-5 sm:p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold tracking-tight text-ink">
+          <h2 className="font-display text-lg font-semibold tracking-tight">
             Saved automations
           </h2>
-          <span className="font-mono text-xs tabular-nums text-muted">
+          <span className="font-mono text-xs tabular-nums text-[var(--lg-text-muted)]">
             {rules.length} total
           </span>
         </div>
 
         {rules.length === 0 ? (
-          <p className="rounded-xl bg-canvas p-5 text-sm text-muted">
+          <p className="rounded-xl bg-[var(--lg-surface-2)] p-5 text-sm text-[var(--lg-text-muted)]">
             No saved rules yet. Add a Demo Account (or connect Instagram) and
             activate your first flow above.
           </p>
         ) : (
-          <ul className="divide-y divide-black/[0.08]">
+          <ul className="divide-y divide-[var(--lg-glass-border)]">
             {rules.map((r) => (
               <li
                 key={r.id}
@@ -480,24 +464,22 @@ export default function ReelStudio() {
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-ink">
-                      {r.name}
-                    </span>
-                    <span className="rounded bg-rail px-2 py-0.5 font-mono text-[11px] font-medium text-muted">
+                    <span className="text-sm font-semibold">{r.name}</span>
+                    <span className="rounded bg-[var(--lg-surface-2)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--lg-text-muted)]">
                       {r.triggerType}
                     </span>
                     {r.mediaId !== "ALL" && (
-                      <span className="rounded bg-cobalt-soft px-2 py-0.5 font-mono text-[11px] font-medium text-cobalt">
+                      <span className="rounded bg-[var(--lg-positive-bg)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--lg-positive-text)]">
                         Specific post
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-muted">
+                  <p className="mt-1 text-xs text-[var(--lg-text-muted)]">
                     {r.matchMode === "ANY"
                       ? "Any text"
                       : `${r.matchMode.toLowerCase()}: ${r.keywords || "—"}`}
                     {" · "}
-                    <span className="font-medium tabular-nums text-ink">
+                    <span className="font-medium tabular-nums text-[var(--lg-text-primary)]">
                       {r.triggerCount}
                     </span>{" "}
                     triggers
@@ -508,11 +490,18 @@ export default function ReelStudio() {
                   <button
                     type="button"
                     onClick={() => handleToggleRule(r)}
-                    className={`min-h-[38px] whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition ${
+                    className="min-h-[38px] whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition-opacity hover:opacity-85"
+                    style={
                       r.isActive
-                        ? "bg-mint-soft text-mint hover:opacity-90"
-                        : "bg-rail text-muted hover:text-ink"
-                    }`}
+                        ? {
+                            backgroundColor: "var(--lg-positive-bg)",
+                            color: "var(--lg-positive-text)",
+                          }
+                        : {
+                            backgroundColor: "var(--lg-surface-2)",
+                            color: "var(--lg-text-muted)",
+                          }
+                    }
                   >
                     {r.isActive ? "Active" : "Paused"}
                   </button>
@@ -520,7 +509,7 @@ export default function ReelStudio() {
                     type="button"
                     onClick={() => handleDeleteRule(r.id)}
                     aria-label={`Delete ${r.name}`}
-                    className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition hover:bg-[#FEE2E2] hover:text-[#991B1B]"
+                    className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--lg-text-muted)] transition-colors hover:bg-[var(--lg-negative-bg)] hover:text-[var(--lg-negative-text)]"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -535,7 +524,7 @@ export default function ReelStudio() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-4 py-2.5 text-xs font-semibold text-canvas shadow-lg md:bottom-6 md:left-auto md:right-6 md:translate-x-0"
+          className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--lg-text-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--lg-surface)] shadow-lg md:bottom-6 md:left-auto md:right-6 md:translate-x-0"
         >
           {toast}
         </div>
@@ -566,33 +555,43 @@ function TargetCard({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`flex min-h-[126px] flex-col justify-between rounded-2xl p-4 text-left transition active:scale-[0.99] ${
+      className={`flex min-h-[126px] w-[228px] shrink-0 snap-start flex-col justify-between rounded-2xl p-4 text-left transition-transform active:scale-[0.985] ${
         selected
-          ? "border-2 border-cobalt bg-cobalt-soft/50 shadow-sm"
-          : "hairline bg-surface hover:bg-rail/60"
+          ? "border-2 border-[var(--lg-accent-fill)] bg-[var(--lg-surface)] shadow-sm"
+          : "border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] hover:bg-[var(--lg-surface-2)]"
       }`}
     >
       <div className="flex w-full items-center justify-between gap-2">
         <span
           className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold ${
-            selected ? "bg-cobalt text-white" : "bg-rail text-muted"
+            selected
+              ? "bg-[var(--lg-accent-fill)] text-white"
+              : "bg-[var(--lg-surface-2)] text-[var(--lg-text-muted)]"
           }`}
         >
           <Icon className="h-3 w-3" aria-hidden="true" />
           {tag}
         </span>
         {activeCount > 0 && (
-          <span className="rounded-full bg-mint-soft px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-mint">
+          <span
+            className="rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
+            style={{
+              backgroundColor: "var(--lg-positive-bg)",
+              color: "var(--lg-positive-text)",
+            }}
+          >
             {activeCount} active
           </span>
         )}
       </div>
 
       <div className="mt-4 w-full">
-        <p className="line-clamp-2 text-sm font-semibold leading-snug text-ink">
+        <p className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--lg-text-primary)]">
           {title}
         </p>
-        <p className="mt-1 truncate text-xs text-muted">{subtitle}</p>
+        <p className="mt-1 truncate text-xs text-[var(--lg-text-muted)]">
+          {subtitle}
+        </p>
       </div>
     </button>
   );
@@ -602,27 +601,26 @@ function KpiCell({
   label,
   value,
   tone,
-  className = "",
 }: {
   label: string;
   value: number;
   tone?: "mint" | "amber" | "red";
-  className?: string;
 }) {
-  const toneClass =
+  const colorStyle =
     tone === "mint"
-      ? "text-mint"
-      : tone === "amber"
-        ? "text-[#92400E]"
-        : tone === "red"
-          ? "text-[#991B1B]"
-          : "text-ink";
+      ? { color: "var(--lg-positive-text)" }
+      : tone === "red"
+        ? { color: "var(--lg-negative-text)" }
+        : tone === "amber"
+          ? { color: "var(--lg-accent-text)" }
+          : undefined;
 
   return (
-    <div className={`px-5 py-4 ${className}`}>
-      <p className="text-xs font-medium text-muted">{label}</p>
+    <div className="px-5 py-4">
+      <p className="text-xs font-medium text-[var(--lg-text-muted)]">{label}</p>
       <p
-        className={`mt-1.5 font-display text-3xl font-semibold leading-none tabular-nums ${toneClass}`}
+        style={colorStyle}
+        className="mt-1.5 font-display text-3xl font-semibold leading-none tabular-nums text-[var(--lg-text-primary)]"
       >
         {value}
       </p>
