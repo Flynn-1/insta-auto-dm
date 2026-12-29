@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
+import AutomationSidebar from "./AutomationSidebar";
 import type { AuthUser } from "./types";
 
 const NAV_ITEMS = [
@@ -86,14 +87,16 @@ export default function WorkspaceShell({
       .catch(() => undefined);
   }, [pathname]);
 
+  const isStudioRoute = pathname.startsWith("/dashboard/studio");
+  const showAutomationSubnav =
+    pathname.startsWith("/dashboard/automations") ||
+    pathname.startsWith("/dashboard/basic") ||
+    pathname.startsWith("/dashboard/sequences");
+
   const isRouteActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
     if (href === "/dashboard/automations") {
-      return (
-        pathname.startsWith("/dashboard/automations") ||
-        pathname.startsWith("/dashboard/basic") ||
-        pathname.startsWith("/dashboard/studio")
-      );
+      return showAutomationSubnav || isStudioRoute;
     }
     return pathname.startsWith(href);
   };
@@ -291,9 +294,18 @@ export default function WorkspaceShell({
           </button>
         </header>
 
-        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-7">
-          {children}
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col lg:flex-row">
+          {showAutomationSubnav && <AutomationSidebar />}
+          <main
+            className={
+              isStudioRoute
+                ? "flex w-full min-w-0 flex-1 flex-col"
+                : "mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-7"
+            }
+          >
+            {children}
+          </main>
+        </div>
       </div>
 
       {/* Floating mobile bottom capsule (5 touch-safe destinations) */}

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
   AtSign,
   Check,
@@ -252,23 +251,6 @@ export default function BasicAutomationsView() {
           {error}
         </p>
       )}
-
-      {/* ManyChat-style Automation Sub-Nav */}
-      <div className="flex gap-1 border-b border-[var(--lg-glass-border)]">
-        <Link
-          href="/dashboard/automations"
-          className="border-b-2 border-transparent px-3.5 py-2.5 text-sm font-medium text-[var(--lg-text-muted)] transition hover:text-[var(--lg-text-primary)]"
-        >
-          My Automations
-        </Link>
-        <Link
-          href="/dashboard/basic"
-          aria-current="page"
-          className="border-b-2 border-[var(--lg-accent-fill)] px-3.5 py-2.5 text-sm font-semibold text-[var(--lg-text-primary)]"
-        >
-          Basic
-        </Link>
-      </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* 1. Default Reply */}

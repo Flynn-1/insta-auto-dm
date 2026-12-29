@@ -141,40 +141,20 @@ export default function AutomationsView() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="heading-balance font-display text-3xl font-semibold tracking-[-0.025em]">
+          <h1 className="heading-balance font-display text-2xl font-semibold tracking-[-0.025em]">
             My Automations
           </h1>
-          <p className="mt-1 text-sm text-[var(--lg-text-muted)]">
-            Organize triggers, folders, Follow Gates, and live CTR rollups.
-          </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Link
             href="/dashboard/studio"
-            className="lg-prominent inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold"
+            className="lg-prominent inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             New Automation
           </Link>
         </div>
-      </div>
-
-      {/* ManyChat-style Automation Sub-Nav */}
-      <div className="flex gap-1 border-b border-[var(--lg-glass-border)]">
-        <Link
-          href="/dashboard/automations"
-          aria-current="page"
-          className="border-b-2 border-[var(--lg-accent-fill)] px-3.5 py-2.5 text-sm font-semibold text-[var(--lg-text-primary)]"
-        >
-          My Automations
-        </Link>
-        <Link
-          href="/dashboard/basic"
-          className="border-b-2 border-transparent px-3.5 py-2.5 text-sm font-medium text-[var(--lg-text-muted)] transition hover:text-[var(--lg-text-primary)]"
-        >
-          Basic
-        </Link>
       </div>
 
       {/* Folder Cards Row (ManyChat /cms style) */}
@@ -311,20 +291,20 @@ export default function AutomationsView() {
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
+                      className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide"
                       style={
                         r.isActive
                           ? {
-                              backgroundColor: "var(--lg-positive-bg)",
-                              color: "var(--lg-positive-text)",
+                              backgroundColor: "var(--mc-live-bg)",
+                              color: "var(--mc-live-text)",
                             }
                           : {
-                              backgroundColor: "var(--lg-surface-2)",
-                              color: "var(--lg-text-muted)",
+                              backgroundColor: "var(--mc-stopped-bg)",
+                              color: "var(--mc-stopped-text)",
                             }
                       }
                     >
-                      {r.isActive ? "LIVE" : "PAUSED"}
+                      {r.isActive ? "LIVE" : "STOPPED"}
                     </span>
                     <span className="font-mono text-[10px] text-[var(--lg-text-muted)]">
                       {r.triggerType}
@@ -369,12 +349,12 @@ export default function AutomationsView() {
           })}
         </div>
       ) : (
-        <section className="lg-squircle-inner lg-surface-card overflow-hidden">
-          <div className="grid grid-cols-12 border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
-            <span className="col-span-6 sm:col-span-7">Name</span>
+        <section className="overflow-hidden rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)]">
+          <div className="grid grid-cols-12 border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 px-4 py-2 text-[11px] font-semibold text-[var(--lg-text-muted)]">
+            <span className="col-span-7 sm:col-span-6">Name</span>
             <span className="col-span-2 hidden text-right sm:block">Runs</span>
-            <span className="col-span-1 hidden text-right sm:block">CTR</span>
-            <span className="col-span-6 text-right sm:col-span-2">Status</span>
+            <span className="col-span-2 hidden text-right sm:block">CTR</span>
+            <span className="col-span-5 text-right sm:col-span-2">Actions</span>
           </div>
           <ul className="divide-y divide-[var(--lg-glass-border)]">
             {filtered.map((r) => {
@@ -387,70 +367,66 @@ export default function AutomationsView() {
                 .split(",")
                 .map((k) => k.trim())
                 .filter(Boolean);
+              const triggerPhrase =
+                r.triggerType === "COMMENT"
+                  ? `User comments on ${r.mediaId === "ALL" ? "any Post or Reel" : "specific Post or Reel"}`
+                  : r.triggerType === "STORY_REPLY"
+                    ? "User replies to a Story"
+                    : r.triggerType === "STORY_MENTION"
+                      ? "User mentions you in a Story"
+                      : r.triggerType === "DEFAULT_FALLBACK"
+                        ? "Default fallback reply"
+                        : "User sends a Direct Message";
+
               return (
-                <li key={r.id} className="px-5 py-3.5">
+                <li
+                  key={r.id}
+                  className="px-4 py-3 transition-colors hover:bg-[var(--lg-surface-2)]/40"
+                >
                   <div className="grid grid-cols-12 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpanded((p) => ({ ...p, [r.id]: !p[r.id] }))
-                      }
-                      aria-expanded={isOpen}
-                      className="col-span-6 flex min-w-0 items-center gap-2 text-left sm:col-span-7"
-                    >
-                      {isOpen ? (
-                        <ChevronUp className="h-4 w-4 shrink-0 text-[var(--lg-text-muted)]" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4 shrink-0 text-[var(--lg-text-muted)]" />
-                      )}
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">
-                          {r.name}
-                        </p>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px]">
-                          <span className="font-mono text-[var(--lg-text-muted)]">
-                            {r.triggerType}
-                          </span>
-                          {r.requireFollow && (
-                            <span className="rounded bg-[#EFF6FF] px-1.5 py-0.5 font-semibold text-[#1D4ED8]">
-                              Follow Gate
-                            </span>
-                          )}
-                          {r.followUpEnabled && (
-                            <span className="rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-semibold text-[var(--lg-text-secondary)]">
-                              +{r.followUpDelayHours || 23}h
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-
-                    <span className="col-span-2 hidden text-right font-mono text-xs tabular-nums sm:block">
-                      {r.triggerCount}
-                    </span>
-                    <span className="col-span-1 hidden text-right font-mono text-xs tabular-nums sm:block">
-                      {ctr}%
-                    </span>
-
-                    <div className="col-span-6 flex items-center justify-end gap-1 sm:col-span-2">
-                      <button
-                        type="button"
-                        onClick={() => handleToggle(r)}
-                        className="rounded-full px-2.5 py-1 font-mono text-[10px] font-bold transition hover:opacity-80"
+                    <div className="col-span-7 flex min-w-0 items-center gap-2.5 sm:col-span-6">
+                      <span
+                        className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide"
                         style={
                           r.isActive
                             ? {
-                                backgroundColor: "var(--lg-positive-bg)",
-                                color: "var(--lg-positive-text)",
+                                backgroundColor: "var(--mc-live-bg)",
+                                color: "var(--mc-live-text)",
                               }
                             : {
-                                backgroundColor: "var(--lg-surface-2)",
-                                color: "var(--lg-text-muted)",
+                                backgroundColor: "var(--mc-stopped-bg)",
+                                color: "var(--mc-stopped-text)",
                               }
                         }
                       >
-                        {r.isActive ? "LIVE" : "PAUSED"}
-                      </button>
+                        {r.isActive ? "LIVE" : "STOPPED"}
+                      </span>
+                      <Link
+                        href={`/dashboard/studio?edit=${encodeURIComponent(r.id)}`}
+                        className="truncate text-sm font-semibold text-[var(--lg-text-primary)] hover:text-[var(--lg-accent-text)]"
+                      >
+                        {r.name}
+                      </Link>
+                      {r.requireFollow && (
+                        <span className="hidden shrink-0 rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--lg-accent-text)] sm:inline">
+                          Follow Gate
+                        </span>
+                      )}
+                      {r.carouselJson && (
+                        <span className="hidden shrink-0 rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--lg-text-secondary)] sm:inline">
+                          Carousel
+                        </span>
+                      )}
+                    </div>
+
+                    <span className="col-span-2 hidden text-right font-mono text-xs tabular-nums text-[var(--lg-text-primary)] sm:block">
+                      {r.triggerCount}
+                    </span>
+                    <span className="col-span-2 hidden text-right font-mono text-xs tabular-nums text-[var(--lg-text-muted)] sm:block">
+                      {r.triggerCount > 0 ? `${ctr}%` : "n/a"}
+                    </span>
+
+                    <div className="col-span-5 flex items-center justify-end gap-1 sm:col-span-2">
                       <Link
                         href={`/dashboard/studio?edit=${encodeURIComponent(r.id)}`}
                         aria-label={`Edit ${r.name}`}
@@ -480,28 +456,79 @@ export default function AutomationsView() {
                     </div>
                   </div>
 
-                  {isOpen && (
-                    <div className="ml-6 mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--lg-surface-2)] p-3 text-xs">
-                      <span className="font-mono text-[10px] uppercase text-[var(--lg-text-muted)]">
-                        {r.mediaId === "ALL" ? "All Media" : r.mediaId}:
-                      </span>
-                      {kwList.length > 0 ? (
-                        kwList.map((kw) => (
-                          <span
-                            key={kw}
-                            className="rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2 py-0.5 font-mono text-[11px]"
-                          >
-                            {kw}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-[var(--lg-text-muted)]">
-                          Any text
-                        </span>
+                  {/* Nested trigger sub-row (always visible, ManyChat style) */}
+                  <div className="mt-2 grid grid-cols-12 items-center gap-2 pl-1">
+                    <div className="col-span-9 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-[var(--lg-text-muted)] sm:col-span-6">
+                      <span
+                        className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: r.isActive
+                            ? "#e1306c"
+                            : "var(--lg-text-muted)",
+                        }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{triggerPhrase}</span>
+                      {r.matchMode !== "ANY" && kwList.length > 0 && (
+                        <>
+                          <span>and contains</span>
+                          {kwList.slice(0, 3).map((kw) => (
+                            <span
+                              key={kw}
+                              className="rounded-md bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--lg-text-primary)]"
+                            >
+                              {kw}
+                            </span>
+                          ))}
+                          {kwList.length > 3 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpanded((p) => ({
+                                  ...p,
+                                  [r.id]: !p[r.id],
+                                }))
+                              }
+                              className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[var(--lg-accent-text)] hover:underline"
+                            >
+                              +{kwList.length - 3} more
+                              {isOpen ? (
+                                <ChevronUp className="h-3 w-3" />
+                              ) : (
+                                <ChevronDown className="h-3 w-3" />
+                              )}
+                            </button>
+                          )}
+                        </>
                       )}
-                      <span className="ml-auto font-mono text-[11px] tabular-nums text-[var(--lg-text-secondary)]">
-                        {r.clicks || 0} clicks
-                      </span>
+                    </div>
+
+                    <div className="col-span-3 flex items-center justify-end gap-2 sm:col-span-6">
+                      <button
+                        type="button"
+                        onClick={() => handleToggle(r)}
+                        aria-label={`Toggle ${r.name} ${r.isActive ? "off" : "on"}`}
+                        className={`inline-flex h-6 items-center rounded-full px-2.5 font-mono text-[10px] font-bold transition ${
+                          r.isActive
+                            ? "bg-[var(--lg-positive-bg)] text-[var(--lg-positive-text)]"
+                            : "bg-[var(--lg-surface-2)] text-[var(--lg-text-muted)]"
+                        }`}
+                      >
+                        {r.isActive ? "On" : "Off"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isOpen && kwList.length > 3 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 pl-4">
+                      {kwList.slice(3).map((kw) => (
+                        <span
+                          key={kw}
+                          className="rounded-md bg-[var(--lg-surface-2)] px-2 py-0.5 font-mono text-[10px] text-[var(--lg-text-primary)]"
+                        >
+                          {kw}
+                        </span>
+                      ))}
                     </div>
                   )}
                 </li>

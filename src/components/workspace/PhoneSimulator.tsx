@@ -2,17 +2,24 @@
 
 import React, { useState } from "react";
 import {
-  CheckCircle2,
-  ExternalLink,
+  Bookmark,
+  ChevronLeft,
   Film,
   Heart,
+  Home,
   Image as ImageIcon,
   Link2,
   Loader2,
   MessageCircle,
+  MoreHorizontal,
+  Phone,
+  PlusSquare,
+  Search,
   Send,
+  Smile,
+  User,
+  Video,
 } from "lucide-react";
-import JellyTabs from "@/components/ui/JellyTabs";
 import type { CarouselCardItem, MatchMode, TriggerType } from "./types";
 
 interface PhoneSimulatorProps {
@@ -78,7 +85,9 @@ export default function PhoneSimulator({
   canSimulateLive,
   onSimulateComment,
 }: PhoneSimulatorProps) {
-  const [view, setView] = useState<"post" | "comments" | "dm">("post");
+  const [view, setView] = useState<"post" | "comments" | "dm">(
+    triggerType === "DM" ? "dm" : "post"
+  );
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [entries, setEntries] = useState<SimEntry[]>([]);
@@ -91,9 +100,10 @@ export default function PhoneSimulator({
       .find(Boolean) || "Just sent it to your DMs!";
 
   const interpolate = (text: string) =>
-    text.replace(/\{username\}/gi, "@test_follower");
+    text.replace(/\{username\}/gi, username || "you");
 
   const validCards = carouselCards.filter((c) => c.title.trim());
+  const firstKeyword = (keywords.split(",")[0] || "LINK").trim();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,174 +133,172 @@ export default function PhoneSimulator({
   };
 
   return (
-    <section
-      aria-label="3-stage Instagram preview"
-      className="lg-squircle-inner lg-surface-card overflow-hidden"
+    <div
+      aria-label="Instagram mobile preview"
+      className="flex flex-col items-center gap-4"
     >
-      {/* 3-Stage Switcher: Post | Comments | DM */}
-      <div className="border-b border-[var(--lg-glass-border)] p-3">
-        <JellyTabs<"post" | "comments" | "dm">
-          ariaLabel="Preview stage"
-          value={view}
-          onChange={setView}
-          fullWidth
-          size="sm"
-          variant="light"
-          items={[
-            { value: "post", label: "Post" },
-            { value: "comments", label: "Comments" },
-            {
-              value: "dm",
-              label: (
-                <>
-                  DM
-                  {latestMatch && (
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: "var(--lg-positive-text)" }}
-                      aria-hidden="true"
-                    />
-                  )}
-                </>
-              ),
-            },
-          ]}
-        />
-      </div>
-
-      {/* Stage Content */}
-      <div className="space-y-4 p-4">
-        {/* Account bar */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div
-              aria-hidden="true"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--lg-accent-fill)] text-xs font-semibold uppercase text-white"
-            >
-              {username.slice(0, 1)}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
-                @{username}
-              </p>
-              <p className="truncate text-[11px] text-[var(--lg-text-muted)]">
-                {view === "post"
-                  ? triggerType
-                  : view === "comments"
-                    ? "Comment thread"
-                    : "Instagram Direct"}
-              </p>
-            </div>
-          </div>
-
+      {/* Realistic Dark iPhone Bezel */}
+      <div className="relative flex h-[568px] w-[282px] flex-col overflow-hidden rounded-[40px] border-[7px] border-[#3d3d40] bg-[#000000] text-white shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+        {/* Status bar + Dynamic Island */}
+        <div className="flex shrink-0 items-center justify-between px-6 pb-1.5 pt-2.5 text-[10px] font-semibold">
+          <span>5:38</span>
           <span
-            className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-            style={{
-              backgroundColor: "var(--lg-positive-bg)",
-              color: "var(--lg-positive-text)",
-            }}
-          >
-            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-            {view === "dm" ? latestMatch?.status || "Preview" : "Live mockup"}
+            aria-hidden="true"
+            className="h-4 w-16 rounded-full bg-[#1a1a1c]"
+          />
+          <span className="flex items-center gap-1 opacity-85">
+            <span className="inline-block h-2 w-3.5 rounded-[2px] border border-white/70 p-[1px]">
+              <span className="block h-full w-4/5 bg-white" />
+            </span>
           </span>
         </div>
 
         {/* STAGE 1: POST */}
         {view === "post" && (
-          <div className="space-y-3">
-            <div className="relative overflow-hidden rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]">
+          <div className="flex min-h-0 flex-1 flex-col">
+            {/* Top bar */}
+            <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
+              <ChevronLeft className="h-4 w-4 opacity-80" aria-hidden="true" />
+              <div className="text-center leading-tight">
+                <p className="text-[9px] font-semibold uppercase tracking-wide text-white/55">
+                  {username}
+                </p>
+                <p className="text-[11px] font-semibold">
+                  {triggerType === "STORY_REPLY" ? "Story" : "Posts"}
+                </p>
+              </div>
+              <span className="w-4" aria-hidden="true" />
+            </div>
+
+            {/* Post header */}
+            <div className="flex items-center justify-between px-3 py-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-[10px] font-bold uppercase text-white">
+                  {username.slice(0, 1)}
+                </span>
+                <span className="text-[11px] font-semibold">{username}</span>
+              </div>
+              <MoreHorizontal className="h-4 w-4 opacity-70" aria-hidden="true" />
+            </div>
+
+            {/* Media */}
+            <div className="relative flex-1 overflow-hidden bg-[#161618]">
               {mediaThumbnail ? (
                 <img
                   src={mediaThumbnail}
                   alt=""
-                  className="aspect-[4/5] max-h-[240px] w-full object-cover"
+                  className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex aspect-[4/3] max-h-[210px] w-full flex-col items-center justify-center gap-2 p-5 text-center">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--lg-surface)] text-[var(--lg-accent-text)] shadow-sm">
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-5 text-center">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-white">
                     {triggerType === "STORY_REPLY" ? (
                       <ImageIcon className="h-5 w-5" aria-hidden="true" />
                     ) : (
                       <Film className="h-5 w-5" aria-hidden="true" />
                     )}
-                  </div>
-                  <p className="line-clamp-3 text-xs font-semibold leading-snug text-[var(--lg-text-primary)]">
-                    {mediaCaption || "All Instagram Posts & Reels"}
+                  </span>
+                  <p className="line-clamp-3 text-[11px] font-medium leading-snug text-white/85">
+                    {mediaCaption || "All Posts & Reels"}
                   </p>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-between px-1 text-[var(--lg-text-muted)]">
-              <div className="flex items-center gap-3">
-                <Heart className="h-4 w-4" aria-hidden="true" />
-                <button
-                  type="button"
-                  onClick={() => setView("comments")}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--lg-text-primary)] hover:underline"
-                >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  Comment
-                </button>
+            {/* Actions + caption */}
+            <div className="space-y-1.5 px-3 py-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Heart className="h-4 w-4" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => setView("comments")}
+                    aria-label="Open comments preview"
+                    className="transition hover:opacity-75"
+                  >
+                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <Bookmark className="h-4 w-4" aria-hidden="true" />
               </div>
-              <span className="font-mono text-[10px]">
-                {matchMode === "ANY"
-                  ? "any text"
-                  : `"${(keywords.split(",")[0] || "LINK").trim()}"`}
-              </span>
+              <p className="line-clamp-2 text-[10px] leading-snug text-white/90">
+                <strong className="font-semibold">{username}</strong>{" "}
+                {mediaCaption ||
+                  `Comment "${matchMode === "ANY" ? "anything" : firstKeyword}" and I'll DM you the link.`}
+              </p>
+              <button
+                type="button"
+                onClick={() => setView("comments")}
+                className="text-[10px] text-white/45 hover:text-white/75"
+              >
+                View all comments
+              </button>
             </div>
 
-            <p className="px-1 text-xs leading-relaxed text-[var(--lg-text-secondary)]">
-              <strong className="text-[var(--lg-text-primary)]">
-                @{username}
-              </strong>{" "}
-              {mediaCaption ||
-                `Comment "${(keywords.split(",")[0] || "LINK").trim()}" below and I'll DM it to you.`}
-            </p>
+            {/* Bottom IG nav */}
+            <div className="flex items-center justify-around border-t border-white/10 py-2.5 text-white/75">
+              <Home className="h-4 w-4" aria-hidden="true" />
+              <Search className="h-4 w-4" aria-hidden="true" />
+              <PlusSquare className="h-4 w-4" aria-hidden="true" />
+              <Film className="h-4 w-4" aria-hidden="true" />
+              <User className="h-4 w-4" aria-hidden="true" />
+            </div>
           </div>
         )}
 
         {/* STAGE 2: COMMENTS */}
         {view === "comments" && (
-          <div className="space-y-3">
-            <div className="space-y-2.5 rounded-2xl bg-[var(--lg-surface-2)] p-3.5 text-xs">
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex items-center justify-center border-b border-white/10 py-2.5">
+              <p className="text-[12px] font-semibold">Comments</p>
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto px-3.5 py-3 text-[11px]">
               {entries.length === 0 ? (
-                <>
-                  <p className="text-[var(--lg-text-primary)]">
-                    <span className="font-semibold">@test_follower</span>{" "}
-                    {(keywords.split(",")[0] || "LINK").trim()} please!
-                  </p>
+                <div className="space-y-2.5">
+                  <div className="flex gap-2">
+                    <span className="mt-0.5 h-6 w-6 shrink-0 rounded-full bg-white/15" />
+                    <div>
+                      <p>
+                        <strong className="font-semibold">test_follower</strong>{" "}
+                        {matchMode === "ANY" ? "Love this!" : firstKeyword}
+                      </p>
+                      <p className="mt-0.5 text-[9px] text-white/40">Reply</p>
+                    </div>
+                  </div>
                   {publicReplyEnabled && triggerType === "COMMENT" && (
-                    <div className="ml-4 border-l-2 border-[var(--lg-glass-border)] pl-3 text-[var(--lg-text-secondary)]">
-                      <span className="font-semibold text-[var(--lg-text-primary)]">
-                        @{username}
-                      </span>{" "}
-                      {interpolate(firstPublicReply)}
+                    <div className="ml-8 flex gap-2 border-l border-white/15 pl-2.5">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-[8px] font-bold uppercase">
+                        {username.slice(0, 1)}
+                      </span>
+                      <p className="text-white/90">
+                        <strong className="font-semibold">{username}</strong>{" "}
+                        {interpolate(firstPublicReply)}
+                      </p>
                     </div>
                   )}
-                </>
+                </div>
               ) : (
                 entries.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="space-y-1.5 rounded-xl bg-[var(--lg-surface)] p-2.5"
-                  >
-                    <p className="text-[var(--lg-text-primary)]">
-                      <span className="font-semibold">@test_follower</span>{" "}
-                      {entry.text}
-                    </p>
+                  <div key={entry.id} className="space-y-2">
+                    <div className="flex gap-2">
+                      <span className="mt-0.5 h-6 w-6 shrink-0 rounded-full bg-white/15" />
+                      <p>
+                        <strong className="font-semibold">test_follower</strong>{" "}
+                        {entry.text}
+                      </p>
+                    </div>
                     {entry.matched ? (
-                      <p className="ml-3 border-l-2 border-[var(--lg-glass-border)] pl-2.5 text-[var(--lg-text-muted)]">
-                        <span className="font-semibold text-[var(--lg-text-primary)]">
-                          @{username}
-                        </span>{" "}
+                      <div className="ml-8 border-l border-white/15 pl-2.5 text-white/85">
+                        <strong className="font-semibold">{username}</strong>{" "}
                         {publicReplyEnabled && triggerType === "COMMENT"
                           ? interpolate(firstPublicReply)
-                          : "Matched — DM dispatched."}
-                      </p>
+                          : "Matched — check DMs."}
+                      </div>
                     ) : (
-                      <p style={{ color: "var(--lg-negative-text)" }}>
-                        No active rule matched this text.
+                      <p className="ml-8 text-[10px] text-[#fca5a5]">
+                        No active keyword matched.
                       </p>
                     )}
                   </div>
@@ -298,157 +306,212 @@ export default function PhoneSimulator({
               )}
             </div>
 
-            <form onSubmit={handleSubmit} className="flex items-center gap-2">
-              <label htmlFor="sim-phone-input" className="sr-only">
-                Test comment or message
+            <form
+              onSubmit={handleSubmit}
+              className="flex items-center gap-2 border-t border-white/10 px-3 py-2.5"
+            >
+              <label htmlFor="sim-phone-comment" className="sr-only">
+                Test comment
               </label>
               <input
-                id="sim-phone-input"
+                id="sim-phone-comment"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder={
-                  triggerType === "COMMENT"
-                    ? "Type a test comment..."
-                    : "Type a test message..."
-                }
-                className="h-10 min-w-0 flex-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)]"
+                placeholder="Add a comment..."
+                className="h-8 min-w-0 flex-1 rounded-full border border-white/15 bg-[#1c1c1e] px-3 text-[11px] text-white placeholder:text-white/40 focus:border-[#0084ff] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={sending || !draft.trim()}
-                aria-label="Send test event"
-                className="lg-prominent inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-45"
+                aria-label="Send test comment"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0084ff] text-white disabled:opacity-40"
               >
                 {sending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Send className="h-3 w-3" />
                 )}
               </button>
             </form>
           </div>
         )}
 
-        {/* STAGE 3: DM (Follow Gate -> Main DM / Carousel -> 23h Follow-Up) */}
+        {/* STAGE 3: DM */}
         {view === "dm" && (
-          <div className="space-y-2.5">
-            <div className="flex justify-end">
-              <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-[var(--lg-accent-fill)] px-3.5 py-2 text-xs text-white">
-                {latestMatch?.text ||
-                  (keywords.split(",")[0] || "LINK").trim()}
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <ChevronLeft className="h-4 w-4 opacity-80" aria-hidden="true" />
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-[10px] font-bold uppercase text-white">
+                  {username.slice(0, 1)}
+                </span>
+                <span className="text-[11px] font-semibold">{username}</span>
+              </div>
+              <div className="flex items-center gap-2.5 text-white/75">
+                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                <Video className="h-3.5 w-3.5" aria-hidden="true" />
               </div>
             </div>
 
-            {requireFollow && (
-              <div className="max-w-[92%] rounded-2xl rounded-bl-sm bg-[var(--lg-surface-2)] p-3 text-xs leading-relaxed text-[var(--lg-text-primary)]">
-                <p className="mb-1 font-mono text-[9px] font-semibold uppercase tracking-wide text-[var(--lg-accent-text)]">
-                  Step 1 · Follow Gate
-                </p>
-                <p className="whitespace-pre-wrap">
-                  {interpolate(
-                    followPromptMessage ||
-                      "Please follow our page first, then tap confirm."
-                  )}
-                </p>
-                <div className="mt-2.5 flex min-h-[34px] items-center justify-center rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-[11px] font-semibold text-[var(--lg-text-primary)]">
-                  {followButtonLabel || "Yes, I followed!"}
+            <div className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3 text-[11px]">
+              {/* Opening user reply bubble */}
+              {triggerType === "DM" && (
+                <div className="flex justify-end">
+                  <div className="max-w-[78%] rounded-2xl rounded-br-sm bg-[#7c3aed] px-3 py-1.5 text-white">
+                    {latestMatch?.text || firstKeyword}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {messageFormat === "CAROUSEL" && validCards.length > 0 ? (
-              <div className="flex gap-2.5 overflow-x-auto pb-1">
-                {validCards.slice(0, 3).map((card, idx) => (
-                  <div
-                    key={idx}
-                    className="w-[210px] shrink-0 overflow-hidden rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]"
-                  >
-                    {card.imageUrl ? (
-                      <img
-                        src={card.imageUrl}
-                        alt=""
-                        className="h-24 w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-20 items-center justify-center bg-[var(--lg-surface)] text-[var(--lg-text-muted)]">
-                        <ImageIcon className="h-5 w-5" aria-hidden="true" />
-                      </div>
-                    )}
-                    <div className="space-y-1 p-3">
-                      <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
-                        {card.title}
-                      </p>
-                      {card.subtitle && (
-                        <p className="line-clamp-2 text-[11px] text-[var(--lg-text-muted)]">
-                          {card.subtitle}
-                        </p>
+              {/* Step 1: Follow Gate / Opening DM */}
+              {requireFollow && (
+                <>
+                  <div className="max-w-[88%] rounded-2xl rounded-bl-sm bg-[#262626] p-2.5 leading-snug text-white">
+                    <p className="whitespace-pre-wrap">
+                      {interpolate(
+                        followPromptMessage ||
+                          "Hey! Please follow first so I can send the link."
                       )}
-                      {card.buttonTitle && (
-                        <div className="mt-2 flex min-h-[32px] items-center justify-between gap-1 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2.5 text-[11px] font-semibold text-[var(--lg-accent-text)]">
-                          <span className="truncate">{card.buttonTitle}</span>
-                          <span className="shrink-0 font-mono text-[9px] text-[var(--lg-text-muted)]">
-                            {ctrPercent}% CTR
-                          </span>
-                        </div>
-                      )}
+                    </p>
+                    <div className="mt-2 rounded-lg bg-[#3a3a3c] px-2.5 py-1.5 text-center text-[10px] font-semibold">
+                      {followButtonLabel || "Yes, I followed!"}
                     </div>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="max-w-[92%] rounded-2xl rounded-bl-sm bg-[var(--lg-surface-2)] p-3 text-xs leading-relaxed text-[var(--lg-text-primary)]">
-                {requireFollow && (
-                  <p
-                    className="mb-1 font-mono text-[9px] font-semibold uppercase tracking-wide"
-                    style={{ color: "var(--lg-positive-text)" }}
-                  >
-                    Step 2 · Unlocked DM
+                  <div className="flex justify-end">
+                    <div className="rounded-2xl rounded-br-sm bg-[#7c3aed] px-3 py-1.5 text-[10px] font-medium text-white">
+                      {followButtonLabel || "Yes, I followed!"}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Step 2: Final DM or Carousel */}
+              {messageFormat === "CAROUSEL" && validCards.length > 0 ? (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {validCards.slice(0, 3).map((card, idx) => (
+                    <div
+                      key={idx}
+                      className="w-[180px] shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-[#262626]"
+                    >
+                      {card.imageUrl ? (
+                        <img
+                          src={card.imageUrl}
+                          alt=""
+                          className="h-20 w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-16 items-center justify-center bg-[#1c1c1e] text-white/35">
+                          <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                        </div>
+                      )}
+                      <div className="space-y-1 p-2.5">
+                        <p className="truncate text-[10px] font-semibold">
+                          {card.title}
+                        </p>
+                        {card.subtitle && (
+                          <p className="line-clamp-2 text-[9px] text-white/60">
+                            {card.subtitle}
+                          </p>
+                        )}
+                        {card.buttonTitle && (
+                          <div className="mt-1.5 rounded-lg bg-[#3a3a3c] px-2 py-1 text-center text-[10px] font-semibold">
+                            {card.buttonTitle}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="max-w-[88%] rounded-2xl rounded-bl-sm bg-[#262626] p-2.5 leading-snug text-white">
+                  <p className="whitespace-pre-wrap">
+                    {interpolate(dmMessage || "Write your DM message.")}
                   </p>
-                )}
-                <p className="whitespace-pre-wrap">
-                  {interpolate(dmMessage || "Write your DM message.")}
-                </p>
-                {buttonTitle && buttonUrl && (
-                  <div className="mt-2.5 flex min-h-[36px] items-center justify-between gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-[11px] font-semibold text-[var(--lg-accent-text)]">
-                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                  {buttonTitle && buttonUrl && (
+                    <div className="mt-2 flex items-center justify-center gap-1 rounded-lg bg-[#3a3a3c] px-2.5 py-1.5 text-[10px] font-semibold">
                       <Link2 className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span className="truncate">{buttonTitle}</span>
-                    </span>
-                    <span className="shrink-0 rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--lg-text-muted)]">
-                      {ctrPercent}% CTR
-                    </span>
-                  </div>
-                )}
-                {button2Title && button2Url && (
-                  <div className="mt-1.5 flex min-h-[36px] items-center justify-between gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-[11px] font-semibold text-[var(--lg-accent-text)]">
-                    <span className="inline-flex min-w-0 items-center gap-1.5">
-                      <ExternalLink
-                        className="h-3 w-3 shrink-0"
-                        aria-hidden="true"
-                      />
+                    </div>
+                  )}
+                  {button2Title && button2Url && (
+                    <div className="mt-1.5 flex items-center justify-center rounded-lg bg-[#3a3a3c] px-2.5 py-1.5 text-[10px] font-semibold">
                       <span className="truncate">{button2Title}</span>
-                    </span>
-                    <span className="shrink-0 rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--lg-text-muted)]">
-                      tracked
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
+                    </div>
+                  )}
+                </div>
+              )}
 
-            {followUpEnabled && followUpMessage.trim() && (
-              <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-dashed border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-3 text-xs leading-relaxed text-[var(--lg-text-secondary)]">
-                <p className="mb-1 font-mono text-[9px] font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
-                  +{followUpDelayHours}h Follow-Up Nudge
+              {followUpEnabled && followUpMessage.trim() && (
+                <div className="max-w-[88%] rounded-2xl rounded-bl-sm border border-dashed border-white/20 bg-[#1a1a1c] p-2.5 text-[10px] leading-snug text-white/80">
+                  <p className="mb-0.5 text-[8px] font-semibold uppercase tracking-wide text-white/45">
+                    +{followUpDelayHours}h follow-up
+                  </p>
+                  <p className="whitespace-pre-wrap">
+                    {interpolate(followUpMessage)}
+                  </p>
+                </div>
+              )}
+
+              {ctrPercent > 0 && (
+                <p className="pt-1 text-center font-mono text-[9px] text-white/40">
+                  Avg CTR: {ctrPercent}%
                 </p>
-                <p className="whitespace-pre-wrap">
-                  {interpolate(followUpMessage)}
-                </p>
-              </div>
-            )}
+              )}
+            </div>
+
+            {/* IG DM input bar */}
+            <form
+              onSubmit={handleSubmit}
+              className="m-2.5 flex items-center gap-2 rounded-full bg-[#1c1c1e] px-2.5 py-1.5"
+            >
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0084ff] text-white">
+                <Send className="h-3 w-3" aria-hidden="true" />
+              </span>
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Message..."
+                aria-label="Test DM input"
+                className="min-w-0 flex-1 bg-transparent text-[11px] text-white placeholder:text-white/45 focus:outline-none"
+              />
+              <Smile className="h-4 w-4 shrink-0 text-white/60" aria-hidden="true" />
+            </form>
           </div>
         )}
       </div>
-    </section>
+
+      {/* ManyChat signature placement: Post | Comments | DM segmented pill UNDER the phone */}
+      <div
+        role="tablist"
+        aria-label="Preview stage"
+        className="inline-flex rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-1"
+      >
+        {(
+          [
+            { value: "post", label: "Post" },
+            { value: "comments", label: "Comments" },
+            { value: "dm", label: "DM" },
+          ] as const
+        ).map((tab) => {
+          const active = view === tab.value;
+          return (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setView(tab.value)}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                active
+                  ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)] shadow-sm"
+                  : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
