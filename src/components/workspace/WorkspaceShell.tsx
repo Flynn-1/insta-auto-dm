@@ -304,7 +304,7 @@ export default function WorkspaceShell({
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col pb-[96px] md:pb-0">
-        <header className="sticky top-2.5 z-20 px-3 pt-2.5 md:hidden">
+        <header className="sticky top-1.5 z-20 px-3 pt-1.5 md:hidden">
           <div className="lg-clear-glass mx-auto flex h-[54px] max-w-[460px] items-center justify-between rounded-full pl-2.5 pr-2">
             <Link
               href="/dashboard"

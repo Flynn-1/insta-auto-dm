@@ -1,19 +1,19 @@
 // Hidden SVG filter generating edge-only optical refraction + subtle prism rim fringe.
-// Center 64% stays neutral #808080 so text behind the glass stays sharp and undistorted.
+// Center 56% stays neutral #808080 so text behind the glass stays sharp and undistorted.
 // Applied via CSS backdrop-filter: url(#lg-edge-refract) in Chromium browsers.
 const DISPLACEMENT_MAP_SVG = encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">` +
     `<defs>` +
       `<linearGradient id="rx" x1="0%" y1="0%" x2="100%" y2="0%">` +
         `<stop offset="0%" stop-color="rgb(255,128,128)"/>` +
-        `<stop offset="18%" stop-color="rgb(128,128,128)"/>` +
-        `<stop offset="82%" stop-color="rgb(128,128,128)"/>` +
+        `<stop offset="22%" stop-color="rgb(128,128,128)"/>` +
+        `<stop offset="78%" stop-color="rgb(128,128,128)"/>` +
         `<stop offset="100%" stop-color="rgb(0,128,128)"/>` +
       `</linearGradient>` +
       `<linearGradient id="gy" x1="0%" y1="0%" x2="0%" y2="100%">` +
         `<stop offset="0%" stop-color="rgb(128,255,128)" stop-opacity="1"/>` +
-        `<stop offset="18%" stop-color="rgb(128,128,128)" stop-opacity="0"/>` +
-        `<stop offset="82%" stop-color="rgb(128,128,128)" stop-opacity="0"/>` +
+        `<stop offset="22%" stop-color="rgb(128,128,128)" stop-opacity="0"/>` +
+        `<stop offset="78%" stop-color="rgb(128,128,128)" stop-opacity="0"/>` +
         `<stop offset="100%" stop-color="rgb(128,0,128)" stop-opacity="1"/>` +
       `</linearGradient>` +
     `</defs>` +
@@ -46,7 +46,7 @@ export default function LiquidGlassFilter() {
           <feDisplacementMap
             in="SourceGraphic"
             in2="edgeMap"
-            scale={38}
+            scale={44}
             xChannelSelector="R"
             yChannelSelector="G"
             result="baseRefract"
@@ -54,7 +54,7 @@ export default function LiquidGlassFilter() {
           <feDisplacementMap
             in="SourceGraphic"
             in2="edgeMap"
-            scale={42}
+            scale={48}
             xChannelSelector="R"
             yChannelSelector="G"
             result="redShift"
@@ -62,7 +62,7 @@ export default function LiquidGlassFilter() {
           <feDisplacementMap
             in="SourceGraphic"
             in2="edgeMap"
-            scale={34}
+            scale={40}
             xChannelSelector="R"
             yChannelSelector="G"
             result="blueShift"
