@@ -125,10 +125,10 @@ export default function WorkspaceShell({
     <div className="lg-page lg-ambient min-h-screen md:flex">
       <LiquidGlassFilter />
 
-      {/* ManyChat-style collapsible left sidebar */}
+      {/* Floating Liquid Glass capsule sidebar (desktop only) */}
       <aside
-        className={`hidden transition-[width] duration-200 md:sticky md:top-0 md:z-10 md:flex md:h-screen md:shrink-0 md:flex-col md:justify-between md:border-r md:border-[var(--lg-glass-border)] md:bg-[var(--lg-surface)] ${
-          collapsed ? "md:w-[72px] md:p-2.5" : "md:w-[248px] md:p-3.5"
+        className={`lg-clear-glass lg-squircle hidden transition-[width] duration-200 md:sticky md:top-3 md:z-10 md:m-3 md:flex md:h-[calc(100vh-24px)] md:shrink-0 md:flex-col md:justify-between ${
+          collapsed ? "md:w-[76px] md:p-2.5" : "md:w-[244px] md:p-3.5"
         }`}
       >
         <div className="space-y-4">
@@ -187,7 +187,7 @@ export default function WorkspaceShell({
           )}
 
           {/* Primary Nav */}
-          <nav aria-label="Workspace navigation" className="space-y-0.5">
+          <nav aria-label="Workspace navigation" className="space-y-1">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = isRouteActive(item.href);
@@ -197,20 +197,14 @@ export default function WorkspaceShell({
                   href={item.href}
                   title={collapsed ? item.label : undefined}
                   aria-current={active ? "page" : undefined}
-                  className={`relative flex h-[40px] items-center rounded-xl text-[13px] font-medium transition-colors ${
-                    collapsed ? "justify-center px-0" : "gap-3 px-3"
+                  className={`lg-jelly-btn relative flex min-h-[42px] items-center rounded-full text-[13px] transition-colors ${
+                    collapsed ? "justify-center px-0" : "gap-3 px-3.5"
                   } ${
                     active
-                      ? "bg-[var(--lg-surface-2)] font-semibold text-[var(--lg-text-primary)]"
-                      : "text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)]/60 hover:text-[var(--lg-text-primary)]"
+                      ? "lg-liquid-pill font-semibold text-[var(--lg-front-btn-text)]"
+                      : "font-medium text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)]/60 hover:text-[var(--lg-text-primary)]"
                   }`}
                 >
-                  {active && !collapsed && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-[var(--lg-accent-fill)]"
-                    />
-                  )}
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
                       active ? "text-[var(--lg-accent-text)]" : ""
@@ -227,7 +221,7 @@ export default function WorkspaceShell({
         {/* Bottom Quota Meter + User */}
         <div className="space-y-2.5">
           {!collapsed && (
-            <div className="rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-3">
+            <div className="rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-3">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold text-[var(--lg-text-primary)]">
                   Monthly DMs
@@ -252,7 +246,7 @@ export default function WorkspaceShell({
           )}
 
           <div
-            className={`flex items-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] ${
+            className={`flex items-center rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] ${
               collapsed ? "justify-center p-2" : "justify-between gap-2 p-2.5"
             }`}
           >
@@ -272,7 +266,7 @@ export default function WorkspaceShell({
               disabled={signingOut}
               aria-label="Sign out"
               title="Sign out"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] transition hover:opacity-80 disabled:opacity-60"
+              className="lg-jelly-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] transition hover:opacity-80 disabled:opacity-60"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
