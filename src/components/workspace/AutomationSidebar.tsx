@@ -35,9 +35,9 @@ export default function AutomationSidebar() {
         />
       </aside>
 
-      {/* Tablet/mobile floating Liquid Glass capsule */}
-      <div className="px-3 pt-3 lg:hidden">
-        <div className="lg-clear-glass mx-auto max-w-[460px] overflow-x-auto rounded-full p-1">
+      {/* Tablet/mobile recessed glass pill track */}
+      <div className="px-4 pb-1 pt-4 lg:hidden">
+        <div className="no-scrollbar mx-auto max-w-[460px] overflow-x-auto rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-1 shadow-[inset_0_1px_0_var(--lg-gloss-rim)]">
           <JellyNav
             orientation="horizontal"
             ariaLabel="Automation sections"

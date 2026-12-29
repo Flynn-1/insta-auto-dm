@@ -293,7 +293,7 @@ export default function TemplateGalleryModal({
 
             <div className="flex min-h-0 flex-1 flex-col md:flex-row">
               {/* Mobile horizontal scrollable filter bar; Desktop sidebar */}
-              <aside className="flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-3 md:block md:w-[210px] md:space-y-5 md:overflow-y-auto md:pb-6">
+              <aside className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-3 md:block md:w-[210px] md:space-y-5 md:overflow-y-auto md:pb-6">
                 <button
                   type="button"
                   onClick={() => setFilter({ kind: "ALL" })}

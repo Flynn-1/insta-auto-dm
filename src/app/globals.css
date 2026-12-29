@@ -160,6 +160,15 @@ body {
   font-variant-numeric: slashed-zero tabular-nums;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .heading-balance {
   text-wrap: balance;
 }

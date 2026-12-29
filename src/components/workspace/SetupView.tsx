@@ -241,7 +241,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
 
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
         {/* Mobile/tablet scrollable jelly tab switcher */}
-        <div className="overflow-x-auto pb-1 lg:hidden">
+        <div className="no-scrollbar overflow-x-auto pb-1 lg:hidden">
           <JellyTabs<SettingsTab>
             ariaLabel="Settings sections"
             value={activeTab}

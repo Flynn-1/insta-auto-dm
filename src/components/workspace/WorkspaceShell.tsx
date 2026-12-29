@@ -205,7 +205,47 @@ export default function WorkspaceShell({
             )}
           </button>
 
-          {!collapsed && (
+          {collapsed ? (
+            <Link
+              href="/dashboard/setup"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+              }}
+              title={`Monthly DMs: ${quotaUsed} / ${quotaMax}`}
+              aria-label={`Monthly DMs: ${quotaUsed} of ${quotaMax}. Manage Plan & Setup`}
+              className="lg-jelly-btn lg-liquid-pill mx-auto flex h-11 w-11 items-center justify-center rounded-full"
+            >
+              <svg
+                viewBox="0 0 36 36"
+                className="h-7 w-7"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="18"
+                  cy="18"
+                  r="13"
+                  fill="none"
+                  stroke="var(--lg-glass-border)"
+                  strokeWidth="4.5"
+                />
+                <circle
+                  cx="18"
+                  cy="18"
+                  r="13"
+                  fill="none"
+                  stroke="var(--lg-accent-text)"
+                  strokeWidth="4.5"
+                  strokeLinecap="round"
+                  transform="rotate(-90 18 18)"
+                  strokeDasharray={81.68}
+                  strokeDashoffset={
+                    81.68 *
+                    (1 - Math.max(quotaUsed > 0 ? 0.06 : 0, quotaPct / 100))
+                  }
+                />
+              </svg>
+            </Link>
+          ) : (
             <div className="rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-3">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold text-[var(--lg-text-primary)]">
@@ -264,7 +304,7 @@ export default function WorkspaceShell({
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col pb-[96px] md:pb-0">
-        <header className="sticky top-3 z-20 px-3 pt-3 md:hidden">
+        <header className="sticky top-2.5 z-20 px-3 pt-2.5 md:hidden">
           <div className="lg-clear-glass mx-auto flex h-[54px] max-w-[460px] items-center justify-between rounded-full pl-2.5 pr-2">
             <Link
               href="/dashboard"

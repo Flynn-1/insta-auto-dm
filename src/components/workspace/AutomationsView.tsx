@@ -175,7 +175,7 @@ export default function AutomationsView() {
       </div>
 
       {/* Folder Cards Row (ManyChat /cms style) */}
-      <div className="overflow-x-auto pb-1">
+      <div className="no-scrollbar overflow-x-auto pb-1">
         <JellyTabs<string>
           ariaLabel="Automation folders"
           value={folderFilter}
