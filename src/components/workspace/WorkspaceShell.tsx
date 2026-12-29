@@ -238,13 +238,13 @@ export default function WorkspaceShell({
               </div>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--lg-surface)]">
                 <div
-                  className="h-full rounded-full bg-[var(--lg-accent-fill)] transition-[width] duration-300"
+                  className="h-full rounded-full bg-[var(--lg-text-primary)]/70 transition-[width] duration-300"
                   style={{ width: `${Math.max(quotaUsed > 0 ? 4 : 0, quotaPct)}%` }}
                 />
               </div>
               <Link
                 href="/dashboard/setup"
-                className="mt-2.5 inline-flex min-h-[32px] w-full items-center justify-center rounded-lg bg-[var(--lg-accent-fill)] px-2.5 text-[11px] font-semibold text-white transition hover:opacity-90"
+                className="lg-prominent mt-2.5 inline-flex min-h-[34px] w-full items-center justify-center rounded-full px-2.5 text-[11px] font-semibold"
               >
                 Manage Plan &amp; Setup
               </Link>

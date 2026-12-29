@@ -1483,7 +1483,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                   <button
                     type="button"
                     onClick={() => setEditingBtnId(null)}
-                    className="rounded-lg bg-[#0084ff] px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                    className="lg-prominent rounded-full px-4 py-1.5 text-xs font-semibold"
                   >
                     Done
                   </button>
@@ -1932,7 +1932,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
             type="button"
             onClick={() => setShowAddMenu((v) => !v)}
             aria-label="Add step"
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0084ff] text-white shadow-xl transition hover:scale-105"
+            className="lg-prominent flex h-12 w-12 items-center justify-center rounded-full"
           >
             <Plus className="h-6 w-6" />
           </button>

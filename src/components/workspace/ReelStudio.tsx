@@ -767,10 +767,10 @@ export default function ReelStudio() {
                     <button
                       type="button"
                       onClick={() => setMediaId("ALL")}
-                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition ${
+                      className={`lg-jelly-btn flex flex-1 items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-semibold transition ${
                         mediaId === "ALL"
-                          ? "border-[#0084ff] bg-[#0084ff]/10 text-[var(--lg-text-primary)]"
-                          : "border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-muted)]"
+                          ? "lg-liquid-pill"
+                          : "border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-muted)]"
                       }`}
                     >
                       <Globe className="h-3.5 w-3.5" aria-hidden="true" />
@@ -785,10 +785,10 @@ export default function ReelStudio() {
                           setMediaId(pickablePosts[0].id);
                         }
                       }}
-                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition ${
+                      className={`lg-jelly-btn flex flex-1 items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-semibold transition ${
                         mediaId !== "ALL"
-                          ? "border-[#0084ff] bg-[#0084ff]/10 text-[var(--lg-text-primary)]"
-                          : "border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-muted)]"
+                          ? "lg-liquid-pill"
+                          : "border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-muted)]"
                       }`}
                     >
                       <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />

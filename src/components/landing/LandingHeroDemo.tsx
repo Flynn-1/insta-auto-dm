@@ -182,8 +182,8 @@ export default function LandingHeroDemo() {
                 onClick={() => executeTest(kw)}
                 className={`lg-capsule-press min-h-[40px] whitespace-nowrap rounded-full px-3.5 font-mono text-xs font-semibold ${
                   active
-                    ? "bg-[var(--lg-accent-fill)] text-white"
-                    : "text-white hover:opacity-80"
+                    ? "lg-liquid-pill text-white"
+                    : "text-white/90 hover:opacity-80"
                 }`}
               >
                 {kw}

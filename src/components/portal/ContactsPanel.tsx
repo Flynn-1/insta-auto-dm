@@ -541,7 +541,7 @@ export default function ContactsPanel({
                 />
                 <button
                   type="submit"
-                  className="rounded bg-[var(--lg-accent-fill)] px-2 py-1 text-[11px] font-semibold text-white"
+                  className="lg-prominent rounded-full px-3 py-1 text-[11px] font-semibold"
                 >
                   Apply
                 </button>

@@ -67,17 +67,17 @@ export default function JellyTabs<T extends string | number>({
 
   const pillClass =
     variant === "cobalt"
-      ? "bg-[var(--lg-accent-fill)] jelly-pill-gloss"
+      ? "lg-liquid-pill jelly-pill-gloss"
       : variant === "ink"
         ? "bg-[var(--lg-text-primary)] jelly-pill-gloss"
-        : "bg-[var(--lg-surface-solid)] border border-[var(--lg-glass-border)] jelly-pill-gloss";
+        : "lg-liquid-pill jelly-pill-gloss";
 
   const activeTextClass =
     variant === "cobalt"
-      ? "text-white"
+      ? "text-[var(--lg-front-btn-text)]"
       : variant === "ink"
         ? "text-[var(--lg-surface)]"
-        : "text-[var(--lg-text-primary)]";
+        : "text-[var(--lg-front-btn-text)]";
 
   const heightClass =
     size === "sm"

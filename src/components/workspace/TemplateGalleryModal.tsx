@@ -299,7 +299,7 @@ export default function TemplateGalleryModal({
                   onClick={() => setFilter({ kind: "ALL" })}
                   className={`lg-jelly-btn shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-left text-[13px] font-medium transition md:block md:w-full md:rounded-xl md:py-2 ${
                     filter.kind === "ALL"
-                      ? "bg-[var(--lg-accent-fill)] font-semibold text-white"
+                      ? "lg-liquid-pill font-semibold"
                       : "text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
                   }`}
                 >
@@ -320,7 +320,7 @@ export default function TemplateGalleryModal({
                         onClick={() => setFilter({ kind: "GOAL", value: g.id })}
                         className={`lg-jelly-btn shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-left text-[13px] transition md:block md:w-full md:rounded-xl ${
                           active
-                            ? "bg-[var(--lg-accent-fill)] font-semibold text-white"
+                            ? "lg-liquid-pill font-semibold"
                             : "text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
                         }`}
                       >
@@ -346,7 +346,7 @@ export default function TemplateGalleryModal({
                         }
                         className={`lg-jelly-btn shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-left text-[13px] transition md:block md:w-full md:rounded-xl ${
                           active
-                            ? "bg-[var(--lg-accent-fill)] font-semibold text-white"
+                            ? "lg-liquid-pill font-semibold"
                             : "text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
                         }`}
                       >

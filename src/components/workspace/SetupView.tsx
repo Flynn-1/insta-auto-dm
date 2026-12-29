@@ -878,13 +878,17 @@ function ToggleSwitch({
       className="lg-jelly-btn flex min-h-[36px] items-center gap-3 text-left text-xs font-medium text-[var(--lg-text-primary)]"
     >
       <span
-        className={`relative inline-flex h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors ${
-          checked ? "bg-[var(--lg-accent-fill)]" : "bg-[var(--lg-surface-2)] border border-[var(--lg-glass-border)]"
+        className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border p-0.5 transition-colors ${
+          checked
+            ? "border-[var(--lg-front-btn-border)] bg-[var(--lg-clear-edge-tint)]"
+            : "border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]"
         }`}
       >
         <span
-          className={`jelly-pill-gloss h-5 w-5 rounded-full bg-white transition-transform duration-300 ${
-            checked ? "translate-x-5" : "translate-x-0"
+          className={`jelly-pill-gloss h-5 w-5 rounded-full transition-transform duration-300 ${
+            checked
+              ? "lg-liquid-pill translate-x-5"
+              : "bg-white/90 translate-x-0"
           }`}
           style={{ transitionTimingFunction: "var(--lg-ease-jelly)" }}
         />
