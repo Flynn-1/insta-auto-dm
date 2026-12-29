@@ -132,8 +132,8 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     name: "Respond to all your DMs",
     folder: "Inbox",
     triggerType: "DM",
-    matchMode: "FUZZY",
-    keywords: "price, pricing, info, link",
+    matchMode: "ANY",
+    keywords: "",
     publicReplyEnabled: false,
     requireFollow: false,
     dmMessage:
@@ -185,7 +185,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     requireFollow: false,
     messageFormat: "CAROUSEL",
     dmMessage: "Here are my affiliate picks from this post, {username}:",
-    buttonTitle: "Shop Picks",
+    buttonTitle: "Shop All Picks",
     buttonUrl: "https://cylrc.com/shop",
     carouselCards: [
       {
@@ -457,10 +457,11 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     triggerBucket: "DM",
     name: "Solo DM",
     folder: "Lead Magnets",
-    triggerType: "DM",
+    triggerType: "COMMENT",
     matchMode: "CONTAINS",
     keywords: "link, drop",
-    publicReplyEnabled: false,
+    publicReplyEnabled: true,
+    publicReplies: DEFAULT_REPLIES,
     requireFollow: false,
     dmMessage: "Here's your link, {username}:",
     buttonTitle: "Open Link",

@@ -147,41 +147,26 @@ function makeCurve(sx: number, sy: number, tx: number, ty: number) {
 }
 
 function buildInitialGraph(props: FlowCanvasViewProps): GraphSnapshot {
+  const hasOpeningStep =
+    Boolean(props.requireFollow) ||
+    Boolean(props.followPromptMessage && props.followPromptMessage.trim());
+
   const nodes: GraphNode[] = [
     {
       id: "trigger-1",
       kind: "trigger",
       x: 72,
-      y: 230,
+      y: hasOpeningStep ? 230 : 185,
       title: "When...",
       text: "",
     },
     {
-      id: "private-1",
-      kind: "privateReply",
-      x: 392,
-      y: 92,
-      title: "Send Message",
-      text:
-        props.followPromptMessage ||
-        "I'm so excited you'd like to see what I've got on offer!",
-      buttons: [
-        {
-          id: "btn-open-1",
-          title: props.followButtonLabel || "Send me the link",
-          url: "",
-          action: "NEXT_STEP",
-        },
-      ],
-    },
-    {
       id: "msg-main",
       kind: "message",
-      x: 785,
-      y: 120,
+      x: hasOpeningStep ? 785 : 440,
+      y: hasOpeningStep ? 120 : 150,
       title: "Send Message",
-      text:
-        props.dmMessage || "Tap below to grab the link you asked for:",
+      text: props.dmMessage || "Tap below to grab the link you asked for:",
       buttons: [
         ...(props.buttonTitle.trim()
           ? [
@@ -210,63 +195,95 @@ function buildInitialGraph(props: FlowCanvasViewProps): GraphSnapshot {
         props.followUpMessage ||
         "Did you have any questions about the link? I'm here to help!",
     },
-    {
-      id: "note-1",
-      kind: "note",
-      x: 392,
-      y: 356,
-      title: "Private Reply Rule",
-      text: "This is the first message a follower sees after commenting. Meta allows text and buttons only — tapping the button unlocks the 24-hour window.",
-    },
   ];
 
-  const edges: GraphEdge[] = [
-    {
-      id: "e-trigger-private",
-      sourceNodeId: "trigger-1",
-      sourcePortId: "then",
-      targetNodeId: "private-1",
-    },
-    {
-      id: "e-private-main",
-      sourceNodeId: "private-1",
-      sourcePortId: "btn-open-1",
-      targetNodeId: "msg-main",
-    },
-  ];
+  const edges: GraphEdge[] = [];
 
-  if (props.requireFollow) {
-    nodes.push({
-      id: "cond-follow",
-      kind: "condition",
-      x: 750,
-      y: 44,
-      title: "Follows you?",
-      text:
-        props.notFollowingMessage ||
-        "Looks like you haven't followed yet! Tap Follow and press confirm again.",
-    });
-    const main = nodes.find((n) => n.id === "msg-main");
-    if (main) {
-      main.x = 1070;
-      main.y = 110;
-    }
-    edges.splice(
-      1,
-      1,
+  if (hasOpeningStep) {
+    nodes.push(
       {
-        id: "e-private-cond",
-        sourceNodeId: "private-1",
-        sourcePortId: "btn-open-1",
-        targetNodeId: "cond-follow",
+        id: "private-1",
+        kind: "privateReply",
+        x: 392,
+        y: 92,
+        title: "Send Message",
+        text:
+          props.followPromptMessage ||
+          "I'm so excited you'd like to see what I've got on offer!",
+        buttons: [
+          {
+            id: "btn-open-1",
+            title: props.followButtonLabel || "Send me the link",
+            url: "",
+            action: "NEXT_STEP",
+          },
+        ],
       },
       {
-        id: "e-cond-main",
-        sourceNodeId: "cond-follow",
-        sourcePortId: "yes",
+        id: "note-1",
+        kind: "note",
+        x: 392,
+        y: 356,
+        title: "Private Reply Rule",
+        text: "This is the first message a follower sees after commenting. Meta allows text and buttons only — tapping the button unlocks the 24-hour window.",
+      }
+    );
+
+    edges.push(
+      {
+        id: "e-trigger-private",
+        sourceNodeId: "trigger-1",
+        sourcePortId: "then",
+        targetNodeId: "private-1",
+      },
+      {
+        id: "e-private-main",
+        sourceNodeId: "private-1",
+        sourcePortId: "btn-open-1",
         targetNodeId: "msg-main",
       }
     );
+
+    if (props.requireFollow) {
+      nodes.push({
+        id: "cond-follow",
+        kind: "condition",
+        x: 750,
+        y: 44,
+        title: "Follows you?",
+        text:
+          props.notFollowingMessage ||
+          "Looks like you haven't followed yet! Tap Follow and press confirm again.",
+      });
+      const main = nodes.find((n) => n.id === "msg-main");
+      if (main) {
+        main.x = 1070;
+        main.y = 110;
+      }
+      edges.splice(
+        1,
+        1,
+        {
+          id: "e-private-cond",
+          sourceNodeId: "private-1",
+          sourcePortId: "btn-open-1",
+          targetNodeId: "cond-follow",
+        },
+        {
+          id: "e-cond-main",
+          sourceNodeId: "cond-follow",
+          sourcePortId: "yes",
+          targetNodeId: "msg-main",
+        }
+      );
+    }
+  } else {
+    edges.push({
+      id: "e-trigger-main",
+      sourceNodeId: "trigger-1",
+      sourcePortId: "then",
+      targetNodeId: "msg-main",
+    });
   }
 
   return { nodes, edges };

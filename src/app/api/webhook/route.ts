@@ -9,7 +9,7 @@ import {
 } from "@/lib/automation";
 import { decryptToken } from "@/lib/crypto";
 import { hideInstagramComment } from "@/lib/instagram";
-import { upsertContact } from "@/lib/contacts";
+import { extractLeadData, upsertContact } from "@/lib/contacts";
 import { handleFlowReply } from "@/lib/flows";
 
 export const dynamic = "force-dynamic";
@@ -220,9 +220,17 @@ export async function POST(request: NextRequest) {
             select: { id: true },
           });
           isNewContact = !existingContact;
+          const extracted = message.text && !isStoryMention
+            ? extractLeadData(message.text)
+            : {};
           await upsertContact({
             accountId: account.id,
             igUserId: recipientId,
+            ...(extracted.email ? { email: extracted.email } : {}),
+            ...(extracted.phone ? { phone: extracted.phone } : {}),
+            ...(extracted.email || extracted.phone
+              ? { addTags: ["lead-captured"] }
+              : {}),
           });
         } catch (contactErr) {
           console.warn("Contact upsert warning:", contactErr);

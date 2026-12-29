@@ -277,8 +277,7 @@ export default function ReelStudio() {
       setPublicReplyEnabled(tpl.publicReplyEnabled);
       if (tpl.publicReplies) setReplyLines([...tpl.publicReplies]);
       setRequireFollow(tpl.requireFollow);
-      if (tpl.followPromptMessage)
-        setFollowPromptMessage(tpl.followPromptMessage);
+      setFollowPromptMessage(tpl.followPromptMessage || "");
       if (tpl.followButtonLabel) setFollowButtonLabel(tpl.followButtonLabel);
       if (tpl.notFollowingMessage)
         setNotFollowingMessage(tpl.notFollowingMessage);
@@ -1069,6 +1068,14 @@ export default function ReelStudio() {
                   </>
                 ) : (
                   <div className="space-y-2.5">
+                    {triggerType === "COMMENT" && (
+                      <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-snug text-amber-200">
+                        Meta only sends Carousels inside the 24h DM window. On a
+                        direct comment reply, your fallback text + link sends
+                        automatically (or switch trigger to DM / add Follow Gate
+                        for live swipeable cards).
+                      </p>
+                    )}
                     {carouselCards.map((card, idx) => (
                       <div
                         key={idx}
