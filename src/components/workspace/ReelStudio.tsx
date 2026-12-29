@@ -15,12 +15,14 @@ import {
   Loader2,
   MessageCircle,
   Plus,
+  Redo2,
   Sparkles,
+  Undo2,
   UserPlus,
   X,
 } from "lucide-react";
 import PhoneSimulator from "./PhoneSimulator";
-import FlowCanvasView from "./FlowCanvasView";
+import FlowCanvasView, { type FlowCanvasHandle } from "./FlowCanvasView";
 import JellySelect from "@/components/ui/JellySelect";
 import type {
   AutomationRuleItem,
@@ -121,6 +123,11 @@ export default function ReelStudio() {
   const router = useRouter();
   const dmInputRef = useRef<HTMLTextAreaElement>(null);
   const appliedQueryRef = useRef(false);
+  const flowHandleRef = useRef<FlowCanvasHandle | null>(null);
+  const [historyState, setHistoryState] = useState({
+    canUndo: false,
+    canRedo: false,
+  });
 
   const [accounts, setAccounts] = useState<IgAccount[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState("");
@@ -589,6 +596,26 @@ export default function ReelStudio() {
               </span>
               <button
                 type="button"
+                disabled={!historyState.canUndo}
+                onClick={() => flowHandleRef.current?.undo()}
+                aria-label="Undo"
+                title="Undo (Ctrl+Z)"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35"
+              >
+                <Undo2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                disabled={!historyState.canRedo}
+                onClick={() => flowHandleRef.current?.redo()}
+                aria-label="Redo"
+                title="Redo (Ctrl+Shift+Z)"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35"
+              >
+                <Redo2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowFlowPreview(true)}
                 className="inline-flex h-8 items-center rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)]"
               >
@@ -654,7 +681,6 @@ export default function ReelStudio() {
       {/* FLOW BUILDER MODE */}
       {builderMode === "flow" ? (
         <FlowCanvasView
-          name={name}
           triggerType={triggerType}
           setTriggerType={setTriggerType}
           mediaId={mediaId}
@@ -699,9 +725,9 @@ export default function ReelStudio() {
           setFollowUpMessage={setFollowUpMessage}
           sends={sends}
           clicks={clicks}
-          pendingCount={stats.pendingCount}
           ctrPercent={ctrPercent}
-          isActive={isActive}
+          handleRef={flowHandleRef}
+          onHistoryChange={setHistoryState}
         />
       ) : (
         /* 2-COLUMN QUICK AUTOMATION (ManyChat easy-builder) */

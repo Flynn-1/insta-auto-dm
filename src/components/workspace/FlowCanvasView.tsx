@@ -1,11 +1,19 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
   Clock,
   Film,
+  GitBranch,
   HelpCircle,
   Image as ImageIcon,
   Instagram,
@@ -16,6 +24,7 @@ import {
   Pencil,
   Plus,
   Sparkles,
+  StickyNote,
   Trash2,
   Type,
   UserPlus,
@@ -30,23 +39,51 @@ import type {
   TriggerType,
 } from "./types";
 
-export type FlowNodeId = "trigger" | "openingDm" | "mainMessage";
-
-export interface Pos {
-  x: number;
-  y: number;
+export interface FlowButtonItem {
+  id: string;
+  title: string;
+  url: string;
+  action: "NEXT_STEP" | "OPEN_URL";
 }
 
-const EMPTY_CARD: CarouselCardItem = {
-  title: "",
-  subtitle: "",
-  imageUrl: "",
-  buttonTitle: "View Offer",
-  buttonUrl: "https://cylrc.com",
-};
+export type FlowNodeKind =
+  | "trigger"
+  | "privateReply"
+  | "message"
+  | "condition"
+  | "note";
+
+export interface GraphNode {
+  id: string;
+  kind: FlowNodeKind;
+  x: number;
+  y: number;
+  title: string;
+  text: string;
+  buttons?: FlowButtonItem[];
+  delayEnabled?: boolean;
+  delayHours?: number;
+  followUpText?: string;
+}
+
+export interface GraphEdge {
+  id: string;
+  sourceNodeId: string;
+  sourcePortId: string;
+  targetNodeId: string;
+}
+
+interface GraphSnapshot {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export interface FlowCanvasHandle {
+  undo: () => void;
+  redo: () => void;
+}
 
 interface FlowCanvasViewProps {
-  name: string;
   triggerType: TriggerType;
   setTriggerType: (v: TriggerType) => void;
   mediaId: string;
@@ -91,39 +128,152 @@ interface FlowCanvasViewProps {
   setFollowUpMessage: (v: string) => void;
   sends: number;
   clicks: number;
-  pendingCount: number;
   ctrPercent: number;
-  isActive: boolean;
-  onUndo?: () => void;
-  onRedo?: () => void;
-  onAutoArrangeSignal?: number;
+  handleRef?: React.MutableRefObject<FlowCanvasHandle | null>;
+  onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void;
 }
 
-function getDefaultPositions(requireFollow: boolean): Record<FlowNodeId, Pos> {
-  if (requireFollow) {
-    return {
-      openingDm: { x: 185, y: 76 },
-      trigger: { x: 185, y: 318 },
-      mainMessage: { x: 760, y: 170 },
-    };
-  }
-  return {
-    openingDm: { x: 185, y: 76 },
-    trigger: { x: 155, y: 185 },
-    mainMessage: { x: 640, y: 145 },
-  };
-}
-
-const NODE_WIDTH: Record<FlowNodeId, number> = {
-  openingDm: 256,
-  trigger: 266,
-  mainMessage: 268,
+const EMPTY_CARD: CarouselCardItem = {
+  title: "",
+  subtitle: "",
+  imageUrl: "",
+  buttonTitle: "View Offer",
+  buttonUrl: "https://cylrc.com",
 };
 
 function makeCurve(sx: number, sy: number, tx: number, ty: number) {
-  const dx = Math.max(84, Math.abs(tx - sx) * 0.48);
+  const dx = Math.max(72, Math.abs(tx - sx) * 0.48);
   return `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`;
 }
+
+function buildInitialGraph(props: FlowCanvasViewProps): GraphSnapshot {
+  const nodes: GraphNode[] = [
+    {
+      id: "trigger-1",
+      kind: "trigger",
+      x: 72,
+      y: 230,
+      title: "When...",
+      text: "",
+    },
+    {
+      id: "private-1",
+      kind: "privateReply",
+      x: 392,
+      y: 92,
+      title: "Send Message",
+      text:
+        props.followPromptMessage ||
+        "I'm so excited you'd like to see what I've got on offer!",
+      buttons: [
+        {
+          id: "btn-open-1",
+          title: props.followButtonLabel || "Send me the link",
+          url: "",
+          action: "NEXT_STEP",
+        },
+      ],
+    },
+    {
+      id: "msg-main",
+      kind: "message",
+      x: 785,
+      y: 120,
+      title: "Send Message",
+      text:
+        props.dmMessage || "Tap below to grab the link you asked for:",
+      buttons: [
+        ...(props.buttonTitle.trim()
+          ? [
+              {
+                id: "btn-url-1",
+                title: props.buttonTitle,
+                url: props.buttonUrl,
+                action: "OPEN_URL" as const,
+              },
+            ]
+          : []),
+        ...(props.button2Title.trim()
+          ? [
+              {
+                id: "btn-url-2",
+                title: props.button2Title,
+                url: props.button2Url,
+                action: "OPEN_URL" as const,
+              },
+            ]
+          : []),
+      ],
+      delayEnabled: props.followUpEnabled,
+      delayHours: props.followUpDelayHours || 23,
+      followUpText:
+        props.followUpMessage ||
+        "Did you have any questions about the link? I'm here to help!",
+    },
+    {
+      id: "note-1",
+      kind: "note",
+      x: 392,
+      y: 356,
+      title: "Private Reply Rule",
+      text: "This is the first message a follower sees after commenting. Meta allows text and buttons only — tapping the button unlocks the 24-hour window.",
+    },
+  ];
+
+  const edges: GraphEdge[] = [
+    {
+      id: "e-trigger-private",
+      sourceNodeId: "trigger-1",
+      sourcePortId: "then",
+      targetNodeId: "private-1",
+    },
+    {
+      id: "e-private-main",
+      sourceNodeId: "private-1",
+      sourcePortId: "btn-open-1",
+      targetNodeId: "msg-main",
+    },
+  ];
+
+  if (props.requireFollow) {
+    nodes.push({
+      id: "cond-follow",
+      kind: "condition",
+      x: 750,
+      y: 44,
+      title: "Follows you?",
+      text:
+        props.notFollowingMessage ||
+        "Looks like you haven't followed yet! Tap Follow and press confirm again.",
+    });
+    const main = nodes.find((n) => n.id === "msg-main");
+    if (main) {
+      main.x = 1070;
+      main.y = 110;
+    }
+    edges.splice(
+      1,
+      1,
+      {
+        id: "e-private-cond",
+        sourceNodeId: "private-1",
+        sourcePortId: "btn-open-1",
+        targetNodeId: "cond-follow",
+      },
+      {
+        id: "e-cond-main",
+        sourceNodeId: "cond-follow",
+        sourcePortId: "yes",
+        targetNodeId: "msg-main",
+      }
+    );
+  }
+
+  return { nodes, edges };
+}
+
+let seqCounter = 10;
+const nextId = (prefix: string) => `${prefix}-${++seqCounter}`;
 
 export default function FlowCanvasView(props: FlowCanvasViewProps) {
   const {
@@ -141,50 +291,56 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
     setPublicReplyEnabled,
     replyLines,
     setReplyLines,
-    dmMessage,
     setDmMessage,
-    buttonTitle,
     setButtonTitle,
-    buttonUrl,
     setButtonUrl,
-    button2Title,
     setButton2Title,
-    button2Url,
     setButton2Url,
     messageFormat,
     setMessageFormat,
     carouselCards,
     setCarouselCards,
-    requireFollow,
     setRequireFollow,
-    followPromptMessage,
     setFollowPromptMessage,
-    followButtonLabel,
     setFollowButtonLabel,
-    notFollowingMessage,
     setNotFollowingMessage,
-    followUpEnabled,
     setFollowUpEnabled,
-    followUpDelayHours,
     setFollowUpDelayHours,
-    followUpMessage,
     setFollowUpMessage,
-    sends,
-    clicks,
-    ctrPercent,
+    handleRef,
+    onHistoryChange,
   } = props;
 
-  const [selectedNode, setSelectedNode] = useState<FlowNodeId | null>(null);
+  const [graph, setGraph] = useState<GraphSnapshot>(() =>
+    buildInitialGraph(props)
+  );
+  const [past, setPast] = useState<GraphSnapshot[]>([]);
+  const [future, setFuture] = useState<GraphSnapshot[]>([]);
+
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [editingBtnId, setEditingBtnId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [editingButtonIdx, setEditingButtonIdx] = useState<0 | 1 | null>(null);
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [showNotes, setShowNotes] = useState(true);
-  const [zoom, setZoom] = useState(0.95);
-  const [pan, setPan] = useState<Pos>({ x: 0, y: 0 });
-  const [positions, setPositions] = useState<Record<FlowNodeId, Pos>>(() =>
-    getDefaultPositions(requireFollow)
-  );
+  const [zoom, setZoom] = useState(0.92);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [portCoords, setPortCoords] = useState<{
+    out: Record<string, { x: number; y: number }>;
+    in: Record<string, { x: number; y: number }>;
+  }>({ out: {}, in: {} });
 
+  const [wireDraft, setWireDraft] = useState<{
+    sourceNodeId: string;
+    sourcePortId: string;
+    sx: number;
+    sy: number;
+    cx: number;
+    cy: number;
+  } | null>(null);
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<
     | {
         kind: "pan";
@@ -196,15 +352,470 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
       }
     | {
         kind: "node";
-        id: FlowNodeId;
+        nodeId: string;
         startX: number;
         startY: number;
         origX: number;
         origY: number;
         moved: boolean;
+        before: GraphSnapshot;
       }
     | null
   >(null);
+
+  // Sync canonical graph edits back to ReelStudio form state so Save persists everything cleanly
+  const syncGraphToParent = useCallback(
+    (snap: GraphSnapshot) => {
+      const priv = snap.nodes.find((n) => n.kind === "privateReply");
+      if (priv) {
+        setFollowPromptMessage(priv.text);
+        if (priv.buttons?.[0]?.title) {
+          setFollowButtonLabel(priv.buttons[0].title);
+        }
+      }
+      const cond = snap.nodes.find((n) => n.kind === "condition");
+      setRequireFollow(Boolean(cond));
+      if (cond?.text) setNotFollowingMessage(cond.text);
+
+      const main =
+        snap.nodes.find((n) => n.id === "msg-main") ||
+        snap.nodes.find((n) => n.kind === "message");
+      if (main) {
+        setDmMessage(main.text);
+        const urlBtns = (main.buttons || []).filter(
+          (b) => b.action === "OPEN_URL"
+        );
+        setButtonTitle(urlBtns[0]?.title || "");
+        setButtonUrl(urlBtns[0]?.url || "");
+        setButton2Title(urlBtns[1]?.title || "");
+        setButton2Url(urlBtns[1]?.url || "");
+        setFollowUpEnabled(Boolean(main.delayEnabled));
+        setFollowUpDelayHours(main.delayHours || 23);
+        if (main.followUpText != null) setFollowUpMessage(main.followUpText);
+      }
+    },
+    [
+      setButton2Title,
+      setButton2Url,
+      setButtonTitle,
+      setButtonUrl,
+      setDmMessage,
+      setFollowButtonLabel,
+      setFollowPromptMessage,
+      setFollowUpDelayHours,
+      setFollowUpEnabled,
+      setFollowUpMessage,
+      setNotFollowingMessage,
+      setRequireFollow,
+    ]
+  );
+
+  const commit = useCallback(
+    (updater: (prev: GraphSnapshot) => GraphSnapshot, pushUndo = true) => {
+      setGraph((prev) => {
+        const next = updater(prev);
+        if (pushUndo) {
+          setPast((p) => [...p.slice(-24), prev]);
+          setFuture([]);
+        }
+        syncGraphToParent(next);
+        return next;
+      });
+    },
+    [syncGraphToParent]
+  );
+
+  const undo = useCallback(() => {
+    setPast((p) => {
+      if (p.length === 0) return p;
+      const previous = p[p.length - 1];
+      setFuture((f) => [graph, ...f]);
+      setGraph(previous);
+      syncGraphToParent(previous);
+      return p.slice(0, -1);
+    });
+  }, [graph, syncGraphToParent]);
+
+  const redo = useCallback(() => {
+    setFuture((f) => {
+      if (f.length === 0) return f;
+      const next = f[0];
+      setPast((p) => [...p, graph]);
+      setGraph(next);
+      syncGraphToParent(next);
+      return f.slice(1);
+    });
+  }, [graph, syncGraphToParent]);
+
+  useEffect(() => {
+    if (handleRef) handleRef.current = { undo, redo };
+  }, [handleRef, undo, redo]);
+
+  useEffect(() => {
+    onHistoryChange?.({ canUndo: past.length > 0, canRedo: future.length > 0 });
+  }, [past.length, future.length, onHistoryChange]);
+
+  // Keyboard shortcuts: Delete edge, Ctrl+Z / Ctrl+Shift+Z
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedEdgeId
+      ) {
+        e.preventDefault();
+        commit((prev) => ({
+          ...prev,
+          edges: prev.edges.filter((ed) => ed.id !== selectedEdgeId),
+        }));
+        setSelectedEdgeId(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedEdgeId, undo, redo, commit]);
+
+  // Measure real DOM port positions so wires NEVER detach from dots/buttons!
+  const measurePorts = useCallback(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const sRect = stage.getBoundingClientRect();
+    const outMap: Record<string, { x: number; y: number }> = {};
+    const inMap: Record<string, { x: number; y: number }> = {};
+
+    stage.querySelectorAll<HTMLElement>("[data-port-out]").forEach((el) => {
+      const key = el.dataset.portOut;
+      if (!key) return;
+      const r = el.getBoundingClientRect();
+      outMap[key] = {
+        x: (r.left + r.width / 2 - sRect.left) / zoom,
+        y: (r.top + r.height / 2 - sRect.top) / zoom,
+      };
+    });
+
+    stage.querySelectorAll<HTMLElement>("[data-port-in]").forEach((el) => {
+      const key = el.dataset.portIn;
+      if (!key) return;
+      const r = el.getBoundingClientRect();
+      inMap[key] = {
+        x: (r.left + r.width / 2 - sRect.left) / zoom,
+        y: (r.top + r.height / 2 - sRect.top) / zoom,
+      };
+    });
+
+    setPortCoords({ out: outMap, in: inMap });
+  }, [zoom]);
+
+  useLayoutEffect(() => {
+    measurePorts();
+    const raf = window.requestAnimationFrame(measurePorts);
+    return () => window.cancelAnimationFrame(raf);
+  }, [
+    measurePorts,
+    graph,
+    keywords,
+    mediaThumbnail,
+    messageFormat,
+    carouselCards,
+    showNotes,
+    sidebarOpen,
+  ]);
+
+  useEffect(() => {
+    window.addEventListener("resize", measurePorts);
+    return () => window.removeEventListener("resize", measurePorts);
+  }, [measurePorts]);
+
+  const toStageCoords = (clientX: number, clientY: number) => {
+    const stage = stageRef.current;
+    if (!stage) return { x: 0, y: 0 };
+    const r = stage.getBoundingClientRect();
+    return {
+      x: (clientX - r.left) / zoom,
+      y: (clientY - r.top) / zoom,
+    };
+  };
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    if (
+      target.closest("[data-flow-node]") ||
+      target.closest("[data-flow-ui]") ||
+      target.closest("[data-port-out]") ||
+      target.closest("[data-edge-hit]")
+    ) {
+      return;
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      kind: "pan",
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: pan.x,
+      origY: pan.y,
+      moved: false,
+    };
+  };
+
+  const handleNodePointerDown = (
+    nodeId: string,
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    const target = e.target as HTMLElement;
+    if (
+      target.closest("[data-port-out]") ||
+      target.closest("input, textarea, button")
+    ) {
+      return;
+    }
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const node = graph.nodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    dragRef.current = {
+      kind: "node",
+      nodeId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: node.x,
+      origY: node.y,
+      moved: false,
+      before: graph,
+    };
+  };
+
+  const startWireDrag = (
+    sourceNodeId: string,
+    sourcePortId: string,
+    e: React.PointerEvent
+  ) => {
+    e.stopPropagation();
+    const key = `${sourceNodeId}:${sourcePortId}`;
+    const anchor = portCoords.out[key];
+    const pt = anchor || toStageCoords(e.clientX, e.clientY);
+    setWireDraft({
+      sourceNodeId,
+      sourcePortId,
+      sx: pt.x,
+      sy: pt.y,
+      cx: pt.x,
+      cy: pt.y,
+    });
+    viewportRef.current?.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (wireDraft) {
+      const pt = toStageCoords(e.clientX, e.clientY);
+      setWireDraft((w) => (w ? { ...w, cx: pt.x, cy: pt.y } : null));
+      return;
+    }
+    const d = dragRef.current;
+    if (!d) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) d.moved = true;
+
+    if (d.kind === "pan") {
+      setPan({ x: d.origX + dx, y: d.origY + dy });
+    } else {
+      setGraph((prev) => ({
+        ...prev,
+        nodes: prev.nodes.map((n) =>
+          n.id === d.nodeId
+            ? {
+                ...n,
+                x: Math.round(d.origX + dx / zoom),
+                y: Math.round(d.origY + dy / zoom),
+              }
+            : n
+        ),
+      }));
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (wireDraft) {
+      const el = document.elementFromPoint(
+        e.clientX,
+        e.clientY
+      ) as HTMLElement | null;
+      const targetNodeEl = el?.closest("[data-flow-node]") as HTMLElement | null;
+      const targetId = targetNodeEl?.dataset.flowNode;
+      if (targetId && targetId !== wireDraft.sourceNodeId) {
+        const targetObj = graph.nodes.find((n) => n.id === targetId);
+        if (targetObj && targetObj.kind !== "trigger" && targetObj.kind !== "note") {
+          commit((prev) => ({
+            ...prev,
+            edges: [
+              ...prev.edges.filter(
+                (ed) =>
+                  !(
+                    ed.sourceNodeId === wireDraft.sourceNodeId &&
+                    ed.sourcePortId === wireDraft.sourcePortId
+                  )
+              ),
+              {
+                id: nextId("edge"),
+                sourceNodeId: wireDraft.sourceNodeId,
+                sourcePortId: wireDraft.sourcePortId,
+                targetNodeId: targetId,
+              },
+            ],
+          }));
+        }
+      }
+      setWireDraft(null);
+      try {
+        viewportRef.current?.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
+    const d = dragRef.current;
+    if (!d) return;
+    dragRef.current = null;
+    if (d.kind === "node") {
+      if (d.moved) {
+        setPast((p) => [...p.slice(-24), d.before]);
+        setFuture([]);
+      } else {
+        setSelectedNodeId(d.nodeId);
+        setSelectedEdgeId(null);
+        setEditingBtnId(null);
+        setSidebarOpen(true);
+      }
+    } else if (!d.moved) {
+      setSelectedNodeId(null);
+      setSelectedEdgeId(null);
+      setEditingBtnId(null);
+    }
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
+
+  const addNode = (kind: FlowNodeKind) => {
+    const id = nextId(kind);
+    const offset = (graph.nodes.length % 5) * 28;
+    const baseX = Math.round((-pan.x + 360) / zoom) + offset;
+    const baseY = Math.round((-pan.y + 180) / zoom) + offset;
+    const newNode: GraphNode =
+      kind === "privateReply"
+        ? {
+            id,
+            kind,
+            x: baseX,
+            y: baseY,
+            title: "Send Message",
+            text: "Hey! Ready for the link? Tap below!",
+            buttons: [
+              {
+                id: nextId("btn"),
+                title: "Send it!",
+                url: "",
+                action: "NEXT_STEP",
+              },
+            ],
+          }
+        : kind === "condition"
+          ? {
+              id,
+              kind,
+              x: baseX,
+              y: baseY,
+              title: "Follows you?",
+              text: "Please follow first so I can unlock the link!",
+            }
+          : kind === "note"
+            ? {
+                id,
+                kind,
+                x: baseX,
+                y: baseY,
+                title: "Note",
+                text: "Double-click to add a note for your team.",
+              }
+            : {
+                id,
+                kind: "message",
+                x: baseX,
+                y: baseY,
+                title: "Send Message",
+                text: "Here's your link!",
+                buttons: [
+                  {
+                    id: nextId("btn"),
+                    title: "Open Link",
+                    url: "https://cylrc.com",
+                    action: "OPEN_URL",
+                  },
+                ],
+                delayEnabled: false,
+                delayHours: 23,
+                followUpText: "Checking in — did you grab it?",
+              };
+
+    commit((prev) => ({ ...prev, nodes: [...prev.nodes, newNode] }));
+    setSelectedNodeId(id);
+    if (kind !== "note") setSidebarOpen(true);
+    setShowAddMenu(false);
+  };
+
+  const deleteNode = (id: string) => {
+    commit((prev) => ({
+      nodes: prev.nodes.filter((n) => n.id !== id),
+      edges: prev.edges.filter(
+        (ed) => ed.sourceNodeId !== id && ed.targetNodeId !== id
+      ),
+    }));
+    if (selectedNodeId === id) {
+      setSelectedNodeId(null);
+      setEditingBtnId(null);
+    }
+  };
+
+  const patchNode = (id: string, patch: Partial<GraphNode>) => {
+    commit((prev) => ({
+      ...prev,
+      nodes: prev.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)),
+    }));
+  };
+
+  const autoArrange = () => {
+    setZoom(0.92);
+    setPan({ x: 0, y: 0 });
+    commit((prev) => {
+      const arranged = prev.nodes.map((n) => {
+        if (n.kind === "trigger") return { ...n, x: 72, y: 230 };
+        if (n.kind === "privateReply") return { ...n, x: 392, y: 92 };
+        if (n.kind === "condition") return { ...n, x: 740, y: 56 };
+        if (n.kind === "note") return { ...n, x: 392, y: 356 };
+        if (n.id === "msg-main")
+          return {
+            ...n,
+            x: prev.nodes.some((x) => x.kind === "condition") ? 1055 : 785,
+            y: 120,
+          };
+        return n;
+      });
+      return { ...prev, nodes: arranged };
+    });
+  };
+
+  const selectedNode =
+    graph.nodes.find((n) => n.id === selectedNodeId) || null;
+  const activeButton =
+    selectedNode?.buttons?.find((b) => b.id === editingBtnId) || null;
 
   const kwList = useMemo(
     () =>
@@ -214,7 +825,6 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
         .filter(Boolean),
     [keywords]
   );
-  const validCards = carouselCards.filter((c) => c.title.trim());
 
   const triggerTitle =
     triggerType === "COMMENT"
@@ -234,149 +844,6 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
           ? "Story Mention"
           : "DM Keyword";
 
-  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest("[data-flow-node]")) return;
-    if ((e.target as HTMLElement).closest("[data-flow-ui]")) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      kind: "pan",
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: pan.x,
-      origY: pan.y,
-      moved: false,
-    };
-  };
-
-  const handleNodePointerDown = (
-    id: FlowNodeId,
-    e: React.PointerEvent<HTMLDivElement>
-  ) => {
-    e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      kind: "node",
-      id,
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: positions[id].x,
-      origY: positions[id].y,
-      moved: false,
-    };
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    const d = dragRef.current;
-    if (!d) return;
-    const dx = e.clientX - d.startX;
-    const dy = e.clientY - d.startY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) d.moved = true;
-
-    if (d.kind === "pan") {
-      setPan({ x: d.origX + dx, y: d.origY + dy });
-    } else {
-      setPositions((prev) => ({
-        ...prev,
-        [d.id]: {
-          x: Math.round(d.origX + dx / zoom),
-          y: Math.round(d.origY + dy / zoom),
-        },
-      }));
-    }
-  };
-
-  const handlePointerUp = (e: React.PointerEvent) => {
-    const d = dragRef.current;
-    if (!d) return;
-    dragRef.current = null;
-    if (!d.moved) {
-      if (d.kind === "node") {
-        setSelectedNode(d.id);
-        setSidebarOpen(true);
-        setEditingButtonIdx(null);
-      } else {
-        setSelectedNode(null);
-        setEditingButtonIdx(null);
-      }
-    }
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // already released
-    }
-  };
-
-  const autoArrange = () => {
-    setZoom(0.95);
-    setPan({ x: 0, y: 0 });
-    setPositions(getDefaultPositions(requireFollow));
-  };
-
-  const openStep = (id: FlowNodeId) => {
-    setSelectedNode(id);
-    setSidebarOpen(true);
-    setEditingButtonIdx(null);
-    setShowAddMenu(false);
-  };
-
-  // Compute exact ManyChat-style smooth Bézier connectors
-  const tPos = positions.trigger;
-  const oPos = positions.openingDm;
-  const mPos = positions.mainMessage;
-
-  const connectors: {
-    id: string;
-    sx: number;
-    sy: number;
-    tx: number;
-    ty: number;
-    d: string;
-    filled?: boolean;
-  }[] = [];
-
-  if (requireFollow) {
-    // Opening DM button -> Main Message top-left edge
-    const oSx = oPos.x + NODE_WIDTH.openingDm;
-    const oSy = oPos.y + 148;
-    const mTx = mPos.x;
-    const mTy = mPos.y + 44;
-    connectors.push({
-      id: "opening-main",
-      sx: oSx,
-      sy: oSy,
-      tx: mTx,
-      ty: mTy,
-      d: makeCurve(oSx, oSy, mTx, mTy),
-      filled: true,
-    });
-    // Trigger Then -> Main Message top-left edge (matches ManyChat reference curve)
-    const tSx = tPos.x + NODE_WIDTH.trigger;
-    const tSy = tPos.y + 186;
-    connectors.push({
-      id: "trigger-main",
-      sx: tSx,
-      sy: tSy,
-      tx: mTx,
-      ty: mTy,
-      d: makeCurve(tSx, tSy, mTx, mTy),
-      filled: true,
-    });
-  } else {
-    const tSx = tPos.x + NODE_WIDTH.trigger;
-    const tSy = tPos.y + 186;
-    const mTx = mPos.x;
-    const mTy = mPos.y + 44;
-    connectors.push({
-      id: "trigger-main",
-      sx: tSx,
-      sy: tSy,
-      tx: mTx,
-      ty: mTy,
-      d: makeCurve(tSx, tSy, mTx, mTy),
-      filled: true,
-    });
-  }
-
   const pickablePosts = media.filter((item) => {
     const product = (item.media_product_type || "").toUpperCase();
     return triggerType === "STORY_REPLY"
@@ -384,86 +851,73 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
       : product !== "STORY";
   });
 
-  const updateCard = (
-    idx: number,
-    key: keyof CarouselCardItem,
-    value: string
+  const validCards = carouselCards.filter((c) => c.title.trim());
+
+  const connectedPorts = useMemo(() => {
+    const set = new Set<string>();
+    graph.edges.forEach((e) => set.add(`${e.sourceNodeId}:${e.sourcePortId}`));
+    return set;
+  }, [graph.edges]);
+
+  const updateButton = (
+    nodeId: string,
+    btnId: string,
+    patch: Partial<FlowButtonItem>
   ) => {
-    setCarouselCards((prev) =>
-      prev.map((c, i) => (i === idx ? { ...c, [key]: value } : c))
-    );
+    const node = graph.nodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    patchNode(nodeId, {
+      buttons: (node.buttons || []).map((b) =>
+        b.id === btnId ? { ...b, ...patch } : b
+      ),
+    });
   };
 
-  const hasBtn1 = Boolean(buttonTitle.trim());
-  const hasBtn2 = Boolean(button2Title.trim());
-  const dmMaxChars = hasBtn1 || hasBtn2 ? 640 : 1000;
-  const openBtnTitle = editingButtonIdx === 1 ? button2Title : buttonTitle;
-  const openBtnUrl = editingButtonIdx === 1 ? button2Url : buttonUrl;
+  const deleteButton = (nodeId: string, btnId: string) => {
+    const node = graph.nodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    commit((prev) => ({
+      nodes: prev.nodes.map((n) =>
+        n.id === nodeId
+          ? { ...n, buttons: (n.buttons || []).filter((b) => b.id !== btnId) }
+          : n
+      ),
+      edges: prev.edges.filter(
+        (ed) => !(ed.sourceNodeId === nodeId && ed.sourcePortId === btnId)
+      ),
+    }));
+    setEditingBtnId(null);
+  };
 
   return (
     <div className="relative flex min-h-[calc(100vh-56px)] flex-1 bg-[#1e1e1e]">
-      {/* LEFT-RAIL INSPECTOR DRAWER (dark plum header matching ManyChat edit view) */}
-      {sidebarOpen && (
+      {/* LEFT-RAIL INSPECTOR DRAWER (plum header matching ManyChat) */}
+      {sidebarOpen && selectedNode && selectedNode.kind !== "note" && (
         <aside
           data-flow-ui="sidebar"
-          className="relative z-20 flex w-[304px] shrink-0 flex-col border-r border-white/10 bg-[#181818] text-white"
+          className="relative z-20 flex w-[308px] shrink-0 flex-col border-r border-white/10 bg-[#181818] text-white"
         >
-          {/* Subtle dark plum drawer header */}
-          <div className="flex h-12 items-center justify-center gap-2 bg-[#341f37] px-4">
-            <h2 className="text-sm font-semibold">
-              {selectedNode === "trigger"
-                ? "When..."
-                : selectedNode === "openingDm"
-                  ? "Send Message"
-                  : selectedNode === "mainMessage"
-                    ? "Send Message"
-                    : "Flow Summary"}
-            </h2>
-            <Pencil className="h-3.5 w-3.5 text-white/60" aria-hidden="true" />
+          <div className="flex h-12 items-center justify-between bg-[#341f37] px-4">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold">{selectedNode.title}</h2>
+              <Pencil className="h-3.5 w-3.5 text-white/55" aria-hidden="true" />
+            </div>
+            {selectedNode.kind !== "trigger" && (
+              <button
+                type="button"
+                onClick={() => deleteNode(selectedNode.id)}
+                aria-label="Delete step"
+                title="Delete step"
+                className="rounded p-1 text-white/55 hover:bg-white/10 hover:text-[#f87171]"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
           <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
-            {/* NO NODE SELECTED: Metrics & Quick overview */}
-            {!selectedNode && (
-              <div className="space-y-4">
-                <p className="text-xs font-semibold text-white/60">
-                  Key metrics
-                </p>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="rounded-lg border border-white/10 bg-[#232323] p-3">
-                    <p className="text-[11px] text-white/55">Sends</p>
-                    <p className="mt-1 font-mono text-lg font-bold tabular-nums">
-                      {sends}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-white/10 bg-[#232323] p-3">
-                    <p className="text-[11px] text-white/55">Clicks</p>
-                    <p className="mt-1 font-mono text-lg font-bold tabular-nums">
-                      {clicks}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-white/10 bg-[#232323] p-3">
-                    <p className="text-[11px] text-white/55">CTR</p>
-                    <p className="mt-1 font-mono text-lg font-bold tabular-nums">
-                      {sends > 0 ? `${ctrPercent}%` : "0%"}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-white/10 bg-[#232323] p-3">
-                    <p className="text-[11px] text-white/55">Steps</p>
-                    <p className="mt-1 font-mono text-lg font-bold tabular-nums">
-                      {requireFollow ? 3 : 2}
-                    </p>
-                  </div>
-                </div>
-                <p className="text-[11px] leading-relaxed text-white/50">
-                  Click any card on the canvas to edit its message, buttons,
-                  delay, or trigger rules right here.
-                </p>
-              </div>
-            )}
-
-            {/* TRIGGER INSPECTOR */}
-            {selectedNode === "trigger" && (
+            {/* TRIGGER */}
+            {selectedNode.kind === "trigger" && (
               <div className="space-y-3.5">
                 <div className="flex gap-1 rounded-lg bg-[#232323] p-1 text-[11px] font-semibold">
                   {(["COMMENT", "STORY_REPLY", "DM"] as const).map((t) => (
@@ -593,177 +1047,21 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
               </div>
             )}
 
-            {/* OPENING DM / PRIVATE REPLY INSPECTOR */}
-            {selectedNode === "openingDm" && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-[12px] text-white/80">
-                    Send{" "}
-                    <span className="border-b border-dashed border-white/50 pb-0.5 font-semibold text-white">
-                      as Private Reply
-                    </span>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRequireFollow(false);
-                      setSelectedNode(null);
-                    }}
-                    className="text-[11px] font-semibold text-[#fca5a5] hover:underline"
-                  >
-                    Remove
-                  </button>
-                </div>
-
-                {/* Bubble editor box */}
-                <div className="overflow-hidden rounded-xl border border-white/10 bg-[#232323]">
-                  <textarea
-                    rows={4}
-                    maxLength={640}
-                    value={followPromptMessage}
-                    onChange={(e) => setFollowPromptMessage(e.target.value)}
-                    className="w-full resize-none bg-transparent p-3 text-xs leading-relaxed text-white focus:outline-none"
-                  />
-                  <div className="flex items-center justify-end gap-2 px-3 pb-2 text-[10px] text-white/45">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFollowPromptMessage(
-                          `${followPromptMessage} {username}`.trim()
-                        )
-                      }
-                      className="rounded px-1 font-mono text-white/70 hover:bg-white/10"
-                      title="Insert username"
-                    >
-                      {"{}"}
-                    </button>
-                    <span className="font-mono tabular-nums">
-                      {640 - followPromptMessage.length}
-                    </span>
-                  </div>
-                  <div className="border-t border-white/10 px-3 py-2">
-                    <label className="mb-1 block text-[10px] text-white/45">
-                      Confirm button
-                    </label>
-                    <input
-                      maxLength={20}
-                      value={followButtonLabel}
-                      onChange={(e) => setFollowButtonLabel(e.target.value)}
-                      className="h-8 w-full rounded-md border border-white/10 bg-[#181818] px-2.5 text-center text-xs font-semibold text-[#4da6ff]"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-[11px] text-white/60">
-                    If not following yet (reminder)
-                  </label>
-                  <textarea
-                    rows={2}
-                    maxLength={640}
-                    value={notFollowingMessage}
-                    onChange={(e) => setNotFollowingMessage(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#232323] p-2.5 text-xs text-white focus:outline-none"
-                  />
-                </div>
-
-                <div className="rounded-lg border border-dashed border-white/10 px-3 py-2 text-center text-[11px] text-white/30">
-                  + Add Quick Reply (disabled on Private Reply)
-                </div>
-              </div>
-            )}
-
-            {/* MAIN 24H SEND MESSAGE INSPECTOR */}
-            {selectedNode === "mainMessage" && (
+            {/* PRIVATE REPLY OR 24H SEND MESSAGE */}
+            {(selectedNode.kind === "privateReply" ||
+              selectedNode.kind === "message") && (
               <div className="space-y-3.5">
                 <p className="text-[12px] text-white/80">
                   Send{" "}
                   <span className="border-b border-dashed border-white/50 pb-0.5 font-semibold text-white">
-                    within 24 hour window
+                    {selectedNode.kind === "privateReply"
+                      ? "as Private Reply"
+                      : "within 24 hour window"}
                   </span>
                 </p>
 
-                {messageFormat === "TEXT" ? (
-                  <div className="overflow-hidden rounded-xl border border-white/10 bg-[#232323]">
-                    <textarea
-                      rows={3}
-                      maxLength={dmMaxChars}
-                      value={dmMessage}
-                      onChange={(e) => setDmMessage(e.target.value)}
-                      className="w-full resize-none bg-transparent p-3 text-xs leading-relaxed text-white focus:outline-none"
-                    />
-                    <div className="flex items-center justify-end gap-2 px-3 pb-2 text-[10px] text-white/45">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDmMessage(`${dmMessage} {username}`.trim())
-                        }
-                        className="rounded px-1 font-mono text-white/70 hover:bg-white/10"
-                        title="Insert username"
-                      >
-                        {"{}"}
-                      </button>
-                      <span className="font-mono tabular-nums">
-                        {dmMaxChars - dmMessage.length}
-                      </span>
-                    </div>
-
-                    {/* Stacked clickable button rows (opens Edit Button popover!) */}
-                    {hasBtn1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setEditingButtonIdx(editingButtonIdx === 0 ? null : 0)
-                        }
-                        className={`flex w-full items-center justify-between border-t border-white/10 px-3 py-2.5 text-xs font-medium transition hover:bg-white/5 ${
-                          editingButtonIdx === 0
-                            ? "text-[#4ade80]"
-                            : "text-[#4da6ff]"
-                        }`}
-                      >
-                        <span className="truncate">{buttonTitle}</span>
-                        <Link2 className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                      </button>
-                    )}
-
-                    {hasBtn2 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setEditingButtonIdx(editingButtonIdx === 1 ? null : 1)
-                        }
-                        className={`flex w-full items-center justify-between border-t border-white/10 px-3 py-2.5 text-xs font-medium transition hover:bg-white/5 ${
-                          editingButtonIdx === 1
-                            ? "text-[#4ade80]"
-                            : "text-[#4da6ff]"
-                        }`}
-                      >
-                        <span className="truncate">{button2Title}</span>
-                        <Link2 className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                      </button>
-                    )}
-
-                    {(!hasBtn1 || !hasBtn2) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!hasBtn1) {
-                            setButtonTitle("Open Link");
-                            setButtonUrl(buttonUrl || "https://cylrc.com");
-                            setEditingButtonIdx(0);
-                          } else {
-                            setButton2Title("Bonus Link");
-                            setButton2Url(button2Url || "https://cylrc.com");
-                            setEditingButtonIdx(1);
-                          }
-                        }}
-                        className="w-full border-t border-dashed border-white/15 py-2 text-center text-[11px] font-medium text-white/55 hover:bg-white/5 hover:text-white"
-                      >
-                        + Add Button
-                      </button>
-                    )}
-                  </div>
-                ) : (
+                {selectedNode.id === "msg-main" &&
+                messageFormat === "CAROUSEL" ? (
                   <div className="space-y-2.5">
                     {carouselCards.map((card, i) => (
                       <div
@@ -789,7 +1087,11 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                         <input
                           value={card.title}
                           onChange={(e) =>
-                            updateCard(i, "title", e.target.value)
+                            setCarouselCards((p) =>
+                              p.map((c, idx) =>
+                                idx === i ? { ...c, title: e.target.value } : c
+                              )
+                            )
                           }
                           placeholder="Title"
                           className="h-8 w-full rounded border border-white/10 bg-[#181818] px-2 text-xs text-white"
@@ -797,7 +1099,13 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                         <input
                           value={card.subtitle}
                           onChange={(e) =>
-                            updateCard(i, "subtitle", e.target.value)
+                            setCarouselCards((p) =>
+                              p.map((c, idx) =>
+                                idx === i
+                                  ? { ...c, subtitle: e.target.value }
+                                  : c
+                              )
+                            )
                           }
                           placeholder="Subtitle"
                           className="h-8 w-full rounded border border-white/10 bg-[#181818] px-2 text-xs text-white"
@@ -805,7 +1113,13 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                         <input
                           value={card.buttonTitle}
                           onChange={(e) =>
-                            updateCard(i, "buttonTitle", e.target.value)
+                            setCarouselCards((p) =>
+                              p.map((c, idx) =>
+                                idx === i
+                                  ? { ...c, buttonTitle: e.target.value }
+                                  : c
+                              )
+                            )
                           }
                           placeholder="Button"
                           className="h-8 w-full rounded border border-white/10 bg-[#181818] px-2 text-xs text-white"
@@ -824,107 +1138,239 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                       </button>
                     )}
                   </div>
-                )}
-
-                {/* Delay pill & Follow-up block inside drawer */}
-                {followUpEnabled && (
-                  <>
-                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#232323] px-3 py-2.5">
-                      <span className="inline-flex items-center gap-1.5 text-xs text-white/80">
-                        <Clock className="h-3.5 w-3.5 text-[#a78bfa]" />
-                        Waiting
-                        <input
-                          type="number"
-                          min={1}
-                          max={23}
-                          value={followUpDelayHours}
-                          onChange={(e) =>
-                            setFollowUpDelayHours(
-                              Math.min(
-                                23,
-                                Math.max(1, Number(e.target.value) || 1)
-                              )
-                            )
-                          }
-                          className="mx-1 h-6 w-11 rounded border border-white/15 bg-[#181818] text-center font-mono text-[11px] text-white"
-                        />
-                        hour(s)
-                      </span>
+                ) : (
+                  <div className="overflow-hidden rounded-xl border border-white/10 bg-[#232323]">
+                    <textarea
+                      rows={4}
+                      maxLength={
+                        (selectedNode.buttons?.length || 0) > 0 ? 640 : 1000
+                      }
+                      value={selectedNode.text}
+                      onChange={(e) =>
+                        patchNode(selectedNode.id, { text: e.target.value })
+                      }
+                      className="w-full resize-none bg-transparent p-3 text-xs leading-relaxed text-white focus:outline-none"
+                    />
+                    <div className="flex items-center justify-end gap-2 px-3 pb-2 text-[10px] text-white/45">
                       <button
                         type="button"
-                        onClick={() => setFollowUpEnabled(false)}
-                        aria-label="Remove delay"
-                        className="text-white/40 hover:text-[#fca5a5]"
+                        onClick={() =>
+                          patchNode(selectedNode.id, {
+                            text: `${selectedNode.text} {username}`.trim(),
+                          })
+                        }
+                        className="rounded px-1 font-mono text-white/70 hover:bg-white/10"
+                        title="Insert username"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        {"{}"}
                       </button>
+                      <span className="font-mono tabular-nums">
+                        {((selectedNode.buttons?.length || 0) > 0 ? 640 : 1000) -
+                          selectedNode.text.length}
+                      </span>
                     </div>
-                    <div className="rounded-xl border border-white/10 bg-[#232323] p-2.5">
-                      <textarea
-                        rows={2}
-                        maxLength={640}
-                        value={followUpMessage}
-                        onChange={(e) => setFollowUpMessage(e.target.value)}
-                        className="w-full resize-none bg-transparent text-xs text-white focus:outline-none"
-                      />
+
+                    {(selectedNode.buttons || []).map((btn) => (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        onClick={() =>
+                          setEditingBtnId(
+                            editingBtnId === btn.id ? null : btn.id
+                          )
+                        }
+                        className={`flex w-full items-center justify-between border-t border-white/10 px-3 py-2.5 text-xs font-medium transition hover:bg-white/5 ${
+                          editingBtnId === btn.id
+                            ? "text-[#4ade80]"
+                            : "text-[#4da6ff]"
+                        }`}
+                      >
+                        <span className="truncate">{btn.title}</span>
+                        {btn.action === "OPEN_URL" ? (
+                          <Link2 className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                        )}
+                      </button>
+                    ))}
+
+                    {(selectedNode.buttons?.length || 0) < 3 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nb: FlowButtonItem = {
+                            id: nextId("btn"),
+                            title:
+                              selectedNode.kind === "privateReply"
+                                ? "See More"
+                                : "Open Link",
+                            url:
+                              selectedNode.kind === "privateReply"
+                                ? ""
+                                : "https://cylrc.com",
+                            action:
+                              selectedNode.kind === "privateReply"
+                                ? "NEXT_STEP"
+                                : "OPEN_URL",
+                          };
+                          patchNode(selectedNode.id, {
+                            buttons: [...(selectedNode.buttons || []), nb],
+                          });
+                          setEditingBtnId(nb.id);
+                        }}
+                        className="w-full border-t border-dashed border-white/15 py-2 text-center text-[11px] font-medium text-white/55 hover:bg-white/5 hover:text-white"
+                      >
+                        + Add Button
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {selectedNode.kind === "privateReply" && (
+                  <div className="rounded-lg border border-dashed border-white/10 px-3 py-2 text-center text-[11px] text-white/30">
+                    + Add Quick Reply (disabled on Private Reply)
+                  </div>
+                )}
+
+                {selectedNode.kind === "message" && (
+                  <>
+                    {selectedNode.delayEnabled && (
+                      <>
+                        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#232323] px-3 py-2.5">
+                          <span className="inline-flex items-center gap-1.5 text-xs text-white/80">
+                            <Clock className="h-3.5 w-3.5 text-[#a78bfa]" />
+                            Waiting
+                            <input
+                              type="number"
+                              min={1}
+                              max={23}
+                              value={selectedNode.delayHours || 23}
+                              onChange={(e) =>
+                                patchNode(selectedNode.id, {
+                                  delayHours: Math.min(
+                                    23,
+                                    Math.max(1, Number(e.target.value) || 1)
+                                  ),
+                                })
+                              }
+                              className="mx-1 h-6 w-11 rounded border border-white/15 bg-[#181818] text-center font-mono text-[11px] text-white"
+                            />
+                            hr
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patchNode(selectedNode.id, {
+                                delayEnabled: false,
+                              })
+                            }
+                            aria-label="Remove delay"
+                            className="text-white/40 hover:text-[#fca5a5]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <div className="rounded-xl border border-white/10 bg-[#232323] p-2.5">
+                          <textarea
+                            rows={2}
+                            maxLength={640}
+                            value={selectedNode.followUpText || ""}
+                            onChange={(e) =>
+                              patchNode(selectedNode.id, {
+                                followUpText: e.target.value,
+                              })
+                            }
+                            className="w-full resize-none bg-transparent text-xs text-white focus:outline-none"
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    <div className="border-t border-white/10 pt-3">
+                      <p className="mb-2 text-[11px] text-white/55">
+                        Add one of the content blocks:
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <PaletteBtn
+                          icon={<Type className="h-3.5 w-3.5" />}
+                          label="Text"
+                          active={messageFormat === "TEXT"}
+                          onClick={() => setMessageFormat("TEXT")}
+                        />
+                        <PaletteBtn
+                          icon={<Layers className="h-3.5 w-3.5" />}
+                          label="Carousel"
+                          active={messageFormat === "CAROUSEL"}
+                          onClick={() => setMessageFormat("CAROUSEL")}
+                        />
+                        <PaletteBtn
+                          icon={<Clock className="h-3.5 w-3.5" />}
+                          label="Delay"
+                          active={Boolean(selectedNode.delayEnabled)}
+                          onClick={() =>
+                            patchNode(selectedNode.id, {
+                              delayEnabled: !selectedNode.delayEnabled,
+                            })
+                          }
+                        />
+                        <PaletteBtn
+                          icon={<UserPlus className="h-3.5 w-3.5" />}
+                          label="Follow Gate"
+                          active={graph.nodes.some(
+                            (n) => n.kind === "condition"
+                          )}
+                          onClick={() => addNode("condition")}
+                        />
+                      </div>
                     </div>
                   </>
                 )}
+              </div>
+            )}
 
-                {/* Content Blocks Palette (ManyChat bottom grid) */}
-                <div className="border-t border-white/10 pt-3">
-                  <p className="mb-2 text-[11px] text-white/55">
-                    Add one of the content blocks:
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <PaletteBtn
-                      icon={<Type className="h-3.5 w-3.5" />}
-                      label="Text"
-                      active={messageFormat === "TEXT"}
-                      onClick={() => setMessageFormat("TEXT")}
-                    />
-                    <PaletteBtn
-                      icon={<Layers className="h-3.5 w-3.5" />}
-                      label="Carousel"
-                      active={messageFormat === "CAROUSEL"}
-                      onClick={() => setMessageFormat("CAROUSEL")}
-                    />
-                    <PaletteBtn
-                      icon={<Clock className="h-3.5 w-3.5" />}
-                      label="Delay"
-                      active={followUpEnabled}
-                      onClick={() => setFollowUpEnabled(!followUpEnabled)}
-                    />
-                    <PaletteBtn
-                      icon={<UserPlus className="h-3.5 w-3.5" />}
-                      label="Follow Gate"
-                      active={requireFollow}
-                      onClick={() => setRequireFollow(!requireFollow)}
-                    />
-                  </div>
+            {/* CONDITION (FOLLOW GATE) */}
+            {selectedNode.kind === "condition" && (
+              <div className="space-y-3">
+                <p className="text-[11px] leading-relaxed text-white/60">
+                  Checks Meta API whether the user follows your account. Drag
+                  from the green <strong>Following</strong> dot to your reward
+                  DM and the amber <strong>Not following</strong> dot to a
+                  reminder DM.
+                </p>
+                <div>
+                  <label className="mb-1 block text-[11px] text-white/60">
+                    Reminder text (when not following)
+                  </label>
+                  <textarea
+                    rows={4}
+                    maxLength={640}
+                    value={selectedNode.text}
+                    onChange={(e) =>
+                      patchNode(selectedNode.id, { text: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-white/10 bg-[#232323] p-2.5 text-xs text-white focus:outline-none"
+                  />
                 </div>
               </div>
             )}
           </div>
 
-          {/* FLOATING EDIT BUTTON POPOVER (exact match to ManyChat screenshot 3) */}
-          {selectedNode === "mainMessage" && editingButtonIdx !== null && (
+          {/* FLOATING EDIT BUTTON POPOVER */}
+          {activeButton && (
             <div
               data-flow-ui="btn-popover"
-              className="absolute left-[312px] top-12 z-30 w-[264px] rounded-xl border border-white/15 bg-[#1a1a1c] p-4 text-white shadow-[0_24px_56px_rgba(0,0,0,0.75)]"
+              className="absolute left-[316px] top-14 z-30 w-[264px] rounded-xl border border-white/15 bg-[#1a1a1c] p-4 text-white shadow-[0_24px_56px_rgba(0,0,0,0.75)]"
             >
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="text-sm font-bold">Edit Button</h3>
                 <button
                   type="button"
-                  onClick={() => setEditingButtonIdx(null)}
-                  aria-label="Close button editor"
+                  onClick={() => setEditingBtnId(null)}
                   className="text-white/50 hover:text-white"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-
               <div className="space-y-3 text-xs">
                 <div>
                   <label className="mb-1 block text-[11px] text-white/60">
@@ -933,73 +1379,84 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                   <div className="relative">
                     <input
                       maxLength={20}
-                      value={openBtnTitle}
+                      value={activeButton.title}
                       onChange={(e) =>
-                        editingButtonIdx === 1
-                          ? setButton2Title(e.target.value)
-                          : setButtonTitle(e.target.value)
+                        updateButton(selectedNode.id, activeButton.id, {
+                          title: e.target.value,
+                        })
                       }
                       className="h-9 w-full rounded-lg border border-[#0084ff] bg-[#141416] pl-3 pr-10 text-xs text-white focus:outline-none"
                     />
                     <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 font-mono text-[10px] text-white/45">
-                      {20 - openBtnTitle.length}
+                      {20 - activeButton.title.length}
                     </span>
                   </div>
                 </div>
 
-                <div>
-                  <p className="mb-1 text-[11px] text-white/60">
-                    When this button is pressed:
-                  </p>
-                  <div className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-[#232325] px-3 py-2">
-                    <Link2 className="h-4 w-4 text-[#0084ff]" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold">Open website</p>
-                      <p className="truncate text-[10px] text-white/45">
-                        {openBtnUrl || "https://cylrc.com"}
-                      </p>
-                    </div>
-                  </div>
+                <div className="flex gap-1 rounded-lg bg-[#232325] p-1 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateButton(selectedNode.id, activeButton.id, {
+                        action: "NEXT_STEP",
+                      })
+                    }
+                    className={`flex-1 rounded py-1 ${
+                      activeButton.action === "NEXT_STEP"
+                        ? "bg-[#3a3a3c] text-white"
+                        : "text-white/55"
+                    }`}
+                  >
+                    Next Step
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateButton(selectedNode.id, activeButton.id, {
+                        action: "OPEN_URL",
+                      })
+                    }
+                    className={`flex-1 rounded py-1 ${
+                      activeButton.action === "OPEN_URL"
+                        ? "bg-[#3a3a3c] text-white"
+                        : "text-white/55"
+                    }`}
+                  >
+                    Open URL
+                  </button>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-[11px] text-white/60">
-                    Website URL
-                  </label>
-                  <input
-                    type="url"
-                    value={openBtnUrl}
-                    onChange={(e) =>
-                      editingButtonIdx === 1
-                        ? setButton2Url(e.target.value)
-                        : setButtonUrl(e.target.value)
-                    }
-                    placeholder="https://cylrc.com/link"
-                    className="h-9 w-full rounded-lg border border-white/10 bg-[#141416] px-3 text-xs text-white focus:border-[#0084ff] focus:outline-none"
-                  />
-                </div>
+                {activeButton.action === "OPEN_URL" && (
+                  <div>
+                    <label className="mb-1 block text-[11px] text-white/60">
+                      Website URL
+                    </label>
+                    <input
+                      type="url"
+                      value={activeButton.url}
+                      onChange={(e) =>
+                        updateButton(selectedNode.id, activeButton.id, {
+                          url: e.target.value,
+                        })
+                      }
+                      placeholder="https://cylrc.com"
+                      className="h-9 w-full rounded-lg border border-white/10 bg-[#141416] px-3 text-xs text-white focus:border-[#0084ff] focus:outline-none"
+                    />
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between border-t border-white/10 pt-3">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (editingButtonIdx === 1) {
-                        setButton2Title("");
-                        setButton2Url("");
-                      } else {
-                        setButtonTitle("");
-                        setButtonUrl("");
-                      }
-                      setEditingButtonIdx(null);
-                    }}
+                    onClick={() => deleteButton(selectedNode.id, activeButton.id)}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#f87171] hover:underline"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Delete button
+                    Delete
                   </button>
                   <button
                     type="button"
-                    onClick={() => setEditingButtonIdx(null)}
+                    onClick={() => setEditingBtnId(null)}
                     className="rounded-lg bg-[#0084ff] px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
                   >
                     Done
@@ -1009,7 +1466,6 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
             </div>
           )}
 
-          {/* Drawer toggle handle on left edge */}
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
@@ -1021,15 +1477,15 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
         </aside>
       )}
 
-      {/* MAIN SOLID CHARCOAL CANVAS (no dot clutter, exact ManyChat feel) */}
+      {/* MAIN SOLID CHARCOAL CANVAS */}
       <div
+        ref={viewportRef}
         onPointerDown={handleCanvasPointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        className="relative min-h-[580px] flex-1 cursor-grab overflow-hidden bg-[#1e1e1e] active:cursor-grabbing"
+        className="relative min-h-[600px] flex-1 cursor-grab overflow-hidden bg-[#1e1e1e] active:cursor-grabbing"
       >
-        {/* Collapsed drawer handle (`>`) on left edge */}
-        {!sidebarOpen && (
+        {!sidebarOpen && selectedNode && selectedNode.kind !== "note" && (
           <button
             data-flow-ui="open-drawer"
             type="button"
@@ -1041,323 +1497,410 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
           </button>
         )}
 
-        {/* Top-center floating helper pill (exact ManyChat copy switch!) */}
+        {/* Top-center floating helper pill */}
         <div
           data-flow-ui="helper-pill"
           className="pointer-events-none absolute left-1/2 top-3.5 z-20 -translate-x-1/2 rounded-lg border border-white/10 bg-[#2a2a2c]/95 px-3 py-1.5 text-[11px] font-medium text-white/80 shadow"
         >
-          {selectedNode
-            ? "👉 Edit step in sidebar"
-            : "👇 Tap some step to edit"}
+          {wireDraft
+            ? "Release on a step to connect wire"
+            : selectedEdgeId
+              ? "Press Delete to disconnect wire"
+              : selectedNode && selectedNode.kind !== "note"
+                ? "Edit step in sidebar · Drag ● dots to rewire"
+                : "Tap any step to edit · Drag ● dots to connect"}
         </div>
 
-        {/* Pannable & Zoomable Node Stage */}
         <div
+          ref={stageRef}
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             transformOrigin: "0 0",
           }}
-          className="relative h-[700px] w-[1320px]"
+          className="relative h-[900px] w-[1600px]"
         >
-          {/* Smooth steel-gray cubic Bézier connectors */}
+          {/* Dynamic DOM-Measured Cubic Bézier Wires */}
           <svg
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
           >
-            {connectors.map((c) => (
-              <g key={c.id}>
-                <path
-                  d={c.d}
-                  fill="none"
-                  stroke="#8b949e"
-                  strokeWidth={1.75}
-                />
-                <circle cx={c.sx} cy={c.sy} r={4.5} fill="#8b949e" />
-                <path
-                  d={`M ${c.tx - 6} ${c.ty - 4} L ${c.tx} ${c.ty} L ${c.tx - 6} ${c.ty + 4} Z`}
-                  fill="#8b949e"
-                />
-              </g>
-            ))}
+            {graph.edges.map((ed) => {
+              const src = portCoords.out[`${ed.sourceNodeId}:${ed.sourcePortId}`];
+              const dst = portCoords.in[ed.targetNodeId];
+              if (!src || !dst) return null;
+              const d = makeCurve(src.x, src.y, dst.x, dst.y);
+              const selected = selectedEdgeId === ed.id;
+              const color = selected
+                ? "#f04438"
+                : ed.sourcePortId === "yes"
+                  ? "#22c55e"
+                  : ed.sourcePortId === "no"
+                    ? "#f59e0b"
+                    : "#9ca3af";
+              return (
+                <g key={ed.id}>
+                  {/* Wide invisible click hit target */}
+                  <path
+                    data-edge-hit={ed.id}
+                    d={d}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={14}
+                    className="pointer-events-auto cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedEdgeId(ed.id);
+                      setSelectedNodeId(null);
+                    }}
+                  />
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={selected ? 2.6 : 1.85}
+                    strokeDasharray={ed.sourcePortId === "no" ? "5 4" : undefined}
+                  />
+                  <path
+                    d={`M ${dst.x - 6} ${dst.y - 4} L ${dst.x} ${dst.y} L ${dst.x - 6} ${dst.y + 4} Z`}
+                    fill={color}
+                  />
+                </g>
+              );
+            })}
+
+            {/* Live dashed wire while dragging from any port */}
+            {wireDraft && (
+              <path
+                d={makeCurve(
+                  wireDraft.sx,
+                  wireDraft.sy,
+                  wireDraft.cx,
+                  wireDraft.cy
+                )}
+                fill="none"
+                stroke="#0084ff"
+                strokeWidth={2.2}
+                strokeDasharray="6 4"
+              />
+            )}
           </svg>
 
-          {/* Optional Warm Cream Sticky Notes (exact ManyChat template feel) */}
-          {showNotes && (
-            <>
-              <div
-                style={{ left: tPos.x, top: tPos.y + 236 }}
-                className="pointer-events-none absolute w-[228px] rounded-xl bg-[#fdf0dc] px-3.5 py-2.5 text-[11px] leading-snug text-[#1c1917] shadow-md"
-              >
-                Your trigger here is &quot;{triggerTitle}&quot;
-              </div>
+          {/* Render All Graph Nodes */}
+          {graph.nodes.map((node) => {
+            const isSelected = selectedNodeId === node.id;
 
-              {requireFollow && (
+            if (node.kind === "note") {
+              if (!showNotes) return null;
+              return (
                 <div
-                  style={{ left: oPos.x + 286, top: oPos.y + 242 }}
-                  className="pointer-events-none absolute w-[240px] rounded-xl bg-[#fdf0dc] p-3.5 text-[11px] leading-relaxed text-[#1c1917] shadow-md"
+                  key={node.id}
+                  data-flow-node={node.id}
+                  onPointerDown={(e) => handleNodePointerDown(node.id, e)}
+                  style={{ left: node.x, top: node.y }}
+                  className="group absolute w-[256px] cursor-move rounded-xl bg-[#fdf0dc] p-3 text-[#1c1917] shadow-lg"
                 >
-                  This is the first message a follower sees in their DMs. We
-                  ask them to confirm before sending the next step.
-                  <br />
-                  <br />
-                  (Meta requires text and buttons only on the initial comment
-                  reply.)
+                  <button
+                    type="button"
+                    onClick={() => deleteNode(node.id)}
+                    aria-label="Delete note"
+                    className="absolute right-2 top-2 rounded p-0.5 text-[#78716c] opacity-0 transition hover:bg-black/10 group-hover:opacity-100"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                  <textarea
+                    rows={3}
+                    value={node.text}
+                    onChange={(e) =>
+                      patchNode(node.id, { text: e.target.value })
+                    }
+                    className="w-full resize-none bg-transparent pr-4 text-[11px] leading-relaxed text-[#1c1917] focus:outline-none"
+                  />
                 </div>
-              )}
+              );
+            }
 
-              <div
-                style={{ left: mPos.x, top: mPos.y - 84 }}
-                className="pointer-events-none absolute w-[240px] rounded-xl bg-[#fdf0dc] px-3.5 py-2.5 text-[11px] leading-snug text-[#1c1917] shadow-md"
-              >
-                Make sure you update the button URL so it opens your link!
-              </div>
-            </>
-          )}
+            if (node.kind === "trigger") {
+              return (
+                <div
+                  key={node.id}
+                  data-flow-node={node.id}
+                  onPointerDown={(e) => handleNodePointerDown(node.id, e)}
+                  style={{ left: node.x, top: node.y }}
+                  className={`absolute w-[264px] cursor-move select-none rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl ${
+                    isSelected
+                      ? "ring-[2.5px] ring-[#22c55e]"
+                      : "ring-1 ring-black/10"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-semibold">
+                    <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                    When...
+                  </div>
+                  <div className="mt-2.5 rounded-xl bg-white p-2.5">
+                    <div className="flex items-start gap-2">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white">
+                        <Instagram className="h-3 w-3" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-semibold leading-snug">
+                          {triggerTitle}
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-[#71717a]">
+                          {triggerSubtitle}
+                        </p>
+                      </div>
+                    </div>
+                    {matchMode !== "ANY" && kwList.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {kwList.slice(0, 4).map((kw) => (
+                          <span
+                            key={kw}
+                            className="rounded bg-[#f4f4f5] px-1.5 py-0.5 font-mono text-[9px] font-semibold"
+                          >
+                            {kw}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {mediaThumbnail && (
+                      <img
+                        src={mediaThumbnail}
+                        alt=""
+                        draggable={false}
+                        className="mt-2 h-12 w-full rounded-md object-cover"
+                      />
+                    )}
+                  </div>
 
-          {/* NODE 1: Opening DM / Private Reply (shown when Follow Gate is active) */}
-          {requireFollow && (
-            <div
-              data-flow-node="openingDm"
-              onPointerDown={(e) => handleNodePointerDown("openingDm", e)}
-              style={{
-                left: oPos.x,
-                top: oPos.y,
-                width: NODE_WIDTH.openingDm,
-              }}
-              className={`absolute cursor-move select-none rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl transition-shadow ${
-                selectedNode === "openingDm"
-                  ? "ring-[2.5px] ring-[#22c55e]"
-                  : "ring-1 ring-black/10"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white">
-                    <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
-                  </span>
-                  <div className="leading-tight">
-                    <p className="text-[10px] text-[#71717a]">Instagram</p>
-                    <p className="text-xs font-semibold">Send Message</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedNodeId(node.id);
+                      setSidebarOpen(true);
+                    }}
+                    className="mt-2 w-full rounded-xl border border-dashed border-[#b4b4bb] py-1.5 text-center text-[11px] font-semibold text-[#0084ff] hover:bg-white/60"
+                  >
+                    + New Trigger
+                  </button>
+
+                  <div className="relative mt-2.5 flex items-center justify-end pr-2 text-[10px] font-semibold text-[#71717a]">
+                    Then
+                    <PortDot
+                      portKey={`${node.id}:then`}
+                      connected={connectedPorts.has(`${node.id}:then`)}
+                      onPointerDown={(e) => startWireDrag(node.id, "then", e)}
+                      className="absolute -right-[17px]"
+                    />
                   </div>
                 </div>
-                <MessageSquare
-                  className="h-4 w-4 text-[#0084ff]"
-                  aria-hidden="true"
-                />
-              </div>
+              );
+            }
 
-              <div className="mt-2.5 rounded-xl bg-white p-2.5 text-[11px] leading-snug text-[#27272a]">
-                <p className="line-clamp-3">{followPromptMessage}</p>
-                <div className="mt-2 rounded-lg border border-[#e4e4e7] bg-[#fafafa] px-2.5 py-1.5 text-center text-[11px] font-semibold">
-                  {followButtonLabel || "Yes, I followed!"}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* NODE 2: Trigger ("When...") */}
-          <div
-            data-flow-node="trigger"
-            onPointerDown={(e) => handleNodePointerDown("trigger", e)}
-            style={{
-              left: tPos.x,
-              top: tPos.y,
-              width: NODE_WIDTH.trigger,
-            }}
-            className={`absolute cursor-move select-none rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl transition-shadow ${
-              selectedNode === "trigger"
-                ? "ring-[2.5px] ring-[#22c55e]"
-                : "ring-1 ring-black/10"
-            }`}
-          >
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#18181b]">
-              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-              When...
-            </div>
-
-            <div className="mt-2.5 rounded-xl bg-white p-2.5">
-              <div className="flex items-start gap-2">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white">
-                  <Instagram className="h-3 w-3" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold leading-snug">
-                    {triggerTitle}
+            if (node.kind === "condition") {
+              return (
+                <div
+                  key={node.id}
+                  data-flow-node={node.id}
+                  onPointerDown={(e) => handleNodePointerDown(node.id, e)}
+                  style={{ left: node.x, top: node.y }}
+                  className={`absolute w-[240px] cursor-move select-none rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl ${
+                    isSelected
+                      ? "ring-[2.5px] ring-[#22c55e]"
+                      : "ring-1 ring-black/10"
+                  }`}
+                >
+                  <span
+                    data-port-in={node.id}
+                    className="pointer-events-none absolute -left-1 top-10 h-2 w-2 rounded-full bg-transparent"
+                  />
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1d4ed8]">
+                    <GitBranch className="h-3.5 w-3.5" />
+                    Follows you?
+                  </div>
+                  <p className="mt-2 line-clamp-2 rounded-xl bg-white p-2.5 text-[10px] leading-snug text-[#52525b]">
+                    Checks Instagram API before unlocking the next message.
                   </p>
-                  <p className="mt-0.5 text-[10px] text-[#71717a]">
-                    {triggerSubtitle}
-                  </p>
+                  <div className="mt-2.5 space-y-2 text-[10px] font-semibold">
+                    <div className="relative flex items-center justify-end pr-2 text-[#16a34a]">
+                      Following
+                      <PortDot
+                        portKey={`${node.id}:yes`}
+                        connected={connectedPorts.has(`${node.id}:yes`)}
+                        color="#22c55e"
+                        onPointerDown={(e) => startWireDrag(node.id, "yes", e)}
+                        className="absolute -right-[17px]"
+                      />
+                    </div>
+                    <div className="relative flex items-center justify-end pr-2 text-[#d97706]">
+                      Not following
+                      <PortDot
+                        portKey={`${node.id}:no`}
+                        connected={connectedPorts.has(`${node.id}:no`)}
+                        color="#f59e0b"
+                        onPointerDown={(e) => startWireDrag(node.id, "no", e)}
+                        className="absolute -right-[17px]"
+                      />
+                    </div>
+                  </div>
                 </div>
-              </div>
-              {matchMode !== "ANY" && kwList.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {kwList.slice(0, 4).map((kw) => (
-                    <span
-                      key={kw}
-                      className="rounded bg-[#f4f4f5] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#18181b]"
+              );
+            }
+
+            // privateReply OR message
+            const isMainCarousel =
+              node.id === "msg-main" &&
+              messageFormat === "CAROUSEL" &&
+              validCards.length > 0;
+
+            return (
+              <div
+                key={node.id}
+                data-flow-node={node.id}
+                onPointerDown={(e) => handleNodePointerDown(node.id, e)}
+                style={{ left: node.x, top: node.y }}
+                className="absolute flex cursor-move select-none items-start gap-3"
+              >
+                <div
+                  className={`relative w-[262px] rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl ${
+                    isSelected
+                      ? "ring-[2.5px] ring-[#22c55e]"
+                      : "ring-1 ring-black/10"
+                  }`}
+                >
+                  <span
+                    data-port-in={node.id}
+                    className="pointer-events-none absolute -left-1 top-10 h-2 w-2 rounded-full bg-transparent"
+                  />
+
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white">
+                        <Instagram className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="leading-tight">
+                        <p className="text-[10px] text-[#71717a]">Instagram</p>
+                        <p className="text-xs font-semibold">Send Message</p>
+                      </div>
+                    </div>
+                    {node.kind === "privateReply" && (
+                      <MessageSquare
+                        className="h-4 w-4 text-[#0084ff]"
+                        aria-label="Private Reply mode"
+                      />
+                    )}
+                  </div>
+
+                  {isMainCarousel ? (
+                    <div className="mt-2.5 overflow-hidden rounded-xl bg-white">
+                      {validCards[0].imageUrl ? (
+                        <img
+                          src={validCards[0].imageUrl}
+                          alt=""
+                          draggable={false}
+                          className="h-24 w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-20 items-center justify-center bg-[#f4f4f5] text-[#a1a1aa]">
+                          <ImageIcon className="h-5 w-5" />
+                        </div>
+                      )}
+                      <div className="p-2.5">
+                        <p className="truncate text-[11px] font-semibold">
+                          {validCards[0].title}
+                        </p>
+                        <p className="line-clamp-2 text-[10px] text-[#71717a]">
+                          {validCards[0].subtitle}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-2.5 rounded-xl bg-white p-2.5 text-[11px] leading-snug text-[#27272a]">
+                      <p className="line-clamp-4">{node.text}</p>
+                      {(node.buttons || []).map((btn) => (
+                        <div
+                          key={btn.id}
+                          className="relative mt-2 flex items-center justify-between rounded-lg border border-[#e4e4e7] bg-[#fafafa] px-2.5 py-1.5 text-[11px] font-semibold"
+                        >
+                          <span className="truncate">{btn.title}</span>
+                          {btn.action === "OPEN_URL" ? (
+                            <span className="inline-flex shrink-0 items-center gap-1">
+                              <Link2 className="h-3 w-3 text-[#0084ff]" />
+                              <span className="h-2 w-2 rounded-full border border-[#f59e0b]" />
+                            </span>
+                          ) : (
+                            <PortDot
+                              portKey={`${node.id}:${btn.id}`}
+                              connected={connectedPorts.has(
+                                `${node.id}:${btn.id}`
+                              )}
+                              onPointerDown={(e) =>
+                                startWireDrag(node.id, btn.id, e)
+                              }
+                              className="absolute -right-[5px]"
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {node.kind === "message" && node.delayEnabled && (
+                    <>
+                      <div className="mt-2 flex items-center justify-center gap-1.5 rounded-xl bg-[#ede9fe] py-2 text-[11px] font-semibold text-[#5b21b6]">
+                        <Clock className="h-3.5 w-3.5" />
+                        Waiting {node.delayHours || 23} hr...
+                      </div>
+                      <div className="mt-2 rounded-xl bg-white p-2.5 text-[11px] leading-snug text-[#27272a]">
+                        <p className="line-clamp-2">{node.followUpText}</p>
+                      </div>
+                    </>
+                  )}
+
+                  <div className="relative mt-2.5 flex items-center justify-end pr-2 text-[10px] font-semibold text-[#71717a]">
+                    Next Step
+                    <PortDot
+                      portKey={`${node.id}:next`}
+                      connected={connectedPorts.has(`${node.id}:next`)}
+                      onPointerDown={(e) => startWireDrag(node.id, "next", e)}
+                      className="absolute -right-[17px]"
+                    />
+                  </div>
+                </div>
+
+                {isMainCarousel &&
+                  validCards.slice(1, 3).map((card, i) => (
+                    <div
+                      key={i}
+                      className="mt-10 w-[172px] shrink-0 overflow-hidden rounded-2xl bg-white text-[#18181b] shadow-lg"
                     >
-                      {kw}
-                    </span>
+                      {card.imageUrl ? (
+                        <img
+                          src={card.imageUrl}
+                          alt=""
+                          draggable={false}
+                          className="h-24 w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-20 items-center justify-center bg-[#f4f4f5] text-[#a1a1aa]">
+                          <ImageIcon className="h-5 w-5" />
+                        </div>
+                      )}
+                      <div className="p-2.5">
+                        <p className="truncate text-[11px] font-semibold">
+                          {card.title}
+                        </p>
+                        <p className="line-clamp-2 text-[10px] text-[#71717a]">
+                          {card.subtitle}
+                        </p>
+                      </div>
+                    </div>
                   ))}
-                </div>
-              )}
-              {mediaThumbnail && (
-                <img
-                  src={mediaThumbnail}
-                  alt=""
-                  draggable={false}
-                  className="mt-2 h-12 w-full rounded-md object-cover"
-                />
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                openStep("trigger");
-              }}
-              className="mt-2 w-full rounded-xl border border-dashed border-[#b4b4bb] py-2 text-center text-[11px] font-semibold text-[#0084ff] hover:bg-white/60"
-            >
-              + New Trigger
-            </button>
-
-            <div className="mt-2 flex items-center justify-end text-[10px] font-semibold text-[#71717a]">
-              Then
-            </div>
-          </div>
-
-          {/* NODE 3: Main Send Message (+ Lavender Delay + Follow-Up OR Side-by-Side Carousel) */}
-          <div
-            data-flow-node="mainMessage"
-            onPointerDown={(e) => handleNodePointerDown("mainMessage", e)}
-            style={{ left: mPos.x, top: mPos.y }}
-            className="absolute flex cursor-move select-none items-start gap-3"
-          >
-            <div
-              style={{ width: NODE_WIDTH.mainMessage }}
-              className={`rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl transition-shadow ${
-                selectedNode === "mainMessage"
-                  ? "ring-[2.5px] ring-[#22c55e]"
-                  : "ring-1 ring-black/10"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white">
-                  <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-                <div className="leading-tight">
-                  <p className="text-[10px] text-[#71717a]">Instagram</p>
-                  <p className="text-xs font-semibold">Send Message</p>
-                </div>
               </div>
-
-              {messageFormat === "CAROUSEL" && validCards.length > 0 ? (
-                <div className="mt-2.5 overflow-hidden rounded-xl bg-white">
-                  {validCards[0].imageUrl ? (
-                    <img
-                      src={validCards[0].imageUrl}
-                      alt=""
-                      draggable={false}
-                      className="h-28 w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-24 items-center justify-center bg-[#f4f4f5] text-[#a1a1aa]">
-                      <ImageIcon className="h-6 w-6" />
-                    </div>
-                  )}
-                  <div className="space-y-1 p-2.5">
-                    <p className="truncate text-[11px] font-semibold">
-                      {validCards[0].title}
-                    </p>
-                    <p className="line-clamp-2 text-[10px] text-[#71717a]">
-                      {validCards[0].subtitle}
-                    </p>
-                    <div className="mt-1.5 flex items-center justify-between rounded-md border border-[#e4e4e7] px-2 py-1 text-[10px] font-semibold">
-                      <span className="truncate">
-                        {validCards[0].buttonTitle || "View"}
-                      </span>
-                      <Link2 className="h-3 w-3 text-[#0084ff]" />
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-2.5 rounded-xl bg-white p-2.5 text-[11px] leading-snug text-[#27272a]">
-                  <p className="line-clamp-3">{dmMessage}</p>
-                  {hasBtn1 && (
-                    <div className="mt-2 flex items-center justify-between rounded-lg border border-[#e4e4e7] bg-[#fafafa] px-2.5 py-1.5 text-[11px] font-semibold">
-                      <span className="truncate">{buttonTitle}</span>
-                      <span className="inline-flex shrink-0 items-center gap-1">
-                        <Link2 className="h-3 w-3 text-[#0084ff]" />
-                        <span className="h-2.5 w-2.5 rounded-full border border-[#f59e0b]" />
-                      </span>
-                    </div>
-                  )}
-                  {hasBtn2 && (
-                    <div className="mt-1.5 flex items-center justify-between rounded-lg border border-[#e4e4e7] bg-[#fafafa] px-2.5 py-1.5 text-[11px] font-semibold">
-                      <span className="truncate">{button2Title}</span>
-                      <Link2 className="h-3 w-3 text-[#0084ff]" />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Exact ManyChat lavender Delay pill */}
-              {followUpEnabled && (
-                <>
-                  <div className="mt-2 flex items-center justify-center gap-1.5 rounded-xl bg-[#ede9fe] py-2 text-[11px] font-semibold text-[#5b21b6]">
-                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                    Waiting {followUpDelayHours} hr...
-                  </div>
-                  <div className="mt-2 rounded-xl bg-white p-2.5 text-[11px] leading-snug text-[#27272a]">
-                    <p className="line-clamp-2">{followUpMessage}</p>
-                  </div>
-                </>
-              )}
-
-              {/* Hollow unconnected Next Step port */}
-              <div className="relative mt-2.5 flex items-center justify-end text-[10px] font-semibold text-[#71717a]">
-                <span className="mr-1.5">Next Step</span>
-                <span className="absolute -right-4 h-2.5 w-2.5 rounded-full border-2 border-[#a1a1aa] bg-[#e9eaec]" />
-              </div>
-            </div>
-
-            {/* Side-by-side Carousel peek cards */}
-            {messageFormat === "CAROUSEL" &&
-              validCards.slice(1, 3).map((card, i) => (
-                <div
-                  key={i}
-                  className="mt-10 w-[180px] shrink-0 overflow-hidden rounded-2xl bg-white text-[#18181b] shadow-lg"
-                >
-                  {card.imageUrl ? (
-                    <img
-                      src={card.imageUrl}
-                      alt=""
-                      draggable={false}
-                      className="h-28 w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-24 items-center justify-center bg-[#f4f4f5] text-[#a1a1aa]">
-                      <ImageIcon className="h-6 w-6" />
-                    </div>
-                  )}
-                  <div className="space-y-1 p-2.5">
-                    <p className="truncate text-[11px] font-semibold">
-                      {card.title}
-                    </p>
-                    <p className="line-clamp-2 text-[10px] text-[#71717a]">
-                      {card.subtitle}
-                    </p>
-                    <div className="mt-1.5 rounded-md border border-[#e4e4e7] px-2 py-1 text-center text-[10px] font-semibold">
-                      {card.buttonTitle || "View"}
-                    </div>
-                  </div>
-                </div>
-              ))}
-          </div>
+            );
+          })}
         </div>
 
-        {/* TOP-RIGHT: Blue Circular "+" Add Step FAB (exact ManyChat) */}
+        {/* TOP-RIGHT: Blue Circular "+" Add Step FAB */}
         <div data-flow-ui="fab" className="absolute right-5 top-5 z-20">
           <button
             type="button"
@@ -1369,49 +1912,47 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
           </button>
 
           {showAddMenu && (
-            <div className="absolute right-0 top-14 w-52 space-y-1 rounded-xl border border-white/10 bg-[#262626] p-2 text-xs text-white shadow-2xl">
+            <div className="absolute right-0 top-14 w-56 space-y-1 rounded-xl border border-white/10 bg-[#262626] p-2 text-xs text-white shadow-2xl">
               <button
                 type="button"
-                onClick={() => {
-                  setRequireFollow(true);
-                  setPositions(getDefaultPositions(true));
-                  openStep("openingDm");
-                }}
+                onClick={() => addNode("message")}
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-white/10"
               >
-                <UserPlus className="h-3.5 w-3.5 text-[#4da6ff]" />
-                Opening DM / Follow Gate
+                <MessageSquare className="h-3.5 w-3.5 text-[#4da6ff]" />
+                Send Message (24h DM)
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setFollowUpEnabled(true);
-                  openStep("mainMessage");
-                }}
+                onClick={() => addNode("privateReply")}
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-white/10"
               >
-                <Clock className="h-3.5 w-3.5 text-[#a78bfa]" />
-                Add Follow-Up Delay
+                <MessageSquare className="h-3.5 w-3.5 text-[#a78bfa]" />
+                Private Reply (Opening DM)
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setMessageFormat("CAROUSEL");
-                  openStep("mainMessage");
-                }}
+                onClick={() => addNode("condition")}
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-white/10"
               >
-                <Layers className="h-3.5 w-3.5 text-[#4da6ff]" />
-                Switch to Carousel
+                <GitBranch className="h-3.5 w-3.5 text-[#4ade80]" />
+                Condition: Follow Gate
+              </button>
+              <button
+                type="button"
+                onClick={() => addNode("note")}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-white/10"
+              >
+                <StickyNote className="h-3.5 w-3.5 text-[#fde68a]" />
+                Sticky Note
               </button>
             </div>
           )}
         </div>
 
-        {/* MID-RIGHT: Auto Arrange, Zoom In, Zoom Out vertical stack */}
+        {/* MID-RIGHT: Auto Arrange, Zoom In, Zoom Out */}
         <div
           data-flow-ui="zoom"
-          className="absolute right-5 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-px overflow-hidden rounded-lg border border-white/10 bg-[#2a2a2c] shadow-lg"
+          className="absolute right-5 top-1/2 z-20 flex -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-white/10 bg-[#2a2a2c] shadow-lg"
         >
           <button
             type="button"
@@ -1420,7 +1961,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
             title="Auto arrange steps"
             className="flex h-9 w-9 items-center justify-center text-white/80 hover:bg-white/10 hover:text-white"
           >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <Sparkles className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -1430,7 +1971,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
             aria-label="Zoom in"
             className="flex h-9 w-9 items-center justify-center border-t border-white/10 text-white/80 hover:bg-white/10 hover:text-white"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <Plus className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -1440,27 +1981,56 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
             aria-label="Zoom out"
             className="flex h-9 w-9 items-center justify-center border-t border-white/10 text-white/80 hover:bg-white/10 hover:text-white"
           >
-            <Minus className="h-4 w-4" aria-hidden="true" />
+            <Minus className="h-4 w-4" />
           </button>
         </div>
 
-        {/* BOTTOM-RIGHT: Toggle Sticky Notes ("?") */}
+        {/* BOTTOM-RIGHT: Toggle Sticky Notes */}
         <button
           data-flow-ui="notes-toggle"
           type="button"
           onClick={() => setShowNotes((v) => !v)}
           aria-label="Toggle canvas notes"
-          title={showNotes ? "Hide helper notes" : "Show helper notes"}
+          title={showNotes ? "Hide notes" : "Show notes"}
           className={`absolute bottom-5 right-5 z-20 flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 shadow-lg transition ${
             showNotes
               ? "bg-[#fdf0dc] text-[#1c1917]"
               : "bg-[#2a2a2c] text-white/75 hover:text-white"
           }`}
         >
-          <HelpCircle className="h-4 w-4" aria-hidden="true" />
+          <HelpCircle className="h-4 w-4" />
         </button>
       </div>
     </div>
+  );
+}
+
+function PortDot({
+  portKey,
+  connected,
+  color = "#9ca3af",
+  onPointerDown,
+  className = "",
+}: {
+  portKey: string;
+  connected: boolean;
+  color?: string;
+  onPointerDown: (e: React.PointerEvent) => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      data-port-out={portKey}
+      onPointerDown={onPointerDown}
+      aria-label="Drag to connect step"
+      title="Drag to connect step"
+      style={{
+        backgroundColor: connected ? color : "#e9eaec",
+        borderColor: color,
+      }}
+      className={`z-10 h-3 w-3 cursor-crosshair rounded-full border-2 transition hover:scale-125 ${className}`}
+    />
   );
 }
 

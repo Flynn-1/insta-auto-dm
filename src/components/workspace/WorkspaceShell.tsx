@@ -93,6 +93,12 @@ export default function WorkspaceShell({
     pathname.startsWith("/dashboard/basic") ||
     pathname.startsWith("/dashboard/sequences");
 
+  useEffect(() => {
+    if (isStudioRoute) {
+      setCollapsed(true);
+    }
+  }, [isStudioRoute]);
+
   const isRouteActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
     if (href === "/dashboard/automations") {
