@@ -13,6 +13,7 @@ import {
   UserPlus,
   Zap,
 } from "lucide-react";
+import TemplateGalleryModal from "./TemplateGalleryModal";
 import type { AutomationRuleItem, DashboardStats, IgAccount } from "./types";
 
 const QUICK_TEMPLATES = [
@@ -53,6 +54,7 @@ const QUICK_TEMPLATES = [
 export default function HomeView({ firstName }: { firstName: string }) {
   const [accounts, setAccounts] = useState<IgAccount[]>([]);
   const [rules, setRules] = useState<AutomationRuleItem[]>([]);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [stats, setStats] = useState<DashboardStats>({
     sentCount: 0,
     pendingCount: 0,
@@ -110,26 +112,28 @@ export default function HomeView({ firstName }: { firstName: string }) {
           </p>
         </div>
 
-        <Link
-          href="/dashboard/studio"
+        <button
+          type="button"
+          onClick={() => setTemplatesOpen(true)}
           className="lg-prominent inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-sm font-semibold"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           New Automation
-        </Link>
+        </button>
       </div>
 
       {/* Start Here Templates Carousel / Grid (ManyChat signature section) */}
       <section aria-label="Start here templates">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-display text-base font-semibold">Start here</h2>
-          <Link
-            href="/dashboard/automations"
+          <button
+            type="button"
+            onClick={() => setTemplatesOpen(true)}
             className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--lg-accent-text)] hover:underline"
           >
-            View My Automations
+            Explore all Templates
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
+          </button>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -236,6 +240,11 @@ export default function HomeView({ firstName }: { firstName: string }) {
           </Link>
         </div>
       </section>
+
+      <TemplateGalleryModal
+        open={templatesOpen}
+        onClose={() => setTemplatesOpen(false)}
+      />
     </div>
   );
 }

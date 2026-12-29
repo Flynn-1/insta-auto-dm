@@ -24,6 +24,7 @@ import {
 import PhoneSimulator from "./PhoneSimulator";
 import FlowCanvasView, { type FlowCanvasHandle } from "./FlowCanvasView";
 import JellySelect from "@/components/ui/JellySelect";
+import { getTemplateById } from "@/lib/templates";
 import type {
   AutomationRuleItem,
   CarouselCardItem,
@@ -40,62 +41,6 @@ const EMPTY_CARD: CarouselCardItem = {
   imageUrl: "",
   buttonTitle: "View Offer",
   buttonUrl: "https://cylrc.com",
-};
-
-const TEMPLATE_PRESETS: Record<
-  string,
-  {
-    name: string;
-    folder: string;
-    triggerType: TriggerType;
-    matchMode: MatchMode;
-    keywords: string;
-    requireFollow: boolean;
-    publicReplyEnabled: boolean;
-    dmMessage?: string;
-    buttonTitle?: string;
-  }
-> = {
-  "comment-link": {
-    name: "Auto-DM links from comments",
-    folder: "Lead Magnets",
-    triggerType: "COMMENT",
-    matchMode: "CONTAINS",
-    keywords: "link, guide, send",
-    requireFollow: false,
-    publicReplyEnabled: true,
-  },
-  "follow-gate": {
-    name: "Follow-Gated Freebie",
-    folder: "Growth",
-    triggerType: "COMMENT",
-    matchMode: "CONTAINS",
-    keywords: "kit, template, send",
-    requireFollow: true,
-    publicReplyEnabled: true,
-  },
-  "story-reply": {
-    name: "Story Flash Offer",
-    folder: "Offers",
-    triggerType: "STORY_REPLY",
-    matchMode: "CONTAINS",
-    keywords: "save, offer, deal",
-    requireFollow: false,
-    publicReplyEnabled: false,
-    dmMessage: "Hey {username}! Use code SAVE20 before midnight:",
-    buttonTitle: "Claim 20% Off",
-  },
-  "dm-keyword": {
-    name: "DM Pricing Reply",
-    folder: "Inbox",
-    triggerType: "DM",
-    matchMode: "FUZZY",
-    keywords: "price, pricing, rate",
-    requireFollow: false,
-    publicReplyEnabled: false,
-    dmMessage: "Thanks for reaching out, {username}! Here are our packages:",
-    buttonTitle: "View Packages",
-  },
 };
 
 function getMediaKind(item: IgMedia): "REELS" | "FEED" | "STORY" | "LIVE" {
@@ -320,19 +265,38 @@ export default function ReelStudio() {
       return;
     }
 
-    if (templateId && TEMPLATE_PRESETS[templateId]) {
-      const preset = TEMPLATE_PRESETS[templateId];
+    const tpl = getTemplateById(templateId);
+    if (tpl) {
       appliedQueryRef.current = true;
-      setName(preset.name);
-      setFolder(preset.folder);
-      setTriggerType(preset.triggerType);
+      setName(tpl.name);
+      setFolder(tpl.folder);
+      setTriggerType(tpl.triggerType);
       setMediaId("ALL");
-      setMatchMode(preset.matchMode);
-      setKeywords(preset.keywords);
-      setRequireFollow(preset.requireFollow);
-      setPublicReplyEnabled(preset.publicReplyEnabled);
-      if (preset.dmMessage) setDmMessage(preset.dmMessage);
-      if (preset.buttonTitle) setButtonTitle(preset.buttonTitle);
+      setMatchMode(tpl.matchMode);
+      setKeywords(tpl.keywords);
+      setPublicReplyEnabled(tpl.publicReplyEnabled);
+      if (tpl.publicReplies) setReplyLines([...tpl.publicReplies]);
+      setRequireFollow(tpl.requireFollow);
+      if (tpl.followPromptMessage)
+        setFollowPromptMessage(tpl.followPromptMessage);
+      if (tpl.followButtonLabel) setFollowButtonLabel(tpl.followButtonLabel);
+      if (tpl.notFollowingMessage)
+        setNotFollowingMessage(tpl.notFollowingMessage);
+      setDmMessage(tpl.dmMessage);
+      setButtonTitle(tpl.buttonTitle);
+      setButtonUrl(tpl.buttonUrl);
+      setButton2Title(tpl.button2Title || "");
+      setButton2Url(tpl.button2Url || "");
+      if (tpl.messageFormat === "CAROUSEL" && tpl.carouselCards?.length) {
+        setMessageFormat("CAROUSEL");
+        setCarouselCards(tpl.carouselCards.slice(0, 3));
+      } else {
+        setMessageFormat("TEXT");
+      }
+      setFollowUpEnabled(Boolean(tpl.followUpEnabled));
+      setFollowUpDelayHours(tpl.followUpDelayHours ?? 23);
+      if (tpl.followUpMessage) setFollowUpMessage(tpl.followUpMessage);
+      if (!mode) setBuilderMode(tpl.mode);
       return;
     }
 

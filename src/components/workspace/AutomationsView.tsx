@@ -15,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import JellySelect from "@/components/ui/JellySelect";
+import TemplateGalleryModal from "./TemplateGalleryModal";
 import type { AutomationRuleItem } from "./types";
 
 export default function AutomationsView() {
@@ -27,6 +28,7 @@ export default function AutomationsView() {
   const [folderFilter, setFolderFilter] = useState("ALL");
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const loadRules = useCallback(async () => {
@@ -147,13 +149,14 @@ export default function AutomationsView() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Link
-            href="/dashboard/studio"
+          <button
+            type="button"
+            onClick={() => setTemplatesOpen(true)}
             className="lg-prominent inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             New Automation
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -537,6 +540,11 @@ export default function AutomationsView() {
           </ul>
         </section>
       )}
+
+      <TemplateGalleryModal
+        open={templatesOpen}
+        onClose={() => setTemplatesOpen(false)}
+      />
 
       {toast && (
         <div
