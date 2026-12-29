@@ -40,7 +40,7 @@ export default async function LoginPage() {
       <LiquidGlassFilter />
 
       {/* Mobile-first: Sign In form appears immediately on phones */}
-      <main className="order-1 flex flex-col justify-center px-5 py-8 sm:px-10 lg:order-2 lg:col-span-6 lg:px-14 lg:py-12">
+      <main className="flex min-h-[100svh] flex-col justify-center px-5 py-8 sm:px-10 lg:order-2 lg:col-span-6 lg:min-h-0 lg:px-14 lg:py-12">
         <div className="mb-6 flex items-center justify-between lg:hidden">
           <Link
             href="/"
@@ -65,8 +65,8 @@ export default async function LoginPage() {
         </div>
       </main>
 
-      {/* Atmospheric Statement Panel */}
-      <aside className="order-2 flex flex-col justify-between border-t border-[var(--lg-glass-border)] bg-[#0f131d] px-6 py-10 text-[#f5f7fc] sm:px-10 lg:order-1 lg:col-span-6 lg:border-r lg:border-t-0 lg:px-14 lg:py-12">
+      {/* Atmospheric Statement Panel (desktop only) */}
+      <aside className="hidden bg-[#0f0f13] text-[#f5f7fc] lg:order-1 lg:col-span-6 lg:flex lg:flex-col lg:justify-between lg:border-r lg:border-[var(--lg-glass-border)] lg:px-14 lg:py-12">
         <div className="hidden items-center justify-between gap-4 lg:flex">
           <Link
             href="/"
