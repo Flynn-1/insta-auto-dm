@@ -11,10 +11,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  SlidersHorizontal,
   Users,
   Workflow,
-  Zap,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
@@ -33,18 +31,6 @@ const NAV_ITEMS = [
     label: "Automation",
     shortLabel: "Flows",
     icon: Workflow,
-  },
-  {
-    href: "/dashboard/studio",
-    label: "Quick Builder",
-    shortLabel: "Builder",
-    icon: Zap,
-  },
-  {
-    href: "/dashboard/basic",
-    label: "Basic",
-    shortLabel: "Basic",
-    icon: SlidersHorizontal,
   },
   {
     href: "/dashboard/analytics",
@@ -70,9 +56,9 @@ const NAV_ITEMS = [
 const MOBILE_NAV_ITEMS = [
   NAV_ITEMS[0], // Home
   NAV_ITEMS[2], // Automation
-  NAV_ITEMS[3], // Builder
   NAV_ITEMS[1], // Contacts
-  NAV_ITEMS[7], // Settings
+  NAV_ITEMS[4], // Activity
+  NAV_ITEMS[5], // Settings
 ];
 
 export default function WorkspaceShell({
@@ -102,6 +88,13 @@ export default function WorkspaceShell({
 
   const isRouteActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
+    if (href === "/dashboard/automations") {
+      return (
+        pathname.startsWith("/dashboard/automations") ||
+        pathname.startsWith("/dashboard/basic") ||
+        pathname.startsWith("/dashboard/studio")
+      );
+    }
     return pathname.startsWith(href);
   };
 

@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   ChevronDown,
   ChevronUp,
+  Copy,
+  Edit3,
   Folder,
   LayoutGrid,
   List,
@@ -64,6 +66,44 @@ export default function AutomationsView() {
     }
   };
 
+  const handleDuplicate = async (r: AutomationRuleItem) => {
+    const res = await fetch("/api/rules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        accountId: r.accountId,
+        name: `${r.name} (Copy)`,
+        folder: r.folder || null,
+        triggerType: r.triggerType,
+        mediaId: r.mediaId || "ALL",
+        mediaCaption: r.mediaCaption || null,
+        keywords: r.keywords,
+        matchMode: r.matchMode,
+        dmMessage: r.dmMessage,
+        buttonTitle: r.buttonTitle || null,
+        buttonUrl: r.buttonUrl || null,
+        button2Title: r.button2Title || null,
+        button2Url: r.button2Url || null,
+        carouselJson: r.carouselJson || null,
+        trackLinks: r.trackLinks ?? true,
+        publicReplyEnabled: r.publicReplyEnabled,
+        publicReplyText: r.publicReplyText || null,
+        requireFollow: Boolean(r.requireFollow),
+        followPromptMessage: r.followPromptMessage || null,
+        followButtonLabel: r.followButtonLabel || null,
+        notFollowingMessage: r.notFollowingMessage || null,
+        followUpEnabled: Boolean(r.followUpEnabled),
+        followUpDelayHours: r.followUpDelayHours ?? 23,
+        followUpMessage: r.followUpMessage || null,
+        isActive: false,
+      }),
+    });
+    if (res.ok) {
+      showToast(`Duplicated "${r.name}".`);
+      await loadRules();
+    }
+  };
+
   const folders = useMemo(() => {
     const set = new Set<string>();
     rules.forEach((r) => {
@@ -111,12 +151,6 @@ export default function AutomationsView() {
 
         <div className="flex items-center gap-2">
           <Link
-            href="/dashboard/basic"
-            className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] hover:opacity-80"
-          >
-            Basic Automations
-          </Link>
-          <Link
             href="/dashboard/studio"
             className="lg-prominent inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold"
           >
@@ -124,6 +158,23 @@ export default function AutomationsView() {
             New Automation
           </Link>
         </div>
+      </div>
+
+      {/* ManyChat-style Automation Sub-Nav */}
+      <div className="flex gap-1 border-b border-[var(--lg-glass-border)]">
+        <Link
+          href="/dashboard/automations"
+          aria-current="page"
+          className="border-b-2 border-[var(--lg-accent-fill)] px-3.5 py-2.5 text-sm font-semibold text-[var(--lg-text-primary)]"
+        >
+          My Automations
+        </Link>
+        <Link
+          href="/dashboard/basic"
+          className="border-b-2 border-transparent px-3.5 py-2.5 text-sm font-medium text-[var(--lg-text-muted)] transition hover:text-[var(--lg-text-primary)]"
+        >
+          Basic
+        </Link>
       </div>
 
       {/* Folder Cards Row (ManyChat /cms style) */}
@@ -288,23 +339,30 @@ export default function AutomationsView() {
                   <span className="font-mono tabular-nums text-[var(--lg-text-secondary)]">
                     {r.triggerCount} runs · {ctr}% CTR
                   </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleToggle(r)}
-                      className="text-xs font-semibold text-[var(--lg-accent-text)] hover:underline"
-                    >
-                      {r.isActive ? "Pause" : "Resume"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(r.id)}
-                      aria-label={`Delete ${r.name}`}
-                      className="p-1 text-[var(--lg-text-muted)] hover:text-[var(--lg-negative-text)]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
+                    <div className="flex items-center gap-1">
+                      <Link
+                        href={`/dashboard/studio?edit=${encodeURIComponent(r.id)}`}
+                        aria-label={`Edit ${r.name}`}
+                        className="p-1.5 text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleToggle(r)}
+                        className="px-1.5 text-xs font-semibold text-[var(--lg-accent-text)] hover:underline"
+                      >
+                        {r.isActive ? "Pause" : "Resume"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(r.id)}
+                        aria-label={`Delete ${r.name}`}
+                        className="p-1 text-[var(--lg-text-muted)] hover:text-[var(--lg-negative-text)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                 </div>
               </div>
             );
@@ -374,7 +432,7 @@ export default function AutomationsView() {
                       {ctr}%
                     </span>
 
-                    <div className="col-span-6 flex items-center justify-end gap-2 sm:col-span-2">
+                    <div className="col-span-6 flex items-center justify-end gap-1 sm:col-span-2">
                       <button
                         type="button"
                         onClick={() => handleToggle(r)}
@@ -393,10 +451,28 @@ export default function AutomationsView() {
                       >
                         {r.isActive ? "LIVE" : "PAUSED"}
                       </button>
+                      <Link
+                        href={`/dashboard/studio?edit=${encodeURIComponent(r.id)}`}
+                        aria-label={`Edit ${r.name}`}
+                        title="Edit automation"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicate(r)}
+                        aria-label={`Duplicate ${r.name}`}
+                        title="Duplicate automation"
+                        className="hidden h-8 w-8 items-center justify-center rounded-lg text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] sm:flex"
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(r.id)}
                         aria-label={`Delete ${r.name}`}
+                        title="Delete automation"
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--lg-text-muted)] hover:bg-[var(--lg-negative-bg)] hover:text-[var(--lg-negative-text)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

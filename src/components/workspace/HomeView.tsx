@@ -138,7 +138,7 @@ export default function HomeView({ firstName }: { firstName: string }) {
             return (
               <Link
                 key={tpl.id}
-                href="/dashboard/studio"
+                href={`/dashboard/studio?template=${encodeURIComponent(tpl.id)}`}
                 className="lg-squircle-inner lg-surface-card group flex flex-col justify-between p-4 transition hover:ring-1 hover:ring-[var(--lg-accent-fill)]"
               >
                 <div>

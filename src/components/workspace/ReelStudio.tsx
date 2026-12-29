@@ -5,13 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowLeft,
   BarChart3,
   Check,
-  ChevronDown,
-  ChevronUp,
   Clock,
   Film,
-  Folder,
   Globe,
   Image as ImageIcon,
   Instagram,
@@ -23,7 +21,6 @@ import {
   RefreshCw,
   Search,
   Sparkles,
-  Trash2,
   UserPlus,
 } from "lucide-react";
 import PhoneSimulator from "./PhoneSimulator";
@@ -47,6 +44,62 @@ const EMPTY_CARD: CarouselCardItem = {
   imageUrl: "",
   buttonTitle: "View Offer",
   buttonUrl: "https://cylrc.com",
+};
+
+const TEMPLATE_PRESETS: Record<
+  string,
+  {
+    name: string;
+    folder: string;
+    triggerType: TriggerType;
+    matchMode: MatchMode;
+    keywords: string;
+    requireFollow: boolean;
+    publicReplyEnabled: boolean;
+    dmMessage?: string;
+    buttonTitle?: string;
+  }
+> = {
+  "comment-link": {
+    name: "Auto-DM links from comments",
+    folder: "Lead Magnets",
+    triggerType: "COMMENT",
+    matchMode: "CONTAINS",
+    keywords: "link, guide, send",
+    requireFollow: false,
+    publicReplyEnabled: true,
+  },
+  "follow-gate": {
+    name: "Follow-Gated Freebie",
+    folder: "Growth",
+    triggerType: "COMMENT",
+    matchMode: "CONTAINS",
+    keywords: "kit, template, send",
+    requireFollow: true,
+    publicReplyEnabled: true,
+  },
+  "story-reply": {
+    name: "Story Flash Offer",
+    folder: "Offers",
+    triggerType: "STORY_REPLY",
+    matchMode: "CONTAINS",
+    keywords: "save, offer, deal",
+    requireFollow: false,
+    publicReplyEnabled: false,
+    dmMessage: "Hey {username}! Use code SAVE20 before midnight:",
+    buttonTitle: "Claim 20% Off",
+  },
+  "dm-keyword": {
+    name: "DM Pricing Reply",
+    folder: "Inbox",
+    triggerType: "DM",
+    matchMode: "FUZZY",
+    keywords: "price, pricing, rate",
+    requireFollow: false,
+    publicReplyEnabled: false,
+    dmMessage: "Thanks for reaching out, {username}! Here are our packages:",
+    buttonTitle: "View Packages",
+  },
 };
 
 function getMediaKind(item: IgMedia): "REELS" | "FEED" | "STORY" | "LIVE" {
@@ -88,13 +141,11 @@ export default function ReelStudio() {
   const [toast, setToast] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  // Picker & folder filter state
+  // Picker state
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [folderFilter, setFolderFilter] = useState("ALL");
-  const [expandedRuleIds, setExpandedRuleIds] = useState<Record<string, boolean>>(
-    {}
-  );
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
+  const appliedQueryRef = useRef(false);
 
   // Connected flow builder state
   const [name, setName] = useState("Reel Link Drop");
@@ -202,6 +253,86 @@ export default function ReelStudio() {
       .catch(() => setMedia([]));
   }, [selectedAccountId]);
 
+  useEffect(() => {
+    if (appliedQueryRef.current || loading) return;
+    const params = new URLSearchParams(window.location.search);
+    const editId = params.get("edit");
+    const templateId = params.get("template");
+
+    if (editId) {
+      const target = rules.find((r) => r.id === editId);
+      if (!target) {
+        appliedQueryRef.current = true;
+        setErrorBanner("Automation to edit was not found.");
+        return;
+      }
+      appliedQueryRef.current = true;
+      setEditingRuleId(target.id);
+      setSelectedAccountId(target.accountId);
+      setName(target.name);
+      setFolder(target.folder || "");
+      setTriggerType(target.triggerType);
+      setMediaId(target.mediaId || "ALL");
+      setMatchMode(target.matchMode);
+      setKeywords(target.keywords);
+      setDmMessage(target.dmMessage);
+      setButtonTitle(target.buttonTitle || "");
+      setButtonUrl(target.buttonUrl || "");
+      setButton2Title(target.button2Title || "");
+      setButton2Url(target.button2Url || "");
+
+      let parsedCards: CarouselCardItem[] = [];
+      if (target.carouselJson) {
+        try {
+          const raw = JSON.parse(target.carouselJson);
+          if (Array.isArray(raw)) parsedCards = raw;
+        } catch {
+          parsedCards = [];
+        }
+      }
+      if (parsedCards.length > 0) {
+        setMessageFormat("CAROUSEL");
+        setCarouselCards(parsedCards.slice(0, 3));
+      } else {
+        setMessageFormat("TEXT");
+      }
+
+      setRequireFollow(Boolean(target.requireFollow));
+      if (target.followPromptMessage)
+        setFollowPromptMessage(target.followPromptMessage);
+      if (target.followButtonLabel)
+        setFollowButtonLabel(target.followButtonLabel);
+      if (target.notFollowingMessage)
+        setNotFollowingMessage(target.notFollowingMessage);
+      setFollowUpEnabled(Boolean(target.followUpEnabled));
+      setFollowUpDelayHours(target.followUpDelayHours ?? 23);
+      if (target.followUpMessage) setFollowUpMessage(target.followUpMessage);
+      setPublicReplyEnabled(Boolean(target.publicReplyEnabled));
+      if (target.publicReplyText) setPublicReplyText(target.publicReplyText);
+      return;
+    }
+
+    if (templateId && TEMPLATE_PRESETS[templateId]) {
+      const preset = TEMPLATE_PRESETS[templateId];
+      appliedQueryRef.current = true;
+      setName(preset.name);
+      setFolder(preset.folder);
+      setTriggerType(preset.triggerType);
+      setMediaId("ALL");
+      setMatchMode(preset.matchMode);
+      setKeywords(preset.keywords);
+      setRequireFollow(preset.requireFollow);
+      setPublicReplyEnabled(preset.publicReplyEnabled);
+      if (preset.dmMessage) setDmMessage(preset.dmMessage);
+      if (preset.buttonTitle) setButtonTitle(preset.buttonTitle);
+      if (preset.triggerType === "DM") setMediaFilter("DM");
+      if (preset.triggerType === "STORY_REPLY") setMediaFilter("STORY");
+      return;
+    }
+
+    appliedQueryRef.current = true;
+  }, [loading, rules]);
+
   const handleCreateDemoAccount = async () => {
     setErrorBanner(null);
     const res = await fetch("/api/accounts", {
@@ -270,52 +401,62 @@ export default function ReelStudio() {
       const isLive = selectedMedia && getMediaKind(selectedMedia) === "LIVE";
       const validCards = carouselCards.filter((c) => c.title.trim());
 
-      const res = await fetch("/api/rules", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          accountId: selectedAccountId,
-          name,
-          folder: folder.trim() || null,
-          triggerType,
-          mediaId,
-          mediaCaption: selectedMedia?.caption || null,
-          mediaThumbnail: selectedMedia?.thumbnail_url || null,
-          keywords,
-          matchMode,
-          dmMessage,
-          buttonTitle: messageFormat === "TEXT" ? buttonTitle.trim() || null : null,
-          buttonUrl: messageFormat === "TEXT" ? buttonUrl.trim() || null : null,
-          button2Title:
-            messageFormat === "TEXT" ? button2Title.trim() || null : null,
-          button2Url:
-            messageFormat === "TEXT" ? button2Url.trim() || null : null,
-          carouselJson:
-            messageFormat === "CAROUSEL" && validCards.length > 0
-              ? JSON.stringify(validCards.slice(0, 3))
-              : null,
-          trackLinks: true,
-          publicReplyEnabled:
-            triggerType === "COMMENT" && !isLive && publicReplyEnabled,
-          publicReplyText: publicReplyText.trim() || null,
-          requireFollow,
-          followPromptMessage: requireFollow
-            ? followPromptMessage.trim() || null
+      const payload = {
+        name,
+        folder: folder.trim() || null,
+        triggerType,
+        mediaId,
+        mediaCaption: selectedMedia?.caption || null,
+        keywords,
+        matchMode,
+        dmMessage,
+        buttonTitle: messageFormat === "TEXT" ? buttonTitle.trim() || null : null,
+        buttonUrl: messageFormat === "TEXT" ? buttonUrl.trim() || null : null,
+        button2Title:
+          messageFormat === "TEXT" ? button2Title.trim() || null : null,
+        button2Url:
+          messageFormat === "TEXT" ? button2Url.trim() || null : null,
+        carouselJson:
+          messageFormat === "CAROUSEL" && validCards.length > 0
+            ? JSON.stringify(validCards.slice(0, 3))
             : null,
-          followButtonLabel: requireFollow
-            ? followButtonLabel.trim() || null
-            : null,
-          notFollowingMessage: requireFollow
-            ? notFollowingMessage.trim() || null
-            : null,
-          followUpEnabled,
-          followUpDelayHours,
-          followUpMessage: followUpEnabled
-            ? followUpMessage.trim() || null
-            : null,
-          isActive: true,
-        }),
-      });
+        trackLinks: true,
+        publicReplyEnabled:
+          triggerType === "COMMENT" && !isLive && publicReplyEnabled,
+        publicReplyText: publicReplyText.trim() || null,
+        requireFollow,
+        followPromptMessage: requireFollow
+          ? followPromptMessage.trim() || null
+          : null,
+        followButtonLabel: requireFollow
+          ? followButtonLabel.trim() || null
+          : null,
+        notFollowingMessage: requireFollow
+          ? notFollowingMessage.trim() || null
+          : null,
+        followUpEnabled,
+        followUpDelayHours,
+        followUpMessage: followUpEnabled
+          ? followUpMessage.trim() || null
+          : null,
+      };
+
+      const res = editingRuleId
+        ? await fetch(`/api/rules/${editingRuleId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          })
+        : await fetch("/api/rules", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...payload,
+              accountId: selectedAccountId,
+              mediaThumbnail: selectedMedia?.thumbnail_url || null,
+              isActive: true,
+            }),
+          });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(
@@ -324,34 +465,17 @@ export default function ReelStudio() {
             : JSON.stringify(err.error || "Failed to save rule")
         );
       }
-      showToast(`Activated "${name}".`);
-      await loadWorkspace();
+      showToast(
+        editingRuleId ? `Updated "${name}".` : `Activated "${name}".`
+      );
+      router.push("/dashboard/automations");
+      router.refresh();
     } catch (err) {
       setErrorBanner(
         err instanceof Error ? err.message : "Failed to save automation."
       );
     } finally {
       setSavingRule(false);
-    }
-  };
-
-  const handleToggleRule = async (rule: AutomationRuleItem) => {
-    const res = await fetch(`/api/rules/${rule.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !rule.isActive }),
-    });
-    if (res.ok) {
-      showToast(`${rule.name} ${!rule.isActive ? "activated" : "paused"}.`);
-      await loadWorkspace();
-    }
-  };
-
-  const handleDeleteRule = async (id: string) => {
-    const res = await fetch(`/api/rules/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      showToast("Automation deleted.");
-      await loadWorkspace();
     }
   };
 
@@ -389,20 +513,6 @@ export default function ReelStudio() {
     });
   }, [media, mediaFilter, searchQuery]);
 
-  const folders = useMemo(() => {
-    const set = new Set<string>();
-    rules.forEach((r) => {
-      if (r.folder?.trim()) set.add(r.folder.trim());
-    });
-    return Array.from(set);
-  }, [rules]);
-
-  const visibleRules = useMemo(() => {
-    if (folderFilter === "ALL") return rules;
-    if (folderFilter === "UNFILED") return rules.filter((r) => !r.folder?.trim());
-    return rules.filter((r) => (r.folder || "").trim() === folderFilter);
-  }, [rules, folderFilter]);
-
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
   const selectedMedia = media.find((m) => m.id === mediaId);
   const selectedKind = selectedMedia ? getMediaKind(selectedMedia) : null;
@@ -428,9 +538,16 @@ export default function ReelStudio() {
       {/* Slim studio toolbar + inline telemetry line */}
       <div className="flex flex-col gap-3 border-b border-[var(--lg-glass-border)] pb-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
+          <Link
+            href="/dashboard/automations"
+            className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--lg-accent-text)] hover:underline"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back to My Automations
+          </Link>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-2xl font-semibold tracking-[-0.025em]">
-              Studio
+              {editingRuleId ? "Edit Automation" : "New Automation"}
             </h1>
             <p className="font-mono text-xs tabular-nums text-[var(--lg-text-muted)]">
               <strong className="text-[var(--lg-text-primary)]">
@@ -1063,12 +1180,14 @@ export default function ReelStudio() {
               {savingRule ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Activating...
+                  {editingRuleId ? "Updating..." : "Activating..."}
                 </>
               ) : (
                 <>
                   <Check className="h-4 w-4" aria-hidden="true" />
-                  Save &amp; activate automation
+                  {editingRuleId
+                    ? "Update automation"
+                    : "Save & activate automation"}
                 </>
               )}
             </button>
@@ -1112,184 +1231,6 @@ export default function ReelStudio() {
           />
         </div>
       </div>
-
-      {/* Expandable Saved Automations List with Folders & Keyword Chips */}
-      <section className="lg-squircle-inner lg-surface-card p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <h2 className="font-display text-base font-semibold">
-              Saved automations
-            </h2>
-            <span className="font-mono text-xs tabular-nums text-[var(--lg-text-muted)]">
-              ({visibleRules.length})
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Folder
-              className="h-3.5 w-3.5 text-[var(--lg-text-muted)]"
-              aria-hidden="true"
-            />
-            {["ALL", ...folders, "UNFILED"].map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFolderFilter(f)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  folderFilter === f
-                    ? "bg-[var(--lg-accent-fill)] text-white"
-                    : "bg-[var(--lg-surface-2)] text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
-                }`}
-              >
-                {f === "ALL" ? "All folders" : f === "UNFILED" ? "Unfiled" : f}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {visibleRules.length === 0 ? (
-          <p className="rounded-xl bg-[var(--lg-surface-2)] p-4 text-sm text-[var(--lg-text-muted)]">
-            No rules in this folder yet.
-          </p>
-        ) : (
-          <ul className="divide-y divide-[var(--lg-glass-border)]">
-            {visibleRules.map((r) => {
-              const expanded = Boolean(expandedRuleIds[r.id]);
-              const kwList = r.keywords
-                .split(",")
-                .map((k) => k.trim())
-                .filter(Boolean);
-              const ruleCtr =
-                r.triggerCount > 0
-                  ? Math.round(((r.clicks || 0) / r.triggerCount) * 100)
-                  : 0;
-              return (
-                <li key={r.id} className="py-3.5 first:pt-1 last:pb-1">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedRuleIds((prev) => ({
-                          ...prev,
-                          [r.id]: !prev[r.id],
-                        }))
-                      }
-                      aria-expanded={expanded}
-                      className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
-                    >
-                      <span className="mt-0.5 text-[var(--lg-text-muted)]">
-                        {expanded ? (
-                          <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-semibold">{r.name}</span>
-                          {r.folder && (
-                            <span className="rounded bg-[var(--lg-surface-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--lg-text-secondary)]">
-                              {r.folder}
-                            </span>
-                          )}
-                          <span className="rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--lg-text-muted)]">
-                            {r.triggerType}
-                          </span>
-                          {r.requireFollow && (
-                            <span className="rounded bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
-                              Follow Gate
-                            </span>
-                          )}
-                          {r.followUpEnabled && (
-                            <span className="rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--lg-text-primary)]">
-                              +{r.followUpDelayHours || 23}h nudge
-                            </span>
-                          )}
-                          {r.carouselJson && (
-                            <span className="rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--lg-accent-text)]">
-                              Carousel
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 font-mono text-xs tabular-nums text-[var(--lg-text-muted)]">
-                          {r.triggerCount} runs · {r.clicks || 0} clicks ·{" "}
-                          {ruleCtr}% CTR
-                        </p>
-                      </div>
-                    </button>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleRule(r)}
-                        className="min-h-[34px] whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-opacity hover:opacity-85"
-                        style={
-                          r.isActive
-                            ? {
-                                backgroundColor: "var(--lg-positive-bg)",
-                                color: "var(--lg-positive-text)",
-                              }
-                            : {
-                                backgroundColor: "var(--lg-surface-2)",
-                                color: "var(--lg-text-muted)",
-                              }
-                        }
-                      >
-                        {r.isActive ? "Active" : "Paused"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteRule(r.id)}
-                        aria-label={`Delete ${r.name}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--lg-text-muted)] transition-colors hover:bg-[var(--lg-negative-bg)] hover:text-[var(--lg-negative-text)]"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Expandable Trigger Sub-Row */}
-                  {expanded && (
-                    <div className="ml-6 mt-3 space-y-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-3 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] uppercase text-[var(--lg-text-muted)]">
-                          Target: {r.mediaId === "ALL" ? "All Posts & Reels" : r.mediaId}
-                        </span>
-                        <span className="font-mono text-[10px] text-[var(--lg-text-secondary)]">
-                          Match: {r.matchMode}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {r.matchMode === "ANY" ? (
-                          <span className="rounded-full bg-[var(--lg-surface)] px-2.5 py-0.5 font-medium text-[var(--lg-text-primary)]">
-                            Any text
-                          </span>
-                        ) : kwList.length > 0 ? (
-                          kwList.map((kw) => (
-                            <span
-                              key={kw}
-                              className="rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--lg-text-primary)]"
-                            >
-                              {kw}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-[var(--lg-text-muted)]">
-                            No keywords set
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[var(--lg-text-secondary)]">
-                        {r.dmMessage}
-                      </p>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
 
       {toast && (
         <div
