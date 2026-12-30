@@ -7,6 +7,7 @@ import {
   demoUpdateBasicSettings,
   isDemoUser,
 } from "@/lib/demoStore";
+import { requireOwnedAccount } from "@/lib/ownership";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,11 @@ export async function GET(request: NextRequest) {
 
   if (isDemoUser(user)) {
     return NextResponse.json({ settings: demoGetBasicSettings(accountId) });
+  }
+
+  const owned = await requireOwnedAccount(accountId, user.id);
+  if (!owned) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
   const row = await prisma.accountBasicSettings.findUnique({
@@ -135,6 +141,11 @@ export async function PUT(request: NextRequest) {
         moderationKeywords,
       }),
     });
+  }
+
+  const owned = await requireOwnedAccount(accountId, user.id);
+  if (!owned) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
   const saved = await prisma.accountBasicSettings.upsert({

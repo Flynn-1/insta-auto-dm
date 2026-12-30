@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
     const owned = await prisma.instagramAccount.findFirst({
       where: {
         id: d.accountId,
-        OR: [{ userId: user.id }, { userId: null }],
+        userId: user.id,
       },
       select: { id: true },
     });

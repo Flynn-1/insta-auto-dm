@@ -60,7 +60,7 @@ async function verifyOwnedAccount(accountId: string, userId: string) {
   return prisma.instagramAccount.findFirst({
     where: {
       id: accountId,
-      OR: [{ userId }, { userId: null }],
+      userId,
     },
     select: { id: true },
   });

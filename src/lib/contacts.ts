@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import dns from "dns/promises";
 import { z } from "zod";
 import { prisma } from "./prisma";
 
@@ -233,6 +234,47 @@ export function validateSafeHttpsUrl(
   return { ok: true, url: parsed.toString() };
 }
 
+export async function resolveAndValidateHost(
+  hostname: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const normalized = hostname.trim().replace(/^\[|\]$/g, "");
+  if (isBlockedHostname(normalized)) {
+    return {
+      ok: false,
+      error: "Private, loopback, or internal hostnames are blocked",
+    };
+  }
+  try {
+    const addresses = await dns.lookup(normalized, { all: true });
+    if (!addresses.length) {
+      return { ok: false, error: "Destination hostname did not resolve" };
+    }
+    for (const addr of addresses) {
+      if (isBlockedHostname(addr.address)) {
+        return {
+          ok: false,
+          error: "Destination resolves to a blocked IP address",
+        };
+      }
+    }
+    return { ok: true };
+  } catch {
+    // Fail closed when DNS resolution errors.
+    return { ok: false, error: "Could not resolve destination hostname" };
+  }
+}
+
+export async function validateSafeHttpsUrlAsync(
+  rawUrl: string
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const syncResult = validateSafeHttpsUrl(rawUrl);
+  if (!syncResult.ok) return syncResult;
+  const parsed = new URL(syncResult.url);
+  const hostResult = await resolveAndValidateHost(parsed.hostname);
+  if (!hostResult.ok) return hostResult;
+  return syncResult;
+}
+
 export async function dispatchOutboundWebhook({
   url,
   secret,
@@ -249,7 +291,15 @@ export async function dispatchOutboundWebhook({
     return { ok: false, status: null, error: "Invalid webhook URL" };
   }
 
-  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+  if (process.env.NODE_ENV === "production") {
+    if (parsedUrl.protocol !== "https:") {
+      return {
+        ok: false,
+        status: null,
+        error: "Webhook URL must use https:// in production",
+      };
+    }
+  } else if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
     return {
       ok: false,
       status: null,
@@ -257,11 +307,12 @@ export async function dispatchOutboundWebhook({
     };
   }
 
-  if (isBlockedHostname(parsedUrl.hostname)) {
+  const hostCheck = await resolveAndValidateHost(parsedUrl.hostname);
+  if (!hostCheck.ok) {
     return {
       ok: false,
       status: null,
-      error: "Webhook destination host is not allowed",
+      error: hostCheck.error,
     };
   }
 

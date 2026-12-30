@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { isDemoUser } from "@/lib/demoStore";
 import { automationStepInputSchema } from "@/lib/flows";
+import { maskSecret, SECRET_MASK } from "@/lib/ownership";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +37,8 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const rule = await prisma.automationRule.findUnique({
-    where: { id },
+  const rule = await prisma.automationRule.findFirst({
+    where: { id, account: { userId: user.id } },
     select: { id: true },
   });
   if (!rule) {
@@ -50,13 +51,19 @@ export async function GET(
   });
 
   return NextResponse.json({
-    steps: rows.map((row) => ({
-      id: row.id,
-      ruleId: row.ruleId,
-      order: row.order,
-      stepType: row.stepType,
-      config: parseConfig(row.configJson),
-    })),
+    steps: rows.map((row) => {
+      const config = parseConfig(row.configJson);
+      if (row.stepType === "WEBHOOK" && typeof config.secret === "string") {
+        config.secret = maskSecret(config.secret);
+      }
+      return {
+        id: row.id,
+        ruleId: row.ruleId,
+        order: row.order,
+        stepType: row.stepType,
+        config,
+      };
+    }),
   });
 }
 
@@ -103,12 +110,28 @@ export async function PUT(
     });
   }
 
-  const rule = await prisma.automationRule.findUnique({
-    where: { id },
+  const rule = await prisma.automationRule.findFirst({
+    where: { id, account: { userId: user.id } },
     select: { id: true },
   });
   if (!rule) {
     return NextResponse.json({ error: "Rule not found" }, { status: 404 });
+  }
+
+  const existingSteps = await prisma.automationStep.findMany({
+    where: { ruleId: id },
+  });
+
+  for (const step of normalized) {
+    if (step.stepType === "WEBHOOK" && (step.config as any)?.secret === SECRET_MASK) {
+      const existing = existingSteps.find((e) => e.order === step.order && e.stepType === "WEBHOOK") ||
+                       existingSteps.find((e) => e.stepType === "WEBHOOK" && parseConfig(e.configJson).url === (step.config as any).url);
+      if (existing) {
+        (step.config as any).secret = parseConfig(existing.configJson).secret;
+      } else {
+        delete (step.config as any).secret;
+      }
+    }
   }
 
   const saved = await prisma.$transaction(async (tx) => {
@@ -130,12 +153,18 @@ export async function PUT(
   });
 
   return NextResponse.json({
-    steps: saved.map((row) => ({
-      id: row.id,
-      ruleId: row.ruleId,
-      order: row.order,
-      stepType: row.stepType,
-      config: parseConfig(row.configJson),
-    })),
+    steps: saved.map((row) => {
+      const config = parseConfig(row.configJson);
+      if (row.stepType === "WEBHOOK" && typeof config.secret === "string") {
+        config.secret = maskSecret(config.secret);
+      }
+      return {
+        id: row.id,
+        ruleId: row.ruleId,
+        order: row.order,
+        stepType: row.stepType,
+        config,
+      };
+    }),
   });
 }

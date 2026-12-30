@@ -33,7 +33,7 @@ export type StepType = z.infer<typeof stepTypeSchema>;
 export const messageStepConfigSchema = z.object({
   text: z.string().min(1).max(1000),
   buttonTitle: z.string().max(20).optional().nullable(),
-  buttonUrl: z.string().url().optional().or(z.literal("")).nullable(),
+  buttonUrl: z.string().url().regex(/^https?:/).optional().or(z.literal("")).nullable(),
 });
 
 export const quickReplyStepConfigSchema = z.object({
@@ -73,7 +73,7 @@ export const conditionStepConfigSchema = z.object({
 });
 
 export const webhookStepConfigSchema = z.object({
-  url: z.string().url(),
+  url: z.string().url().regex(/^https?:/),
   secret: z.string().max(200).optional().nullable(),
 });
 
@@ -81,7 +81,7 @@ export const followUpNudgeStepConfigSchema = z.object({
   delayMinutes: z.number().int().min(0).max(1440),
   message: z.string().min(1).max(1000),
   buttonTitle: z.string().max(20).optional().nullable(),
-  buttonUrl: z.string().url().optional().or(z.literal("")).nullable(),
+  buttonUrl: z.string().url().regex(/^https?:/).optional().or(z.literal("")).nullable(),
 });
 
 export type MessageStepConfig = z.infer<typeof messageStepConfigSchema>;
@@ -493,6 +493,16 @@ export async function startFlowExecution(params: {
     return { started: false };
   }
 
+  const existingActive = await prisma.flowExecution.findFirst({
+    where: {
+      accountId: params.account.id,
+      ruleId: params.rule.id,
+      recipientId: params.recipientId,
+      status: { in: ["ACTIVE", "WAITING_INPUT", "DELAYED"] }
+    }
+  });
+  if (existingActive) return { started: false };
+
   const execution = await prisma.flowExecution.create({
     data: {
       accountId: params.account.id,
@@ -600,7 +610,7 @@ export async function handleFlowReply(params: {
           data: {
             accountId: params.account.id,
             ruleId: execution.ruleId,
-            eventKey: `flow_ai:${execution.id}:${turnsDone}:${Date.now()}`,
+            eventKey: `flow_ai:${execution.id}:${turnsDone}`,
             triggerType: "AI_AGENT",
             recipientId: params.recipientId,
             recipientUsername: execution.recipientUsername,
@@ -773,6 +783,12 @@ export async function processDueFlowExecutions(limit = 25): Promise<{
     processed += 1;
 
     try {
+      const claim = await prisma.flowExecution.updateMany({
+        where: { id: execution.id, status: "DELAYED" },
+        data: { status: "ACTIVE" },
+      });
+      if (claim.count === 0) continue;
+
       const contact = await prisma.contact.findUnique({
         where: {
           accountId_igUserId: {
@@ -780,13 +796,17 @@ export async function processDueFlowExecutions(limit = 25): Promise<{
             igUserId: execution.recipientId,
           },
         },
-        select: { lastInteractionAt: true },
       });
+
+      const tags = contact ? parseJsonStringArray(contact.tagsJson) : [];
+      const customFields = contact ? parseJsonObject(contact.customFieldsJson) : {};
+      const isPaused = customFields._botPausedUntil && new Date(String(customFields._botPausedUntil)) > new Date();
 
       const windowTimestamp = contact
         ? contact.lastInteractionAt
         : execution.createdAt;
-      if (!isWithin24HourWindow(windowTimestamp)) {
+      
+      if (!isWithin24HourWindow(windowTimestamp) || tags.includes("opted-out") || isPaused) {
         await prisma.flowExecution.update({
           where: { id: execution.id },
           data: { status: "EXPIRED", resumeAt: null, awaitingField: null },

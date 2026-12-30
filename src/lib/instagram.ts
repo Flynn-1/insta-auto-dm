@@ -19,7 +19,7 @@ export interface IgMediaItem {
   timestamp?: string;
 }
 
-export function getInstagramOAuthUrl(): string {
+export function getInstagramOAuthUrl(state?: string): string {
   const appId = process.env.INSTAGRAM_APP_ID;
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
   if (!appId) {
@@ -41,6 +41,10 @@ export function getInstagramOAuthUrl(): string {
     response_type: "code",
     scope: scopes,
   });
+
+  if (state) {
+    params.set("state", state);
+  }
 
   return `https://www.instagram.com/oauth/authorize?${params.toString()}`;
 }

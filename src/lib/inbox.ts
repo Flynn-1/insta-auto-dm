@@ -278,10 +278,14 @@ export function listDemoInboxThreads(accountId?: string | null): InboxThread[] {
 }
 
 export async function listRealInboxThreads(
-  accountId?: string | null
+  accountId?: string | null,
+  userId?: string
 ): Promise<InboxThread[]> {
   const contacts = await prisma.contact.findMany({
-    where: accountId ? { accountId } : undefined,
+    where: { 
+      ...(accountId ? { accountId } : {}),
+      ...(userId ? { account: { userId } } : {})
+    },
     include: {
       account: { select: { id: true, username: true } },
     },
@@ -357,6 +361,7 @@ export async function sendManualInboxReply(opts: {
   contactId: string;
   text: string;
   pauseBotMinutes?: number;
+  userId?: string;
 }): Promise<{ ok: boolean; error?: string }> {
   const trimmed = opts.text.trim();
   if (!trimmed) return { ok: false, error: "Message cannot be empty." };
@@ -399,8 +404,11 @@ export async function sendManualInboxReply(opts: {
     return { ok: true };
   }
 
-  const contact = await prisma.contact.findUnique({
-    where: { id: opts.contactId },
+  const contact = await prisma.contact.findFirst({
+    where: { 
+      id: opts.contactId,
+      ...(opts.userId ? { account: { userId: opts.userId } } : {})
+    },
     include: { account: true },
   });
   if (!contact) return { ok: false, error: "Contact not found." };
@@ -461,6 +469,7 @@ export async function updateInboxThreadState(opts: {
   pauseBotMinutes?: number | null;
   note?: string;
   tags?: string[];
+  userId?: string;
 }): Promise<{ ok: boolean }> {
   if (opts.isDemo) {
     const { contacts } = demoQueryContacts({});
@@ -485,8 +494,11 @@ export async function updateInboxThreadState(opts: {
     return { ok: true };
   }
 
-  const contact = await prisma.contact.findUnique({
-    where: { id: opts.contactId },
+  const contact = await prisma.contact.findFirst({
+    where: { 
+      id: opts.contactId,
+      ...(opts.userId ? { account: { userId: opts.userId } } : {})
+    },
   });
   if (!contact) return { ok: false };
 

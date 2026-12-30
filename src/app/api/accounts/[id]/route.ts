@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { decryptToken, encryptToken } from "@/lib/crypto";
 import { fetchInstagramProfile, refreshLongLivedToken } from "@/lib/instagram";
+import { requireOwnedAccount } from "@/lib/ownership";
 import {
   demoDeleteAccount,
   demoToggleAccount,
@@ -36,6 +37,11 @@ export async function PATCH(
       return NextResponse.json({ error: "Account not found" }, { status: 404 });
     }
     return NextResponse.json({ account });
+  }
+
+  const owned = await requireOwnedAccount(id, user.id);
+  if (!owned) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
   const account = await prisma.instagramAccount.update({
@@ -71,6 +77,11 @@ export async function POST(
         Date.now() + 60 * 24 * 60 * 60 * 1000
       ).toISOString(),
     });
+  }
+
+  const owned = await requireOwnedAccount(id, user.id);
+  if (!owned) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
   const account = await prisma.instagramAccount.findUnique({ where: { id } });
@@ -131,6 +142,11 @@ export async function DELETE(
       return NextResponse.json({ error: "Account not found" }, { status: 404 });
     }
     return NextResponse.json({ deleted: true });
+  }
+
+  const owned = await requireOwnedAccount(id, user.id);
+  if (!owned) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
   await prisma.instagramAccount.delete({ where: { id } });

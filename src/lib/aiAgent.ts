@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { decryptToken, encryptToken } from "./crypto";
 import { sendInstagramDm } from "./instagram";
+import dns from "dns/promises";
 import {
   extractLeadData,
   isWithin24HourWindow,
@@ -9,7 +10,9 @@ import {
   parseTagsJson,
   upsertContact,
   validateSafeHttpsUrl,
+  isBlockedHostname,
 } from "./contacts";
+import { classifyGraphError } from "./automation";
 import type {
   AiAgentConfigItem,
   AiProvider,
@@ -383,6 +386,23 @@ export async function callByokProvider(
           error: validated.error,
         };
       }
+
+      try {
+        const u = new URL(validated.url);
+        const resolved = await dns.lookup(u.hostname, { all: true });
+        if (!resolved || resolved.length === 0 || resolved.some(r => isBlockedHostname(r.address))) {
+          return {
+            ok: false, reply: "", handoff: false, latencyMs: Date.now() - startedAt,
+            permanentError: true, error: "Resolved IP is blocked (SSRF protection)"
+          };
+        }
+      } catch (err) {
+        return {
+            ok: false, reply: "", handoff: false, latencyMs: Date.now() - startedAt,
+            permanentError: true, error: "DNS lookup failed"
+        };
+      }
+
       endpoint = validated.url;
       headers["HTTP-Referer"] =
         process.env.NEXT_PUBLIC_APP_URL || "https://autodm.studio";
@@ -730,7 +750,7 @@ export async function runAiAgentForDm(params: {
         accountId: params.account.id,
         recipientId: params.recipientId,
         triggerType: "AI_AGENT",
-        status: "SENT",
+        status: { in: ["SENT", "PENDING"] },
         createdAt: { gte: since24h },
       },
     }),
@@ -949,8 +969,9 @@ export async function completeAiAgentJob(
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      const { permanent } = classifyGraphError(msg);
       const nextAttempts = job.attempts + 1;
-      const isFailed = nextAttempts >= 3;
+      const isFailed = permanent || nextAttempts >= 3;
       await prisma.dmJob.update({
         where: { id: job.id },
         data: {
@@ -1017,6 +1038,25 @@ export async function runAiFlowTurn(params: {
   const cfg = await safeGetStoredAiConfig(params.account.id);
   if (!cfg || !cfg.apiKeyEnc) {
     return { ok: false, capturedField, error: "BYOK API key not configured" };
+  }
+
+  if (matchesCommaKeywords(params.userMessage, cfg.handoffKeywords)) {
+    await pauseContactForHumanHandoff(params.account.id, params.recipientId);
+    return { ok: true, handoff: true };
+  }
+
+  const startOfUtcDay = new Date();
+  startOfUtcDay.setUTCHours(0, 0, 0, 0);
+  const accountCallsToday = await prisma.dmJob.count({
+    where: {
+      accountId: params.account.id,
+      triggerType: "AI_AGENT",
+      status: { in: ["SENT", "PENDING"] },
+      createdAt: { gte: startOfUtcDay },
+    },
+  });
+  if (accountCallsToday >= cfg.dailyRequestCap) {
+    return { ok: false, error: "Daily request cap reached" };
   }
 
   let apiKey = "";

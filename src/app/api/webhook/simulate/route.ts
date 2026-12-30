@@ -73,6 +73,7 @@ export async function POST(request: NextRequest) {
         where: {
           id: parsed.data.ruleId,
           accountId: parsed.data.accountId,
+          account: { userId: user.id }
         },
       });
       if (!rule) {
@@ -161,8 +162,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(demoSimulate(parsed.data));
     }
 
-    const account = await prisma.instagramAccount.findUnique({
-      where: { id: parsed.data.accountId },
+    const account = await prisma.instagramAccount.findFirst({
+      where: { id: parsed.data.accountId, userId: user.id },
     });
     if (!account) {
       return NextResponse.json({ error: "Account not found" }, { status: 404 });

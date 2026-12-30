@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const threads = await listRealInboxThreads(accountId);
+    const threads = await listRealInboxThreads(accountId, user.id);
     return NextResponse.json({ threads });
   } catch (err) {
     console.error("Inbox GET error:", err);
@@ -78,6 +78,7 @@ export async function POST(request: NextRequest) {
       contactId: parsed.data.contactId,
       text: parsed.data.text,
       pauseBotMinutes: parsed.data.pauseBotMinutes ?? 30,
+      userId: user.id,
     });
     if (!result.ok) {
       return NextResponse.json(
@@ -114,6 +115,7 @@ export async function PATCH(request: NextRequest) {
   await updateInboxThreadState({
     isDemo: isDemoUser(user),
     ...parsed.data,
+    userId: user.id,
   });
 
   return NextResponse.json({ ok: true });

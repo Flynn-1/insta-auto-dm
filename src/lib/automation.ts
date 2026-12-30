@@ -8,7 +8,13 @@ import {
   sendInstagramDm,
   sendInstagramPostbackButton,
 } from "./instagram";
-import { dispatchOutboundWebhook, upsertContact } from "./contacts";
+import {
+  dispatchOutboundWebhook,
+  isWithin24HourWindow,
+  parseCustomFieldsJson,
+  parseTagsJson,
+  upsertContact,
+} from "./contacts";
 import { completeAiAgentJob } from "./aiAgent";
 import { startFlowExecution } from "./flows";
 import type { AutomationRule, DmJob, InstagramAccount } from "@prisma/client";
@@ -330,6 +336,39 @@ export async function executeDmJob(
     return { ok: true, status: "SENT" };
   }
 
+  // Guard scheduled follow-up nudges against opt-out, bot pause, or expired 24h window.
+  if (job.triggerType === "FOLLOW_UP_NUDGE") {
+    const contact = await prisma.contact.findUnique({
+      where: {
+        accountId_igUserId: {
+          accountId: job.accountId,
+          igUserId: job.recipientId,
+        },
+      },
+      select: { tagsJson: true, customFieldsJson: true, lastInteractionAt: true },
+    });
+    const tags = contact ? parseTagsJson(contact.tagsJson) : [];
+    const fields = contact ? parseCustomFieldsJson(contact.customFieldsJson) : {};
+    const pausedUntil =
+      typeof fields._botPausedUntil === "string" ? new Date(fields._botPausedUntil).getTime() : 0;
+    const isPaused = Boolean(pausedUntil && pausedUntil > Date.now());
+    const outsideWindow = !contact || !isWithin24HourWindow(contact.lastInteractionAt);
+
+    if (tags.includes("opted-out") || isPaused || outsideWindow) {
+      const errorMessage = "Skipped: opted-out, paused, or outside 24h window";
+      await prisma.dmJob.update({
+        where: { id: job.id },
+        data: {
+          status: "FAILED",
+          attempts: job.attempts + 1,
+          nextRetryAt: null,
+          errorMessage,
+        },
+      });
+      return { ok: false, error: errorMessage, status: "FAILED" };
+    }
+  }
+
   try {
     const accessToken = decryptToken(job.account.accessTokenEnc);
 
@@ -401,6 +440,73 @@ export async function executeDmJob(
         errorMessage: null,
       },
     });
+
+    // Run post-send hooks here so direct sends, fast-ack, and cron retries share one pipeline.
+    if (job.triggerType !== "FOLLOW_UP_NUDGE" && job.ruleId) {
+      const rule = await prisma.automationRule.findUnique({
+        where: { id: job.ruleId },
+      });
+      if (rule) {
+        if (rule.followUpEnabled && rule.followUpMessage?.trim()) {
+          const delayHrs = Math.min(23, Math.max(1, rule.followUpDelayHours || 23));
+          const nudgeText = interpolateMessage(
+            rule.followUpMessage.trim(),
+            job.recipientUsername
+          );
+          await prisma.dmJob
+            .create({
+              data: {
+                accountId: job.accountId,
+                ruleId: rule.id,
+                eventKey: `followup:${job.id}`,
+                triggerType: "FOLLOW_UP_NUDGE",
+                recipientId: job.recipientId,
+                recipientUsername: job.recipientUsername,
+                triggerText: `${delayHrs}h follow-up`,
+                dmMessage: nudgeText,
+                buttonTitle: job.buttonTitle,
+                buttonUrl: job.buttonUrl,
+                status: "PENDING",
+                attempts: 0,
+                nextRetryAt: new Date(Date.now() + delayHrs * 3600_000),
+              },
+            })
+            .catch((err) => console.warn("Follow-up schedule warning:", err));
+        }
+
+        try {
+          await startFlowExecution({
+            account: job.account,
+            rule,
+            recipientId: job.recipientId,
+            recipientUsername: job.recipientUsername,
+          });
+        } catch (flowErr) {
+          console.warn("Flow execution start warning:", flowErr);
+        }
+
+        if (rule.outboundWebhookUrl) {
+          try {
+            await dispatchOutboundWebhook({
+              url: rule.outboundWebhookUrl,
+              secret: rule.outboundWebhookSecret,
+              payload: {
+                event: "rule.triggered",
+                ruleId: rule.id,
+                ruleName: rule.name,
+                triggerType: job.triggerType,
+                recipientId: job.recipientId,
+                recipientUsername: job.recipientUsername || null,
+                text: job.triggerText || "",
+                status: "SENT",
+              },
+            });
+          } catch (hookErr) {
+            console.warn("Outbound webhook warning:", hookErr);
+          }
+        }
+      }
+    }
 
     return { ok: true, status: "SENT" };
   } catch (err) {
@@ -676,73 +782,6 @@ export async function enqueueAndRunAutomation(params: {
 
   const result = await executeDmJob(job);
 
-  // Schedule a 23h follow-up nudge (safely inside Meta's 24h messaging window)
-  if (
-    result.ok &&
-    !isSimulated &&
-    rule.followUpEnabled &&
-    rule.followUpMessage?.trim()
-  ) {
-    const delayHrs = Math.min(23, Math.max(1, rule.followUpDelayHours || 23));
-    const nudgeText = interpolateMessage(
-      rule.followUpMessage.trim(),
-      params.recipientUsername
-    );
-    await prisma.dmJob
-      .create({
-        data: {
-          accountId: params.account.id,
-          ruleId: rule.id,
-          eventKey: `followup:${job.id}`,
-          triggerType: "FOLLOW_UP_NUDGE",
-          recipientId: params.recipientId,
-          recipientUsername: params.recipientUsername,
-          triggerText: `${delayHrs}h follow-up`,
-          dmMessage: nudgeText,
-          buttonTitle: rule.buttonTitle,
-          buttonUrl: tracked.buttonUrl,
-          status: "PENDING",
-          attempts: 0,
-          nextRetryAt: new Date(Date.now() + delayHrs * 3600_000),
-        },
-      })
-      .catch((err) => console.warn("Follow-up schedule warning:", err));
-  }
-
-  if (result.ok && !isSimulated) {
-    try {
-      await startFlowExecution({
-        account: params.account,
-        rule,
-        recipientId: params.recipientId,
-        recipientUsername: params.recipientUsername,
-      });
-    } catch (flowErr) {
-      console.warn("Flow execution start warning:", flowErr);
-    }
-
-    if (rule.outboundWebhookUrl) {
-      try {
-        await dispatchOutboundWebhook({
-          url: rule.outboundWebhookUrl,
-          secret: rule.outboundWebhookSecret,
-          payload: {
-            event: "rule.triggered",
-            ruleId: rule.id,
-            ruleName: rule.name,
-            triggerType: params.triggerType,
-            recipientId: params.recipientId,
-            recipientUsername: params.recipientUsername || null,
-            text: params.text,
-            status: "SENT",
-          },
-        });
-      } catch (hookErr) {
-        console.warn("Outbound webhook warning:", hookErr);
-      }
-    }
-  }
-
   return {
     matched: true,
     jobId: job.id,
@@ -833,43 +872,79 @@ export async function handleFollowCheckPostback(params: {
     };
   }
 
-  const dmText = interpolateMessage(rule.dmMessage, null);
+  const contact = await prisma.contact.findUnique({
+    where: {
+      accountId_igUserId: {
+        accountId: params.account.id,
+        igUserId: params.senderId,
+      },
+    },
+    select: { username: true },
+  });
+  const recipientUsername = contact?.username || null;
+
+  const dmText = interpolateMessage(pickDmVariant(rule.dmMessage), recipientUsername);
   const tracked = await resolveTrackedUrls(rule, params.senderId);
 
-  await sendInstagramDm({
-    accessToken,
-    recipientId: params.senderId,
-    message: dmText,
-    buttonTitle: rule.buttonTitle,
-    buttonUrl: tracked.buttonUrl,
-    button2Title: rule.button2Title,
-    button2Url: tracked.button2Url,
-  });
-
-  await prisma.dmJob.create({
+  const job = await prisma.dmJob.create({
     data: {
       accountId: params.account.id,
       ruleId: rule.id,
       eventKey: params.eventKey,
       triggerType: "FOLLOW_CHECK",
       recipientId: params.senderId,
+      recipientUsername,
       triggerText: buttonLabel,
       dmMessage: dmText,
       buttonTitle: rule.buttonTitle,
       buttonUrl: tracked.buttonUrl,
       button2Title: rule.button2Title,
       button2Url: tracked.button2Url,
-      status: "SENT",
+      status: "PROCESSING",
       attempts: 1,
-      sentAt: new Date(),
     },
   });
+
+  try {
+    await sendInstagramDm({
+      accessToken,
+      recipientId: params.senderId,
+      message: dmText,
+      buttonTitle: rule.buttonTitle,
+      buttonUrl: tracked.buttonUrl,
+      button2Title: rule.button2Title,
+      button2Url: tracked.button2Url,
+    });
+
+    await prisma.dmJob.update({
+      where: { id: job.id },
+      data: {
+        status: "SENT",
+        sentAt: new Date(),
+        errorCode: null,
+        errorMessage: null,
+      },
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const { code } = classifyGraphError(msg);
+    await prisma.dmJob.update({
+      where: { id: job.id },
+      data: {
+        status: "FAILED",
+        errorCode: code,
+        errorMessage: msg.slice(0, 1000),
+      },
+    });
+    return { matched: true, status: "FAILED", isFollowing: true, error: msg };
+  }
 
   try {
     await startFlowExecution({
       account: params.account,
       rule,
       recipientId: params.senderId,
+      recipientUsername,
     });
   } catch (flowErr) {
     console.warn("Flow execution start warning:", flowErr);
@@ -886,7 +961,7 @@ export async function handleFollowCheckPostback(params: {
           ruleName: rule.name,
           triggerType: "FOLLOW_CHECK",
           recipientId: params.senderId,
-          recipientUsername: null,
+          recipientUsername,
           text: buttonLabel,
           status: "SENT",
         },

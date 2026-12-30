@@ -18,7 +18,7 @@ import {
 import BrandLogo from "@/components/BrandLogo";
 import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
 import JellyNav from "@/components/ui/JellyNav";
-import { fetchCachedJson, peekCachedJson } from "@/lib/clientCache";
+import { fetchCachedJson, peekCachedJson, invalidateCachedJson } from "@/lib/clientCache";
 import AutomationSidebar from "./AutomationSidebar";
 import type { AuthUser } from "./types";
 
@@ -139,6 +139,7 @@ export default function WorkspaceShell({
     setSigningOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      invalidateCachedJson();
       router.push("/login");
       router.refresh();
     } finally {

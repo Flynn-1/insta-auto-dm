@@ -7,6 +7,9 @@ function getKey(): Buffer {
   if (/^[0-9a-fA-F]{64}$/.test(raw)) {
     return Buffer.from(raw, "hex");
   }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("TOKEN_ENCRYPTION_KEY must be a 64-character hex string in production");
+  }
   // Fallback deterministic 32-byte key derived from env string (never use default in production)
   return crypto
     .createHash("sha256")
@@ -42,6 +45,12 @@ export function decryptToken(payload: string): string {
     decipher.final(),
   ]);
   return decrypted.toString("utf8");
+}
+
+export function timingSafeStringEqual(a: string, b: string): boolean {
+  const aHash = crypto.createHash("sha256").update(a, "utf8").digest();
+  const bHash = crypto.createHash("sha256").update(b, "utf8").digest();
+  return crypto.timingSafeEqual(aHash, bHash);
 }
 
 export function verifyMetaSignature(

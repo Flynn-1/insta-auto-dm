@@ -20,6 +20,7 @@ export async function GET() {
   }
 
   const accounts = await prisma.instagramAccount.findMany({
+    where: { userId: user.id },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const igUserId = `demo_${username.toLowerCase()}`;
+  const igUserId = `demo_${user.id.slice(-8)}_${username.toLowerCase()}`;
 
   const account = await prisma.instagramAccount.upsert({
     where: { igUserId },

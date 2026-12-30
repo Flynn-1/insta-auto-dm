@@ -10,6 +10,7 @@ import {
   toContactDto,
   upsertContact,
 } from "@/lib/contacts";
+import { requireOwnedAccount } from "@/lib/ownership";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,7 @@ export async function GET(request: NextRequest) {
     try {
       const records = await prisma.contact.findMany({
         where: {
+          account: { userId: user.id },
           ...(accountId ? { accountId } : {}),
           ...(search
             ? {
@@ -144,10 +146,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ contact }, { status: 201 });
     }
 
-    const account = await prisma.instagramAccount.findUnique({
-      where: { id: data.accountId },
-      select: { id: true },
-    });
+    const account = await requireOwnedAccount(data.accountId, user.id);
     if (!account) {
       return NextResponse.json({ error: "Account not found" }, { status: 404 });
     }

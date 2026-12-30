@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
 
   const [rulesRaw, jobGroups, clickEvents] = await Promise.all([
     prisma.automationRule.findMany({
-      where: accountId ? { accountId } : undefined,
+      where: { account: { userId: user.id }, ...(accountId ? { accountId } : {}) },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -57,13 +57,13 @@ export async function GET(request: NextRequest) {
     }),
     prisma.dmJob.groupBy({
       by: ["ruleId", "status"],
-      where: accountId ? { accountId } : undefined,
+      where: { account: { userId: user.id }, ...(accountId ? { accountId } : {}) },
       _count: { _all: true },
     }),
     prisma.trackedLinkClick.findMany({
       where: {
         createdAt: { gte: startDate },
-        ...(accountId ? { trackedLink: { rule: { accountId } } } : {}),
+        trackedLink: { rule: { account: { userId: user.id }, ...(accountId ? { accountId } : {}) } }
       },
       select: { createdAt: true },
     }),

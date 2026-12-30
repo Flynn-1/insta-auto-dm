@@ -17,28 +17,41 @@ export async function GET(
     return NextResponse.json({ error: "Missing link code" }, { status: 400 });
   }
 
-  if (isDemoModeEnabled()) {
-    const demoUrl = demoResolveTrackedLink(code);
-    if (demoUrl) {
-      if (!isSafeHttpUrl(demoUrl)) {
-        return NextResponse.json({ error: "Invalid destination URL" }, { status: 400 });
-      }
-      return NextResponse.redirect(demoUrl, 302);
-    }
-  }
-
+  let link: { id: string; targetUrl: string } | null = null;
   try {
-    const link = await prisma.trackedLink.findUnique({
+    link = await prisma.trackedLink.findUnique({
       where: { code },
       select: { id: true, targetUrl: true },
     });
-    if (!link) {
-      return NextResponse.json({ error: "Link not found" }, { status: 404 });
-    }
-    if (!isSafeHttpUrl(link.targetUrl)) {
-      return NextResponse.json({ error: "Invalid destination URL" }, { status: 400 });
-    }
+  } catch {
+    // Fall through to demo store if DB lookup fails.
+    link = null;
+  }
 
+  if (!link) {
+    if (isDemoModeEnabled()) {
+      const demoUrl = demoResolveTrackedLink(code);
+      if (demoUrl) {
+        if (!isSafeHttpUrl(demoUrl)) {
+          return NextResponse.json(
+            { error: "Invalid destination URL" },
+            { status: 400 }
+          );
+        }
+        return NextResponse.redirect(demoUrl, 302);
+      }
+    }
+    return NextResponse.json({ error: "Link not found" }, { status: 404 });
+  }
+
+  if (!isSafeHttpUrl(link.targetUrl)) {
+    return NextResponse.json(
+      { error: "Invalid destination URL" },
+      { status: 400 }
+    );
+  }
+
+  try {
     await prisma.trackedLink.update({
       where: { id: link.id },
       data: { clicks: { increment: 1 } },

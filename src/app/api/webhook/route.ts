@@ -1,5 +1,6 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { verifyMetaSignature } from "@/lib/crypto";
+import { timingSafeStringEqual, verifyMetaSignature } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
 import {
   enqueueAndRunAutomation,
@@ -16,6 +17,19 @@ import { isContactBotPaused, recordInboundInboxMessage } from "@/lib/inbox";
 
 export const dynamic = "force-dynamic";
 
+function fallbackEventKey(
+  senderId: string,
+  recipientId: string,
+  detail: string
+): string {
+  const bucket = Math.floor(Date.now() / 60_000);
+  return crypto
+    .createHash("sha256")
+    .update(`${senderId}:${recipientId}:${detail}:${bucket}`)
+    .digest("hex")
+    .slice(0, 24);
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const mode = searchParams.get("hub.mode");
@@ -24,7 +38,12 @@ export async function GET(request: NextRequest) {
 
   const expectedToken = process.env.META_WEBHOOK_VERIFY_TOKEN;
 
-  if (mode === "subscribe" && token && token === expectedToken) {
+  if (
+    mode === "subscribe" &&
+    token &&
+    expectedToken &&
+    timingSafeStringEqual(token, expectedToken)
+  ) {
     return new NextResponse(challenge || "", { status: 200 });
   }
 
@@ -84,7 +103,7 @@ export async function POST(request: NextRequest) {
     data: {
       eventType: body.object || "unknown",
       summary: `Received ${body.entry?.length || 0} entry item(s)`,
-      payloadJson: rawBody.slice(0, 50000),
+      payloadJson: rawBody.slice(0, body.object === "instagram" ? 50000 : 1000),
     },
   });
 
@@ -161,6 +180,13 @@ export async function POST(request: NextRequest) {
             console.warn("Contact upsert warning:", contactErr);
           }
 
+          const c = await prisma.contact.findUnique({
+            where: { accountId_igUserId: { accountId: account.id, igUserId: recipientId } }
+          });
+          if (c && (c.tagsJson.includes("opted-out") || await isContactBotPaused(account.id, recipientId))) {
+            continue;
+          }
+
           await enqueueAndRunAutomation({
             account,
             triggerType: "COMMENT",
@@ -191,7 +217,7 @@ export async function POST(request: NextRequest) {
               account,
               ruleId,
               senderId: String(senderId),
-              eventKey: `postback:${msgEvent.postback?.mid || `${senderId}:${ruleId}:${Date.now()}`}`,
+              eventKey: `postback:${msgEvent.postback?.mid || fallbackEventKey(String(senderId), igAccountId, payload)}`,
             });
           }
           continue;
@@ -243,7 +269,7 @@ export async function POST(request: NextRequest) {
           await recordInboundInboxMessage({
             accountId: account.id,
             recipientId,
-            eventKey: message.mid || `${senderId}:${Date.now()}`,
+            eventKey: message.mid || fallbackEventKey(String(senderId), igAccountId, message.text),
             text: message.text,
           });
           continue;
@@ -260,7 +286,7 @@ export async function POST(request: NextRequest) {
             await recordInboundInboxMessage({
               accountId: account.id,
               recipientId,
-              eventKey: message.mid || `${senderId}:${Date.now()}`,
+              eventKey: message.mid || fallbackEventKey(String(senderId), igAccountId, message.text),
               text: message.text,
             });
             continue;
@@ -278,7 +304,9 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        const rawMid = message.mid || `${senderId}:${Date.now()}`;
+        const rawMid =
+          message.mid ||
+          fallbackEventKey(String(senderId), igAccountId, message.text || "story_mention");
         const isStoryReply = Boolean(message.reply_to?.story?.id);
 
         // If BYOK AI Agent is configured in ALL_DMS mode, let it answer direct DMs first

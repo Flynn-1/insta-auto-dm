@@ -71,7 +71,7 @@ export async function PATCH(
   }
 
   try {
-    const existing = await prisma.contact.findUnique({ where: { id } });
+    const existing = await prisma.contact.findFirst({ where: { id, account: { userId: user.id } }, select: { id: true } });
     if (!existing) {
       return NextResponse.json({ error: "Contact not found" }, { status: 404 });
     }
@@ -124,8 +124,8 @@ export async function DELETE(
   }
 
   try {
-    const existing = await prisma.contact.findUnique({
-      where: { id },
+    const existing = await prisma.contact.findFirst({
+      where: { id, account: { userId: user.id } },
       select: { id: true },
     });
     if (!existing) {

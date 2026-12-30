@@ -24,8 +24,8 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const account = await prisma.instagramAccount.findUnique({
-    where: { id: accountId },
+  const account = await prisma.instagramAccount.findFirst({
+    where: { id: accountId, userId: user.id },
   });
   if (!account) {
     return NextResponse.json({ error: "Account not found" }, { status: 404 });

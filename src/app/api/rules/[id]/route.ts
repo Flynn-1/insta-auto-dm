@@ -8,6 +8,7 @@ import {
   demoUpdateRule,
   isDemoUser,
 } from "@/lib/demoStore";
+import { httpUrlSchema, SECRET_MASK, maskSecret } from "@/lib/ownership";
 
 const updateRuleSchema = z.object({
   name: z.string().min(1).max(120).optional(),
@@ -28,9 +29,9 @@ const updateRuleSchema = z.object({
   matchMode: z.enum(["CONTAINS", "EXACT", "FUZZY", "ANY"]).optional(),
   dmMessage: z.string().min(1).max(1000).optional(),
   buttonTitle: z.string().max(20).optional().nullable(),
-  buttonUrl: z.string().url().optional().or(z.literal("")).nullable(),
+  buttonUrl: httpUrlSchema.optional().or(z.literal("")).nullable(),
   button2Title: z.string().max(20).optional().nullable(),
-  button2Url: z.string().url().optional().or(z.literal("")).nullable(),
+  button2Url: httpUrlSchema.optional().or(z.literal("")).nullable(),
   carouselJson: z.string().max(10000).optional().nullable(),
   trackLinks: z.boolean().optional(),
   publicReplyEnabled: z.boolean().optional(),
@@ -43,7 +44,7 @@ const updateRuleSchema = z.object({
   followUpDelayHours: z.number().int().min(1).max(23).optional(),
   followUpMessage: z.string().max(640).optional().nullable(),
   cooldownHours: z.number().int().min(0).max(720).optional(),
-  outboundWebhookUrl: z.string().url().optional().or(z.literal("")).nullable(),
+  outboundWebhookUrl: httpUrlSchema.optional().or(z.literal("")).nullable(),
   outboundWebhookSecret: z.string().max(200).optional().nullable(),
   isActive: z.boolean().optional(),
 });
@@ -76,6 +77,10 @@ export async function PATCH(
         ? null
         : parsed.data.outboundWebhookUrl,
   };
+  
+  if (cleanData.outboundWebhookSecret === SECRET_MASK) {
+    delete cleanData.outboundWebhookSecret;
+  }
 
   if (isDemoUser(user)) {
     const rule = demoUpdateRule(id, cleanData);
@@ -83,6 +88,13 @@ export async function PATCH(
       return NextResponse.json({ error: "Rule not found" }, { status: 404 });
     }
     return NextResponse.json({ rule });
+  }
+
+  const existingRule = await prisma.automationRule.findFirst({
+    where: { id, account: { userId: user.id } },
+  });
+  if (!existingRule) {
+    return NextResponse.json({ error: "Rule not found" }, { status: 404 });
   }
 
   const rule = await prisma.automationRule.update({
@@ -96,13 +108,26 @@ export async function PATCH(
     });
     for (const raw of [rule.buttonUrl, rule.button2Url]) {
       if (!raw || existing.some((l) => l.targetUrl === raw)) continue;
-      await prisma.trackedLink.create({
-        data: { code: makeShortCode(), ruleId: rule.id, targetUrl: raw },
-      });
+      let attempts = 0;
+      while (attempts < 3) {
+        try {
+          await prisma.trackedLink.create({
+            data: { code: makeShortCode(), ruleId: rule.id, targetUrl: raw },
+          });
+          break;
+        } catch (err: any) {
+          if (err.code === "P2002") {
+            attempts++;
+          } else {
+            throw err;
+          }
+        }
+      }
     }
   }
 
-  return NextResponse.json({ rule });
+  const maskedRule = { ...rule, outboundWebhookSecret: maskSecret(rule.outboundWebhookSecret) };
+  return NextResponse.json({ rule: maskedRule });
 }
 
 export async function DELETE(
@@ -118,6 +143,13 @@ export async function DELETE(
   if (isDemoUser(user)) {
     demoDeleteRule(id);
     return NextResponse.json({ deleted: true });
+  }
+
+  const existingRule = await prisma.automationRule.findFirst({
+    where: { id, account: { userId: user.id } },
+  });
+  if (!existingRule) {
+    return NextResponse.json({ error: "Rule not found" }, { status: 404 });
   }
 
   await prisma.automationRule.delete({ where: { id } });

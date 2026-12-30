@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import {
   createSessionToken,
   setSessionCookie,
-  verifyPassword,
+  verifyPasswordAsync,
 } from "@/lib/auth";
 
 const loginSchema = z.object({
@@ -12,8 +12,28 @@ const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  let record = rateLimitMap.get(ip);
+  if (!record || record.resetAt <= now) {
+    record = { count: 0, resetAt: now + 15 * 60 * 1000 };
+    rateLimitMap.set(ip, record);
+  }
+  record.count += 1;
+  return record.count <= 15;
+}
+
 export async function POST(request: NextRequest) {
   try {
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      "unknown";
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json({ error: "Too many attempts. Please wait and try again." }, { status: 429 });
+    }
+
     const body = await request.json();
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
@@ -35,7 +55,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    if (!record || !verifyPassword(password, record.passwordHash)) {
+    if (!record || !(await verifyPasswordAsync(password, record.passwordHash))) {
       return NextResponse.json(
         { error: "Invalid email or password" },
         { status: 401 }
