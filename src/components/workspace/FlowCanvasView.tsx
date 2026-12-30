@@ -8,7 +8,9 @@ import React, {
   useRef,
   useState,
 } from "react";
+import Link from "next/link";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -23,15 +25,18 @@ import {
   Minus,
   Pencil,
   Plus,
+  Radio,
   Sparkles,
   StickyNote,
   Trash2,
   Type,
+  Unlink,
   UserPlus,
   X,
   Zap,
 } from "lucide-react";
 import JellySelect from "@/components/ui/JellySelect";
+import JellySwitch from "@/components/ui/JellySwitch";
 import JellyTabs from "@/components/ui/JellyTabs";
 import type {
   CarouselCardItem,
@@ -51,6 +56,7 @@ export type FlowNodeKind =
   | "trigger"
   | "privateReply"
   | "message"
+  | "aiAgent"
   | "condition"
   | "note";
 
@@ -65,6 +71,8 @@ export interface GraphNode {
   delayEnabled?: boolean;
   delayHours?: number;
   followUpText?: string;
+  aiCollectField?: "NONE" | "EMAIL" | "PHONE";
+  aiMaxTurns?: number;
 }
 
 export interface GraphEdge {
@@ -82,6 +90,12 @@ interface GraphSnapshot {
 export interface FlowCanvasHandle {
   undo: () => void;
   redo: () => void;
+}
+
+export interface AiFlowStepDraft {
+  goalPrompt: string;
+  collectField: "NONE" | "EMAIL" | "PHONE";
+  maxTurns: number;
 }
 
 interface FlowCanvasViewProps {
@@ -132,6 +146,8 @@ interface FlowCanvasViewProps {
   ctrPercent: number;
   handleRef?: React.MutableRefObject<FlowCanvasHandle | null>;
   onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void;
+  aiStep?: AiFlowStepDraft | null;
+  setAiStep?: (v: AiFlowStepDraft | null) => void;
 }
 
 const EMPTY_CARD: CarouselCardItem = {
@@ -199,6 +215,19 @@ function buildInitialGraph(props: FlowCanvasViewProps): GraphSnapshot {
   ];
 
   const edges: GraphEdge[] = [];
+
+  if (props.aiStep) {
+    nodes.push({
+      id: "ai-1",
+      kind: "aiAgent",
+      x: hasOpeningStep ? 580 : 410,
+      y: 250,
+      title: "AI Agent (BYOK)",
+      text: props.aiStep.goalPrompt,
+      aiCollectField: props.aiStep.collectField,
+      aiMaxTurns: props.aiStep.maxTurns,
+    });
+  }
 
   if (hasOpeningStep) {
     nodes.push(
@@ -327,20 +356,76 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
     setFollowUpMessage,
     handleRef,
     onHistoryChange,
+    aiStep,
+    setAiStep,
   } = props;
 
   const [graph, setGraph] = useState<GraphSnapshot>(() =>
     buildInitialGraph(props)
   );
+
+  useEffect(() => {
+    if (!aiStep) return;
+    setGraph((prev) => {
+      if (prev.nodes.some((n) => n.kind === "aiAgent")) return prev;
+      return {
+        ...prev,
+        nodes: [
+          ...prev.nodes,
+          {
+            id: "ai-1",
+            kind: "aiAgent",
+            x: 420,
+            y: 250,
+            title: "AI Agent (BYOK)",
+            text: aiStep.goalPrompt,
+            aiCollectField: aiStep.collectField,
+            aiMaxTurns: aiStep.maxTurns,
+          },
+        ],
+      };
+    });
+  }, [aiStep]);
   const [past, setPast] = useState<GraphSnapshot[]>([]);
   const [future, setFuture] = useState<GraphSnapshot[]>([]);
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
   const [editingBtnId, setEditingBtnId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [showNotes, setShowNotes] = useState(true);
+  const [isRenamingNode, setIsRenamingNode] = useState(false);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [triggerChannel, setTriggerChannel] = useState<
+    "POST" | "STORY" | "LIVE" | "DM"
+  >(() => {
+    if (triggerType === "STORY_REPLY") return "STORY";
+    if (triggerType === "DM") return "DM";
+    const matched = media.find((m) => m.id === mediaId);
+    if ((matched?.media_product_type || "").toUpperCase() === "LIVE") {
+      return "LIVE";
+    }
+    return "POST";
+  });
+
+  useEffect(() => {
+    if (triggerType === "STORY_REPLY") setTriggerChannel("STORY");
+    else if (triggerType === "DM") setTriggerChannel("DM");
+    else {
+      const matched = media.find((m) => m.id === mediaId);
+      if ((matched?.media_product_type || "").toUpperCase() === "LIVE") {
+        setTriggerChannel("LIVE");
+      } else {
+        setTriggerChannel((prev) => (prev === "LIVE" ? "LIVE" : "POST"));
+      }
+    }
+  }, [triggerType, mediaId, media]);
+
+  useEffect(() => {
+    setIsRenamingNode(false);
+  }, [selectedNodeId]);
 
   useEffect(() => {
     try {
@@ -404,6 +489,19 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
       setRequireFollow(Boolean(cond));
       if (cond?.text) setNotFollowingMessage(cond.text);
 
+      const aiNode = snap.nodes.find((n) => n.kind === "aiAgent");
+      setAiStep?.(
+        aiNode
+          ? {
+              goalPrompt:
+                aiNode.text.trim() ||
+                "Answer follower questions and ask for their email.",
+              collectField: aiNode.aiCollectField || "EMAIL",
+              maxTurns: aiNode.aiMaxTurns || 3,
+            }
+          : null
+      );
+
       const main =
         snap.nodes.find((n) => n.id === "msg-main") ||
         snap.nodes.find((n) => n.kind === "message");
@@ -434,6 +532,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
       setFollowUpMessage,
       setNotFollowingMessage,
       setRequireFollow,
+      setAiStep,
     ]
   );
 
@@ -696,6 +795,31 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
             ],
           }));
         }
+      } else if (!targetId) {
+        // Dragging an already-connected wire off onto empty canvas unplugs it
+        const dist = Math.hypot(
+          wireDraft.cx - wireDraft.sx,
+          wireDraft.cy - wireDraft.sy
+        );
+        if (dist > 16) {
+          const hadEdge = graph.edges.some(
+            (ed) =>
+              ed.sourceNodeId === wireDraft.sourceNodeId &&
+              ed.sourcePortId === wireDraft.sourcePortId
+          );
+          if (hadEdge) {
+            commit((prev) => ({
+              ...prev,
+              edges: prev.edges.filter(
+                (ed) =>
+                  !(
+                    ed.sourceNodeId === wireDraft.sourceNodeId &&
+                    ed.sourcePortId === wireDraft.sourcePortId
+                  )
+              ),
+            }));
+          }
+        }
       }
       setWireDraft(null);
       try {
@@ -763,7 +887,18 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
               title: "Follows you?",
               text: "Please follow first so I can unlock the link!",
             }
-          : kind === "note"
+          : kind === "aiAgent"
+            ? {
+                id,
+                kind,
+                x: baseX,
+                y: baseY,
+                title: "AI Agent (BYOK)",
+                text: "Answer follower questions warmly and ask for their best email so we can send the link.",
+                aiCollectField: "EMAIL",
+                aiMaxTurns: 3,
+              }
+            : kind === "note"
             ? {
                 id,
                 kind,
@@ -826,6 +961,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
         if (n.kind === "trigger") return { ...n, x: 72, y: 230 };
         if (n.kind === "privateReply") return { ...n, x: 392, y: 92 };
         if (n.kind === "condition") return { ...n, x: 740, y: 56 };
+        if (n.kind === "aiAgent") return { ...n, x: 740, y: 260 };
         if (n.kind === "note") return { ...n, x: 392, y: 356 };
         if (n.id === "msg-main")
           return {
@@ -853,30 +989,63 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
     [keywords]
   );
 
+  const disconnectEdge = useCallback(
+    (edgeId: string) => {
+      commit((prev) => ({
+        ...prev,
+        edges: prev.edges.filter((ed) => ed.id !== edgeId),
+      }));
+      setSelectedEdgeId((curr) => (curr === edgeId ? null : curr));
+      setHoveredEdgeId((curr) => (curr === edgeId ? null : curr));
+    },
+    [commit]
+  );
+
+  const startRenameNode = (node: GraphNode) => {
+    setRenameDraft(node.title);
+    setIsRenamingNode(true);
+  };
+
+  const commitRenameNode = () => {
+    if (selectedNode) {
+      const trimmed = renameDraft.trim();
+      if (trimmed && trimmed !== selectedNode.title) {
+        patchNode(selectedNode.id, { title: trimmed });
+      }
+    }
+    setIsRenamingNode(false);
+  };
+
   const triggerTitle =
-    triggerType === "COMMENT"
-      ? `User comments on your ${mediaId === "ALL" ? "Post or Reel" : "selected Post"}`
-      : triggerType === "STORY_REPLY"
-        ? "User replies to your Story"
+    triggerChannel === "LIVE"
+      ? `Viewer comments on ${mediaId === "ALL" ? "any IG Live" : "selected IG Live"}`
+      : triggerChannel === "STORY" || triggerType === "STORY_REPLY"
+        ? `User replies to ${mediaId === "ALL" ? "any Story" : "selected Story"}`
         : triggerType === "STORY_MENTION"
           ? "User mentions you in a Story"
-          : "User sends a Direct Message";
+          : triggerChannel === "DM" || triggerType === "DM"
+            ? "User sends a Direct Message"
+            : `User comments on ${mediaId === "ALL" ? "any Post or Reel" : "selected Post"}`;
 
   const triggerSubtitle =
-    triggerType === "COMMENT"
-      ? "Post or Reel Comments"
-      : triggerType === "STORY_REPLY"
+    triggerChannel === "LIVE"
+      ? "Instagram Live Comments"
+      : triggerChannel === "STORY" || triggerType === "STORY_REPLY"
         ? "Story Reply"
         : triggerType === "STORY_MENTION"
           ? "Story Mention"
-          : "DM Keyword";
+          : triggerChannel === "DM" || triggerType === "DM"
+            ? "Direct Message"
+            : "Post or Reel Comments";
 
-  const pickablePosts = media.filter((item) => {
-    const product = (item.media_product_type || "").toUpperCase();
-    return triggerType === "STORY_REPLY"
-      ? product === "STORY"
-      : product !== "STORY";
-  });
+  const pickablePosts = useMemo(() => {
+    return media.filter((item) => {
+      const product = (item.media_product_type || "").toUpperCase();
+      if (triggerChannel === "STORY") return product === "STORY";
+      if (triggerChannel === "LIVE") return product === "LIVE";
+      return product !== "STORY" && product !== "LIVE";
+    });
+  }, [media, triggerChannel]);
 
   const validCards = carouselCards.filter((c) => c.title.trim());
 
@@ -917,123 +1086,275 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-56px)] flex-1 bg-[#1e1e1e]">
-      {/* LEFT-RAIL INSPECTOR DRAWER (plum header matching ManyChat) */}
+    <div className="relative flex min-h-[calc(100dvh-56px)] flex-1 bg-[#0f0f0f]">
+      {/* LEFT-RAIL INSPECTOR DRAWER (slide-over overlay on mobile/iPad portrait, docked rail on lg+) */}
       {sidebarOpen && selectedNode && selectedNode.kind !== "note" && (
         <aside
           data-flow-ui="sidebar"
-          className="relative z-20 flex w-[308px] shrink-0 flex-col border-r border-white/10 bg-[#181818] text-white"
+          className="absolute inset-x-2.5 bottom-16 top-2.5 z-30 flex max-w-[360px] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#161618] text-white shadow-2xl sm:left-3 sm:right-auto sm:w-[320px] lg:relative lg:inset-auto lg:z-20 lg:w-[308px] lg:max-w-none lg:shrink-0 lg:overflow-visible lg:rounded-none lg:border-y-0 lg:border-l-0 lg:border-r lg:border-white/12 lg:shadow-none"
         >
-          <div className="flex h-12 items-center justify-between bg-[#341f37] px-4">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold">{selectedNode.title}</h2>
-              <Pencil className="h-3.5 w-3.5 text-white/55" aria-hidden="true" />
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/12 bg-[#0f0f0f] px-3.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#fff100]" aria-hidden="true" />
+              {isRenamingNode ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    commitRenameNode();
+                  }}
+                  className="flex min-w-0 flex-1 items-center gap-1"
+                >
+                  <input
+                    autoFocus
+                    aria-label="Rename step"
+                    maxLength={40}
+                    value={renameDraft}
+                    onChange={(e) => setRenameDraft(e.target.value)}
+                    onBlur={commitRenameNode}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.stopPropagation();
+                        setIsRenamingNode(false);
+                      }
+                    }}
+                    className="h-7 min-w-0 flex-1 rounded-md border border-[#fff100] bg-[#1c1c1f] px-2 font-display text-xs font-bold text-white focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Save step name"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#fff100] text-[#0f0f0f]"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => startRenameNode(selectedNode)}
+                  title="Click to rename step"
+                  className="group flex min-w-0 items-center gap-1.5 rounded-md px-1 py-1 text-left hover:bg-white/10"
+                >
+                  <span className="truncate font-display text-sm font-bold text-white">
+                    {selectedNode.title}
+                  </span>
+                  <Pencil
+                    className="h-3.5 w-3.5 shrink-0 text-white/55 transition-colors group-hover:text-[#fff100]"
+                    aria-hidden="true"
+                  />
+                </button>
+              )}
             </div>
-            {selectedNode.kind !== "trigger" && (
+            <div className="flex shrink-0 items-center gap-1">
+              {selectedNode.kind !== "trigger" && (
+                <button
+                  type="button"
+                  onClick={() => deleteNode(selectedNode.id)}
+                  aria-label="Delete step"
+                  title="Delete step"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-white/55 hover:bg-white/10 hover:text-[#f87171]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => deleteNode(selectedNode.id)}
-                aria-label="Delete step"
-                title="Delete step"
-                className="rounded p-1 text-white/55 hover:bg-white/10 hover:text-[#f87171]"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Collapse step inspector"
+                title="Collapse inspector"
+                className="hidden h-8 w-8 items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-white lg:flex"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-            )}
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close step inspector"
+                title="Close inspector"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white lg:hidden"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
-            {/* TRIGGER */}
+          <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+            {/* TRIGGER (Post, Story, Live, DM) */}
             {selectedNode.kind === "trigger" && (
               <div className="space-y-3.5">
-                <JellyTabs<"COMMENT" | "STORY_REPLY" | "DM">
-                  ariaLabel="Flow trigger type"
-                  value={
-                    triggerType === "STORY_REPLY"
-                      ? "STORY_REPLY"
-                      : triggerType === "DM"
-                        ? "DM"
-                        : "COMMENT"
-                  }
-                  onChange={(t) => {
-                    setTriggerType(t);
-                    setMediaId("ALL");
-                    if (t !== "COMMENT") setPublicReplyEnabled(false);
+                <JellyTabs<"POST" | "STORY" | "LIVE" | "DM">
+                  ariaLabel="Flow trigger channel"
+                  value={triggerChannel}
+                  onChange={(ch) => {
+                    setTriggerChannel(ch);
+                    if (ch === "STORY") {
+                      setTriggerType("STORY_REPLY");
+                      setMediaId("ALL");
+                      setPublicReplyEnabled(false);
+                    } else if (ch === "DM") {
+                      setTriggerType("DM");
+                      setMediaId("ALL");
+                      setPublicReplyEnabled(false);
+                    } else if (ch === "LIVE") {
+                      setTriggerType("COMMENT");
+                      const firstLive = media.find(
+                        (m) =>
+                          (m.media_product_type || "").toUpperCase() === "LIVE"
+                      );
+                      setMediaId(firstLive ? firstLive.id : "ALL");
+                    } else {
+                      setTriggerType("COMMENT");
+                      setMediaId("ALL");
+                    }
                   }}
                   fullWidth
                   size="sm"
-                  variant="light"
+                  variant="dark"
                   items={[
-                    { value: "COMMENT", label: "Post" },
-                    { value: "STORY_REPLY", label: "Story" },
+                    { value: "POST", label: "Post" },
+                    { value: "STORY", label: "Story" },
+                    { value: "LIVE", label: "Live" },
                     { value: "DM", label: "DM" },
                   ]}
                 />
 
-                {triggerType !== "DM" && pickablePosts.length > 0 && (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-white/60">Target post</span>
-                      <button
-                        type="button"
-                        onClick={() => setMediaId("ALL")}
-                        className="font-semibold text-[#4da6ff] hover:underline"
-                      >
-                        {mediaId === "ALL" ? "Any selected" : "Use any"}
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {pickablePosts.slice(0, 6).map((item) => {
-                        const thumb = item.thumbnail_url || item.media_url;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => setMediaId(item.id)}
-                            className={`aspect-square overflow-hidden rounded-md border ${
-                              mediaId === item.id
-                                ? "border-[#22c55e] ring-1 ring-[#22c55e]"
-                                : "border-white/10 opacity-75"
-                            }`}
-                          >
-                            {thumb ? (
-                              <img
-                                src={thumb}
-                                alt=""
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center bg-[#262626] text-white/40">
-                                <Film className="h-3.5 w-3.5" />
+                {triggerChannel === "DM" ? (
+                  <div className="rounded-xl border border-white/10 bg-[#202024] p-3 text-[11px] leading-relaxed text-white/75">
+                    <p className="font-semibold text-white">
+                      Instagram Direct Message
+                    </p>
+                    <p className="mt-0.5 text-white/60">
+                      Triggers automatically whenever someone sends a message to
+                      your inbox matching your keyword rules below.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#202024] p-2.5">
+                    <JellyTabs<"ALL" | "SPECIFIC">
+                      ariaLabel="Target media scope"
+                      value={mediaId === "ALL" ? "ALL" : "SPECIFIC"}
+                      onChange={(scope) => {
+                        if (scope === "ALL") {
+                          setMediaId("ALL");
+                        } else if (pickablePosts[0]) {
+                          setMediaId(pickablePosts[0].id);
+                        }
+                      }}
+                      fullWidth
+                      size="sm"
+                      variant="dark"
+                      items={[
+                        {
+                          value: "ALL",
+                          label:
+                            triggerChannel === "STORY"
+                              ? "All Stories"
+                              : triggerChannel === "LIVE"
+                                ? "Any IG Live"
+                                : "Any Post / Reel",
+                        },
+                        {
+                          value: "SPECIFIC",
+                          label:
+                            triggerChannel === "STORY"
+                              ? "Specific Story"
+                              : triggerChannel === "LIVE"
+                                ? "Specific Live"
+                                : "Specific Post",
+                        },
+                      ]}
+                    />
+
+                    {pickablePosts.length > 0 ? (
+                      <div className="grid grid-cols-2 gap-2 pt-0.5">
+                        {pickablePosts.slice(0, 6).map((item) => {
+                          const thumb = item.thumbnail_url || item.media_url;
+                          const isSelected = mediaId === item.id;
+                          const kindBadge =
+                            triggerChannel === "LIVE"
+                              ? "LIVE"
+                              : triggerChannel === "STORY"
+                                ? "STORY"
+                                : (item.media_product_type || "").toUpperCase() ===
+                                    "REELS"
+                                  ? "REEL"
+                                  : "POST";
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => setMediaId(item.id)}
+                              title={item.caption || item.id}
+                              aria-pressed={isSelected}
+                              className={`group relative flex min-h-[76px] flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition ${
+                                isSelected
+                                  ? "border-[#79ff72] bg-[#162719] ring-1 ring-[#79ff72]"
+                                  : "border-white/10 bg-[#18181b] hover:border-white/25"
+                              }`}
+                            >
+                              {thumb ? (
+                                <img
+                                  src={thumb}
+                                  alt=""
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="absolute inset-0 h-full w-full object-cover opacity-45 transition group-hover:opacity-60"
+                                />
+                              ) : null}
+                              <div className="relative z-10 flex items-center justify-between gap-1">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                                    isSelected
+                                      ? "bg-[#79ff72] text-[#0f0f0f]"
+                                      : "bg-white/12 text-white/80"
+                                  }`}
+                                >
+                                  {triggerChannel === "LIVE" ? (
+                                    <Radio className="h-2.5 w-2.5" />
+                                  ) : (
+                                    <Film className="h-2.5 w-2.5" />
+                                  )}
+                                  {kindBadge}
+                                </span>
                               </div>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
+                              <p className="relative z-10 mt-2 line-clamp-2 text-[10.5px] font-medium leading-snug text-white/90">
+                                {item.caption || "Instagram media"}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="px-1 py-2 text-[11px] leading-relaxed text-white/60">
+                        {triggerChannel === "STORY"
+                          ? "Active 24h Stories will match automatically whenever viewers reply with your keyword."
+                          : triggerChannel === "LIVE"
+                            ? "Starts automatically whenever you go Live on Instagram and viewers comment your keyword."
+                            : "All published Posts and Reels will match automatically."}
+                      </p>
+                    )}
                   </div>
                 )}
 
                 <div>
-                  <label className="mb-1 block text-[11px] text-white/60">
+                  <label className="mb-1.5 block text-[11px] font-medium text-white/70">
                     Match mode
                   </label>
                   <JellySelect
                     ariaLabel="Keyword match mode"
+                    variant="dark"
                     value={matchMode}
                     onChange={(v) => setMatchMode(v as MatchMode)}
-                    triggerClassName="bg-[#232323] text-xs border-white/10 text-white"
                     options={[
-                      { value: "CONTAINS", label: "Contains" },
+                      { value: "CONTAINS", label: "Contains keyword" },
                       { value: "FUZZY", label: "Fuzzy (typo-safe)" },
-                      { value: "EXACT", label: "Exact" },
-                      { value: "ANY", label: "Any text" },
+                      { value: "EXACT", label: "Exact match" },
+                      { value: "ANY", label: "Any comment / reply" },
                     ]}
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[11px] text-white/60">
+                  <label className="mb-1.5 block text-[11px] font-medium text-white/70">
                     Keywords (comma-separated)
                   </label>
                   <input
@@ -1041,21 +1362,20 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                     value={keywords}
                     onChange={(e) => setKeywords(e.target.value)}
                     placeholder="link, kit, send"
-                    className="h-9 w-full rounded-lg border border-white/10 bg-[#232323] px-3 text-xs text-white disabled:opacity-50"
+                    className="h-10 w-full rounded-full border border-white/15 bg-[#232326] px-4 text-xs text-white placeholder:text-white/40 focus:border-[#fff100] focus:outline-none disabled:opacity-50"
                   />
                 </div>
 
-                {triggerType === "COMMENT" && (
+                {(triggerChannel === "POST" || triggerChannel === "LIVE") && (
                   <div className="space-y-2 border-t border-white/10 pt-3">
-                    <label className="flex cursor-pointer items-center justify-between text-[11px] font-semibold">
-                      <span>Public comment replies</span>
-                      <input
-                        type="checkbox"
-                        checked={publicReplyEnabled}
-                        onChange={(e) => setPublicReplyEnabled(e.target.checked)}
-                        style={{ accentColor: "#0084ff" }}
-                      />
-                    </label>
+                    <JellySwitch
+                      size="sm"
+                      variant="dark"
+                      labelPosition="left"
+                      checked={publicReplyEnabled}
+                      onChange={setPublicReplyEnabled}
+                      label="Public comment replies"
+                    />
                     {publicReplyEnabled &&
                       [0, 1, 2].map((i) => (
                         <input
@@ -1069,7 +1389,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                             })
                           }
                           placeholder={`Reply ${i + 1}`}
-                          className="h-8 w-full rounded-md border border-white/10 bg-[#232323] px-2.5 text-xs text-white"
+                          className="h-9 w-full rounded-xl border border-white/12 bg-[#232326] px-3 text-xs text-white placeholder:text-white/40 focus:border-[#fff100] focus:outline-none"
                         />
                       ))}
                   </div>
@@ -1351,10 +1671,99 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                           )}
                           onClick={() => addNode("condition")}
                         />
+                        <PaletteBtn
+                          icon={<Sparkles className="h-3.5 w-3.5 text-[#fa0cf7]" />}
+                          label="AI Agent"
+                          active={graph.nodes.some(
+                            (n) => n.kind === "aiAgent"
+                          )}
+                          onClick={() => addNode("aiAgent")}
+                        />
                       </div>
                     </div>
                   </>
                 )}
+              </div>
+            )}
+
+            {/* AI AGENT (BYOK) INSPECTOR */}
+            {selectedNode.kind === "aiAgent" && (
+              <div className="space-y-3.5">
+                <div className="rounded-xl border border-[#fa0cf7]/35 bg-[#fa0cf7]/10 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase text-[#fa0cf7]">
+                      <Sparkles className="h-3 w-3" />
+                      BYOK AI Agent Step
+                    </span>
+                    <Link
+                      href="/dashboard/setup?tab=ai"
+                      className="font-mono text-[10px] font-bold text-[#fff100] underline-offset-2 hover:underline"
+                    >
+                      API Key Setup →
+                    </Link>
+                  </div>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-white/75">
+                    Uses your encrypted OpenAI, Gemini, Claude, Groq, or OpenRouter key to chat naturally before advancing to <strong>Next Step</strong>.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-white/70">
+                    Step Goal & Qualification Prompt
+                  </label>
+                  <textarea
+                    rows={4}
+                    maxLength={1000}
+                    value={selectedNode.text}
+                    onChange={(e) =>
+                      patchNode(selectedNode.id, { text: e.target.value })
+                    }
+                    placeholder="Answer product questions and ask for their email..."
+                    className="w-full rounded-lg border border-white/12 bg-[#232326] p-2.5 text-xs leading-relaxed text-white focus:border-[#fa0cf7] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-white/70">
+                    Advance Once Captured
+                  </label>
+                  <JellySelect
+                    variant="dark"
+                    ariaLabel="Lead field to collect"
+                    value={selectedNode.aiCollectField || "EMAIL"}
+                    onChange={(v) =>
+                      patchNode(selectedNode.id, {
+                        aiCollectField: v as "NONE" | "EMAIL" | "PHONE",
+                      })
+                    }
+                    options={[
+                      { value: "EMAIL", label: "Capture Email Address" },
+                      { value: "PHONE", label: "Capture Phone / WhatsApp" },
+                      { value: "NONE", label: "Q&A Only (No Required Field)" },
+                    ]}
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-white/70">
+                    Max AI Replies Before Advancing (1–5)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={selectedNode.aiMaxTurns || 3}
+                    onChange={(e) =>
+                      patchNode(selectedNode.id, {
+                        aiMaxTurns: Math.min(
+                          5,
+                          Math.max(1, Number(e.target.value) || 3)
+                        ),
+                      })
+                    }
+                    className="h-9 w-full rounded-lg border border-white/12 bg-[#232326] px-3 font-mono text-xs text-white focus:border-[#fa0cf7] focus:outline-none"
+                  />
+                </div>
               </div>
             )}
 
@@ -1496,24 +1905,16 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Collapse step inspector"
-            className="absolute -right-3 top-1/2 z-30 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[#262626] text-white/80 shadow hover:text-white"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
         </aside>
       )}
 
-      {/* MAIN SOLID CHARCOAL CANVAS */}
+      {/* MAIN OBSIDIAN BLUEPRINT-GRID CANVAS */}
       <div
         ref={viewportRef}
         onPointerDown={handleCanvasPointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        className="relative min-h-[600px] flex-1 cursor-grab overflow-hidden bg-[#1e1e1e] active:cursor-grabbing"
+        className="bg-blueprint-grid-dark relative min-h-[600px] flex-1 cursor-grab overflow-hidden bg-[#0f0f0f] active:cursor-grabbing"
       >
         {!sidebarOpen && selectedNode && selectedNode.kind !== "note" && (
           <button
@@ -1521,24 +1922,40 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
             type="button"
             onClick={() => setSidebarOpen(true)}
             aria-label="Open step inspector"
-            className="absolute left-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[#2c2c2e] text-white/80 shadow hover:text-white"
+            className="absolute left-3 top-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#18181b] text-white/85 shadow-lg hover:bg-[#26262a] hover:text-white"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
         )}
 
-        {/* Top-center floating helper pill */}
+        {/* Top-center floating helper pill (with 1-click Disconnect button when wire is selected) */}
         <div
           data-flow-ui="helper-pill"
-          className="pointer-events-none absolute left-1/2 top-3.5 z-20 -translate-x-1/2 rounded-lg border border-white/10 bg-[#2a2a2c]/95 px-3 py-1.5 text-[11px] font-medium text-white/80 shadow"
+          className="absolute left-1/2 top-3.5 z-20 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/15 bg-[#18181b]/95 px-4 py-1.5 font-mono text-[11px] font-medium text-[#fff100] shadow-lg"
         >
-          {wireDraft
-            ? "Release on a step to connect wire"
-            : selectedEdgeId
-              ? "Press Delete to disconnect wire"
-              : selectedNode && selectedNode.kind !== "note"
-                ? "Edit step in sidebar · Drag ● dots to rewire"
-                : "Tap any step to edit · Drag ● dots to connect"}
+          {wireDraft ? (
+            <span>Release on a step to connect · Drop on canvas to unplug</span>
+          ) : selectedEdgeId ? (
+            <>
+              <span>Wire selected</span>
+              <button
+                type="button"
+                onClick={() => disconnectEdge(selectedEdgeId)}
+                className="inline-flex items-center gap-1 rounded-full bg-[#ef4444] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white transition hover:bg-[#dc2626]"
+              >
+                <Unlink className="h-3 w-3" aria-hidden="true" />
+                Disconnect
+              </button>
+            </>
+          ) : selectedNode && selectedNode.kind !== "note" ? (
+            <span className="pointer-events-none">
+              Click wire to disconnect · Drag ● dots to rewire
+            </span>
+          ) : (
+            <span className="pointer-events-none">
+              Tap any step to edit · Click any wire to disconnect
+            </span>
+          )}
         </div>
 
         <div
@@ -1552,7 +1969,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
           {/* Dynamic DOM-Measured Cubic Bézier Wires */}
           <svg
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+            className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible"
           >
             {graph.edges.map((ed) => {
               const src = portCoords.out[`${ed.sourceNodeId}:${ed.sourcePortId}`];
@@ -1560,34 +1977,46 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
               if (!src || !dst) return null;
               const d = makeCurve(src.x, src.y, dst.x, dst.y);
               const selected = selectedEdgeId === ed.id;
-              const color = selected
-                ? "#f04438"
-                : ed.sourcePortId === "yes"
-                  ? "#22c55e"
-                  : ed.sourcePortId === "no"
-                    ? "#f59e0b"
-                    : "#9ca3af";
+              const hovered = hoveredEdgeId === ed.id;
+              const color =
+                selected || hovered
+                  ? "#f04438"
+                  : ed.sourcePortId === "yes"
+                    ? "#22c55e"
+                    : ed.sourcePortId === "no"
+                      ? "#f59e0b"
+                      : "#a1a1aa";
               return (
-                <g key={ed.id}>
-                  {/* Wide invisible click hit target */}
+                <g
+                  key={ed.id}
+                  onMouseEnter={() => setHoveredEdgeId(ed.id)}
+                  onMouseLeave={() =>
+                    setHoveredEdgeId((curr) => (curr === ed.id ? null : curr))
+                  }
+                >
+                  {/* Wide clickable / double-clickable wire hit target */}
                   <path
                     data-edge-hit={ed.id}
                     d={d}
                     fill="none"
                     stroke="transparent"
-                    strokeWidth={14}
+                    strokeWidth={20}
                     className="pointer-events-auto cursor-pointer"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedEdgeId(ed.id);
                       setSelectedNodeId(null);
                     }}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      disconnectEdge(ed.id);
+                    }}
                   />
                   <path
                     d={d}
                     fill="none"
                     stroke={color}
-                    strokeWidth={selected ? 2.6 : 1.85}
+                    strokeWidth={selected || hovered ? 2.75 : 1.9}
                     strokeDasharray={ed.sourcePortId === "no" ? "5 4" : undefined}
                   />
                   <path
@@ -1608,12 +2037,44 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                   wireDraft.cy
                 )}
                 fill="none"
-                stroke="#0084ff"
+                stroke="#fff100"
                 strokeWidth={2.2}
                 strokeDasharray="6 4"
               />
             )}
           </svg>
+
+          {/* Midpoint 1-Click Wire Disconnect Buttons (shown on hover or selection) */}
+          {graph.edges.map((ed) => {
+            const src = portCoords.out[`${ed.sourceNodeId}:${ed.sourcePortId}`];
+            const dst = portCoords.in[ed.targetNodeId];
+            if (!src || !dst) return null;
+            const showBtn = selectedEdgeId === ed.id || hoveredEdgeId === ed.id;
+            if (!showBtn) return null;
+            const mx = (src.x + dst.x) / 2;
+            const my = (src.y + dst.y) / 2;
+            return (
+              <button
+                key={`disconnect-${ed.id}`}
+                type="button"
+                data-flow-ui="edge-disconnect"
+                aria-label="Disconnect wire"
+                title="Disconnect wire"
+                onMouseEnter={() => setHoveredEdgeId(ed.id)}
+                onMouseLeave={() =>
+                  setHoveredEdgeId((curr) => (curr === ed.id ? null : curr))
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  disconnectEdge(ed.id);
+                }}
+                style={{ left: mx, top: my }}
+                className=" absolute z-30 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#0f0f0f] bg-[#ef4444] text-white shadow-lg transition-transform hover:scale-110"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            );
+          })}
 
           {/* Render All Graph Nodes */}
           {graph.nodes.map((node) => {
@@ -1621,13 +2082,17 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
 
             if (node.kind === "note") {
               if (!showNotes) return null;
+              const noteRows = Math.max(
+                4,
+                Math.ceil((node.text?.length || 1) / 34)
+              );
               return (
                 <div
                   key={node.id}
                   data-flow-node={node.id}
                   onPointerDown={(e) => handleNodePointerDown(node.id, e)}
                   style={{ left: node.x, top: node.y }}
-                  className="group absolute w-[256px] cursor-move rounded-xl bg-[#fdf0dc] p-3 text-[#1c1917] shadow-lg"
+                  className="group absolute z-10 w-[260px] cursor-move rounded-xl bg-[#fdf0dc] p-3.5 text-[#1c1917] shadow-lg"
                 >
                   <button
                     type="button"
@@ -1638,12 +2103,12 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                     <X className="h-3.5 w-3.5" />
                   </button>
                   <textarea
-                    rows={3}
+                    rows={noteRows}
                     value={node.text}
                     onChange={(e) =>
                       patchNode(node.id, { text: e.target.value })
                     }
-                    className="w-full resize-none bg-transparent pr-4 text-[11px] leading-relaxed text-[#1c1917] focus:outline-none"
+                    className="no-scrollbar w-full resize-none overflow-hidden bg-transparent pr-4 text-[11px] leading-relaxed text-[#1c1917] focus:outline-none"
                   />
                 </div>
               );
@@ -1656,15 +2121,15 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                   data-flow-node={node.id}
                   onPointerDown={(e) => handleNodePointerDown(node.id, e)}
                   style={{ left: node.x, top: node.y }}
-                  className={`absolute w-[264px] cursor-move select-none rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl ${
+                  className={`absolute z-10 w-[264px] cursor-move select-none rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl ${
                     isSelected
-                      ? "ring-[2.5px] ring-[#22c55e]"
+                      ? "ring-[2.5px] ring-[#79ff72]"
                       : "ring-1 ring-black/10"
                   }`}
                 >
                   <div className="flex items-center gap-1.5 text-xs font-semibold">
-                    <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                    When...
+                    <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{node.title}</span>
                   </div>
                   <div className="mt-2.5 rounded-xl bg-white p-2.5">
                     <div className="flex items-start gap-2">
@@ -1696,6 +2161,8 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                       <img
                         src={mediaThumbnail}
                         alt=""
+                        loading="lazy"
+                        decoding="async"
                         draggable={false}
                         className="mt-2 h-12 w-full rounded-md object-cover"
                       />
@@ -1733,9 +2200,9 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                   data-flow-node={node.id}
                   onPointerDown={(e) => handleNodePointerDown(node.id, e)}
                   style={{ left: node.x, top: node.y }}
-                  className={`absolute w-[240px] cursor-move select-none rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl ${
+                  className={`absolute z-10 w-[240px] cursor-move select-none rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl ${
                     isSelected
-                      ? "ring-[2.5px] ring-[#22c55e]"
+                      ? "ring-[2.5px] ring-[#79ff72]"
                       : "ring-1 ring-black/10"
                   }`}
                 >
@@ -1744,8 +2211,8 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                     className="pointer-events-none absolute -left-1 top-10 h-2 w-2 rounded-full bg-transparent"
                   />
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1d4ed8]">
-                    <GitBranch className="h-3.5 w-3.5" />
-                    Follows you?
+                    <GitBranch className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{node.title}</span>
                   </div>
                   <p className="mt-2 line-clamp-2 rounded-xl bg-white p-2.5 text-[10px] leading-snug text-[#52525b]">
                     Checks Instagram API before unlocking the next message.
@@ -1776,6 +2243,66 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
               );
             }
 
+            if (node.kind === "aiAgent") {
+              const collectLabel =
+                node.aiCollectField === "PHONE"
+                  ? "Phone"
+                  : node.aiCollectField === "NONE"
+                    ? "Q&A"
+                    : "Email";
+              return (
+                <div
+                  key={node.id}
+                  data-flow-node={node.id}
+                  onPointerDown={(e) => handleNodePointerDown(node.id, e)}
+                  style={{ left: node.x, top: node.y }}
+                  className={`absolute z-10 w-[262px] cursor-move select-none rounded-2xl bg-[#18181b] p-3 text-white shadow-xl ${
+                    isSelected
+                      ? "ring-[2.5px] ring-[#79ff72]"
+                      : "ring-1 ring-[#fa0cf7]/45"
+                  }`}
+                >
+                  <span
+                    data-port-in={node.id}
+                    className="pointer-events-none absolute -left-1 top-10 h-2 w-2 rounded-full bg-transparent"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#fa0cf7] text-[#0f0f0f]">
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0 leading-tight">
+                        <p className="font-mono text-[9px] font-bold uppercase text-[#fa0cf7]">
+                          BYOK AI Agent
+                        </p>
+                        <p className="truncate text-xs font-semibold text-white">
+                          {node.title}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[9px] font-bold text-[#fff100]">
+                      {collectLabel} · {node.aiMaxTurns || 3}x
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 rounded-xl border border-white/10 bg-[#232326] p-2.5 text-[11px] leading-snug text-white/85">
+                    <p className="line-clamp-3">{node.text}</p>
+                  </div>
+
+                  <div className="relative mt-2.5 flex items-center justify-end pr-2 text-[10px] font-semibold text-white/75">
+                    Next Step
+                    <PortDot
+                      portKey={`${node.id}:next`}
+                      connected={connectedPorts.has(`${node.id}:next`)}
+                      color="#fa0cf7"
+                      onPointerDown={(e) => startWireDrag(node.id, "next", e)}
+                      className="absolute -right-[17px]"
+                    />
+                  </div>
+                </div>
+              );
+            }
+
             // privateReply OR message
             const isMainCarousel =
               node.id === "msg-main" &&
@@ -1791,9 +2318,9 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                 className="absolute flex cursor-move select-none items-start gap-3"
               >
                 <div
-                  className={`relative w-[262px] rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl ${
+                  className={`relative z-10 w-[262px] rounded-2xl bg-[#e9eaec] p-3 text-[#18181b] shadow-xl ${
                     isSelected
-                      ? "ring-[2.5px] ring-[#22c55e]"
+                      ? "ring-[2.5px] ring-[#79ff72]"
                       : "ring-1 ring-black/10"
                   }`}
                 >
@@ -1803,13 +2330,15 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                   />
 
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white">
                         <Instagram className="h-3.5 w-3.5" />
                       </span>
-                      <div className="leading-tight">
+                      <div className="min-w-0 leading-tight">
                         <p className="text-[10px] text-[#71717a]">Instagram</p>
-                        <p className="text-xs font-semibold">Send Message</p>
+                        <p className="truncate text-xs font-semibold">
+                          {node.title}
+                        </p>
                       </div>
                     </div>
                     {node.kind === "privateReply" && (
@@ -1826,6 +2355,8 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                         <img
                           src={validCards[0].imageUrl}
                           alt=""
+                          loading="lazy"
+                          decoding="async"
                           draggable={false}
                           className="h-24 w-full object-cover"
                         />
@@ -1930,13 +2461,13 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
           })}
         </div>
 
-        {/* TOP-RIGHT: Blue Circular "+" Add Step FAB */}
+        {/* TOP-RIGHT: Electric Yellow Circular "+" Add Step FAB */}
         <div data-flow-ui="fab" className="absolute right-5 top-5 z-20">
           <button
             type="button"
             onClick={() => setShowAddMenu((v) => !v)}
             aria-label="Add step"
-            className="lg-prominent flex h-12 w-12 items-center justify-center rounded-full"
+            className="kinetic-cta flex h-12 w-12 items-center justify-center rounded-full bg-[#fff100] text-[#0f0f0f] shadow-xl transition-colors hover:bg-[#fa0cf7]"
           >
             <Plus className="h-6 w-6" />
           </button>
@@ -1966,6 +2497,14 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
               >
                 <GitBranch className="h-3.5 w-3.5 text-[#4ade80]" />
                 Condition: Follow Gate
+              </button>
+              <button
+                type="button"
+                onClick={() => addNode("aiAgent")}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-white/10"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#fa0cf7]" />
+                AI Agent (BYOK)
               </button>
               <button
                 type="button"

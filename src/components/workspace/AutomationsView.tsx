@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,12 +18,22 @@ import {
 } from "lucide-react";
 import JellySelect from "@/components/ui/JellySelect";
 import JellyTabs from "@/components/ui/JellyTabs";
-import TemplateGalleryModal from "./TemplateGalleryModal";
+import {
+  fetchCachedJson,
+  invalidateCachedJson,
+  peekCachedJson,
+} from "@/lib/clientCache";
 import type { AutomationRuleItem } from "./types";
+
+const TemplateGalleryModal = dynamic(() => import("./TemplateGalleryModal"), {
+  ssr: false,
+});
 
 export default function AutomationsView() {
   const router = useRouter();
-  const [rules, setRules] = useState<AutomationRuleItem[]>([]);
+  const [rules, setRules] = useState<AutomationRuleItem[]>(
+    () => peekCachedJson<{ rules?: AutomationRuleItem[] }>("/api/rules")?.rules || []
+  );
   const [search, setSearch] = useState("");
   const [triggerFilter, setTriggerFilter] = useState("ALL");
   const [stateFilter, setStateFilter] = useState<"ALL" | "LIVE" | "PAUSED">(
@@ -34,11 +45,13 @@ export default function AutomationsView() {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const loadRules = useCallback(async () => {
-    const res = await fetch("/api/rules");
-    if (res.ok) {
-      const data = await res.json();
-      setRules(data.rules || []);
+  const loadRules = useCallback(async (bust = false) => {
+    if (bust) invalidateCachedJson("/api/");
+    const data = await fetchCachedJson<{ rules?: AutomationRuleItem[] }>(
+      "/api/rules"
+    );
+    if (data?.rules) {
+      setRules(data.rules);
     }
   }, []);
 
@@ -59,7 +72,7 @@ export default function AutomationsView() {
     });
     if (res.ok) {
       showToast(`${r.name} is now ${!r.isActive ? "LIVE" : "PAUSED"}.`);
-      await loadRules();
+      await loadRules(true);
     }
   };
 
@@ -67,7 +80,7 @@ export default function AutomationsView() {
     const res = await fetch(`/api/rules/${id}`, { method: "DELETE" });
     if (res.ok) {
       showToast("Automation deleted.");
-      await loadRules();
+      await loadRules(true);
     }
   };
 
@@ -105,7 +118,7 @@ export default function AutomationsView() {
     });
     if (res.ok) {
       showToast(`Duplicated "${r.name}".`);
-      await loadRules();
+      await loadRules(true);
     }
   };
 
@@ -166,7 +179,7 @@ export default function AutomationsView() {
               if (showModal) setTemplatesOpen(true);
               else router.push("/dashboard/studio");
             }}
-            className="lg-prominent inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
+            className="lg-prominent inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full px-5 font-mono text-xs font-bold uppercase tracking-[0.04em]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             New Automation
@@ -294,7 +307,7 @@ export default function AutomationsView() {
           </p>
           <Link
             href="/dashboard/studio"
-            className="lg-prominent mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold"
+            className="lg-prominent mt-4 inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full px-5 font-mono text-xs font-bold uppercase tracking-[0.04em]"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Create automation
@@ -432,12 +445,12 @@ export default function AutomationsView() {
                         {r.name}
                       </Link>
                       {r.requireFollow && (
-                        <span className="hidden shrink-0 rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--lg-accent-text)] sm:inline">
+                        <span className="hidden shrink-0 items-center justify-center rounded-full bg-[#98e891] px-2.5 py-1 font-mono text-[10px] font-bold uppercase leading-none text-[#0f0f0f] sm:inline-flex">
                           Follow Gate
                         </span>
                       )}
                       {r.carouselJson && (
-                        <span className="hidden shrink-0 rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--lg-text-secondary)] sm:inline">
+                        <span className="hidden shrink-0 items-center justify-center rounded-full bg-[#d2b6de] px-2.5 py-1 font-mono text-[10px] font-bold uppercase leading-none text-[#0f0f0f] sm:inline-flex">
                           Carousel
                         </span>
                       )}
@@ -484,10 +497,10 @@ export default function AutomationsView() {
                   <div className="mt-2 grid grid-cols-12 items-center gap-2 pl-1">
                     <div className="col-span-9 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-[var(--lg-text-muted)] sm:col-span-6">
                       <span
-                        className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
+                        className="inline-block h-2 w-2 shrink-0 rounded-full"
                         style={{
                           backgroundColor: r.isActive
-                            ? "#e1306c"
+                            ? "#007257"
                             : "var(--lg-text-muted)",
                         }}
                         aria-hidden="true"
@@ -532,10 +545,10 @@ export default function AutomationsView() {
                         type="button"
                         onClick={() => handleToggle(r)}
                         aria-label={`Toggle ${r.name} ${r.isActive ? "off" : "on"}`}
-                        className={`lg-jelly-btn inline-flex h-7 items-center rounded-full px-3 font-mono text-[10px] font-bold transition ${
+                        className={`lg-jelly-btn inline-flex h-8 items-center rounded-full px-3.5 font-mono text-[10px] font-bold uppercase transition ${
                           r.isActive
-                            ? "bg-[var(--lg-positive-bg)] text-[var(--lg-positive-text)]"
-                            : "bg-[var(--lg-surface-2)] text-[var(--lg-text-muted)]"
+                            ? "bg-[#79ff72] text-[#0f0f0f]"
+                            : "bg-[var(--lg-surface-2)] text-[var(--lg-text-muted)] hover:text-[#0f0f0f]"
                         }`}
                       >
                         {r.isActive ? "On" : "Off"}
@@ -562,10 +575,12 @@ export default function AutomationsView() {
         </section>
       )}
 
-      <TemplateGalleryModal
-        open={templatesOpen}
-        onClose={() => setTemplatesOpen(false)}
-      />
+      {templatesOpen && (
+        <TemplateGalleryModal
+          open={templatesOpen}
+          onClose={() => setTemplatesOpen(false)}
+        />
+      )}
 
       {toast && (
         <div

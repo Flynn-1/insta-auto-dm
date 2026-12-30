@@ -9,6 +9,7 @@ import {
   sendInstagramPostbackButton,
 } from "./instagram";
 import { dispatchOutboundWebhook, upsertContact } from "./contacts";
+import { completeAiAgentJob } from "./aiAgent";
 import { startFlowExecution } from "./flows";
 import type { AutomationRule, DmJob, InstagramAccount } from "@prisma/client";
 
@@ -199,6 +200,7 @@ export async function findMatchingRule(params: {
   mediaId?: string;
   text: string;
   isNewContact?: boolean;
+  skipDefaultFallback?: boolean;
 }): Promise<AutomationRule | null> {
   const matchRulesForType = async (
     type: TriggerType
@@ -255,6 +257,7 @@ export async function findMatchingRule(params: {
   }
 
   if (
+    !params.skipDefaultFallback &&
     params.triggerType !== "WELCOME" &&
     params.triggerType !== "DEFAULT_FALLBACK"
   ) {
@@ -303,6 +306,15 @@ export async function resolveTrackedUrls(
 export async function executeDmJob(
   job: DmJob & { account: InstagramAccount }
 ): Promise<{ ok: boolean; error?: string; status?: "SENT" | "PENDING" | "FAILED" }> {
+  if (job.triggerType === "AI_AGENT") {
+    const aiRes = await completeAiAgentJob(job.id, job.account, undefined, 12000);
+    return {
+      ok: aiRes.ok,
+      error: aiRes.error,
+      status: aiRes.ok ? "SENT" : aiRes.permanentFailure ? "FAILED" : "PENDING",
+    };
+  }
+
   if (job.eventKey.startsWith("sim:")) {
     await prisma.dmJob.update({
       where: { id: job.id },
@@ -424,6 +436,7 @@ export async function enqueueAndRunAutomation(params: {
   text: string;
   enqueueOnly?: boolean;
   isNewContact?: boolean;
+  skipDefaultFallback?: boolean;
 }): Promise<{
   matched: boolean;
   jobId?: string;
@@ -473,6 +486,7 @@ export async function enqueueAndRunAutomation(params: {
     mediaId: params.mediaId,
     text: params.text,
     isNewContact: params.isNewContact,
+    skipDefaultFallback: params.skipDefaultFallback,
   });
 
   if (!rule) {

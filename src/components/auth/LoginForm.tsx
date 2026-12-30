@@ -93,15 +93,15 @@ export default function LoginForm() {
   const errorId = "auth-form-error";
 
   return (
-    <div className="lg-squircle lg-glass-sheet p-3.5 sm:p-8">
-      <div className="mb-2.5 sm:mb-6">
-        <h2 className="heading-balance font-display text-xl font-semibold leading-tight tracking-[-0.02em] text-[var(--lg-text-primary)] sm:text-3xl">
-          {mode === "login" ? "Sign in to Studio" : "Create your studio"}
+    <div className="rounded-[28px] border border-[#0f0f0f]/12 bg-white p-5 text-[#0f0f0f] shadow-[0_20px_50px_rgba(15,15,15,0.08)] sm:p-8">
+      <div className="mb-4 sm:mb-6">
+        <h2 className="heading-balance font-display text-2xl font-bold leading-tight tracking-[-0.025em] text-[#0f0f0f] sm:text-3xl">
+          {mode === "login" ? "Welcome back" : "Create your free account"}
         </h2>
-        <p className="mt-1 hidden text-xs text-[var(--lg-text-secondary)] [@media(min-height:700px)]:block sm:mt-1.5 sm:block sm:text-sm">
+        <p className="mt-1.5 text-xs text-[#525252] sm:text-sm">
           {mode === "login"
-            ? "Access your Reels, flows, and live DM activity."
-            : "Set up an owner account for your self-hosted dashboard."}
+            ? "Sign in to manage your Instagram automations and inbox."
+            : "Start automating comments, Story replies, and DMs in minutes."}
         </p>
       </div>
 
@@ -111,11 +111,11 @@ export default function LoginForm() {
         onChange={switchMode}
         fullWidth
         size="sm"
-        variant="light"
-        className="mb-3 sm:mb-6"
+        variant="editorial"
+        className="mb-4 sm:mb-6"
         items={[
-          { value: "login", label: "Sign in" },
-          { value: "register", label: "Create account" },
+          { value: "login", label: "Log in" },
+          { value: "register", label: "Sign up free" },
         ]}
       />
 
@@ -123,19 +123,19 @@ export default function LoginForm() {
         <div
           id={errorId}
           role="alert"
-          className="mb-3 flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[var(--lg-negative-bg)] px-3 py-2 text-xs text-[var(--lg-negative-text)] sm:mb-5 sm:gap-2.5 sm:px-3.5 sm:py-3 sm:text-sm"
+          className="mb-4 flex items-start gap-2 rounded-2xl border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-xs font-medium text-[#991b1b] sm:mb-5 sm:text-sm"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-2.5 sm:space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-3.5 sm:space-y-4">
         {mode === "register" && (
           <div>
             <label
               htmlFor="auth-name"
-              className="mb-0.5 block text-[11px] font-semibold text-[var(--lg-text-secondary)] sm:mb-1.5 sm:text-xs"
+              className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[#444444]"
             >
               Full name
             </label>
@@ -150,7 +150,7 @@ export default function LoginForm() {
               aria-invalid={Boolean(error && !name.trim())}
               aria-describedby={error ? errorId : undefined}
               placeholder="Alex Rivera"
-              className="h-9 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:h-11 sm:px-3.5 sm:text-sm"
+              className="h-11 w-full rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] px-4 text-base text-[#0f0f0f] placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
         )}
@@ -158,7 +158,7 @@ export default function LoginForm() {
         <div>
           <label
             htmlFor="auth-email"
-            className="mb-0.5 block text-[11px] font-semibold text-[var(--lg-text-secondary)] sm:mb-1.5 sm:text-xs"
+            className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[#444444]"
           >
             Email address
           </label>
@@ -173,15 +173,15 @@ export default function LoginForm() {
             onChange={(e) => setEmail(e.target.value)}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
-            placeholder="you@yourdomain.com"
-            className="h-9 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:h-11 sm:px-3.5 sm:text-sm"
+            placeholder="you@brand.com"
+            className="h-11 w-full rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] px-4 text-base text-[#0f0f0f] placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
 
         <div>
           <label
             htmlFor="auth-password"
-            className="mb-0.5 block text-[11px] font-semibold text-[var(--lg-text-secondary)] sm:mb-1.5 sm:text-xs"
+            className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[#444444]"
           >
             Password
           </label>
@@ -202,13 +202,13 @@ export default function LoginForm() {
               placeholder={
                 mode === "login" ? "Enter your password" : "Minimum 8 characters"
               }
-              className="h-9 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] pl-3 pr-10 text-base text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-text)] sm:h-11 sm:pl-3.5 sm:pr-12 sm:text-sm"
+              className="h-11 w-full rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] pl-4 pr-12 text-base text-[#0f0f0f] placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none sm:text-sm"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-xl text-[var(--lg-text-muted)] transition-opacity hover:opacity-75 sm:w-11"
+              className="absolute inset-y-0 right-0 flex h-11 w-11 items-center justify-center rounded-full text-[#525252] transition-colors hover:text-[#0f0f0f]"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -217,61 +217,53 @@ export default function LoginForm() {
               )}
             </button>
           </div>
-          {mode === "register" && (
-            <p className="mt-1 text-[11px] text-[var(--lg-text-muted)] sm:mt-1.5 sm:text-xs">
-              Use at least 8 characters.
-            </p>
-          )}
         </div>
 
         <button
           type="submit"
           disabled={submitting || enteringDemo}
-          className="lg-prominent mt-1 inline-flex min-h-[40px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-semibold disabled:opacity-60 sm:mt-2 sm:min-h-[46px]"
+          className="kinetic-cta mt-2 inline-flex min-h-[48px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#0f0f0f] px-6 font-mono text-xs font-bold uppercase tracking-[0.04em] text-white transition-colors hover:bg-[#fa0cf7] hover:text-[#0f0f0f] disabled:opacity-60"
         >
           {submitting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              {mode === "login" ? "Signing in..." : "Creating account..."}
+              {mode === "login" ? "Logging in..." : "Creating account..."}
             </>
           ) : (
             <>
-              {mode === "login" ? "Sign in" : "Create account"}
+              {mode === "login" ? "Log In" : "Get Started Free"}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </>
           )}
         </button>
       </form>
 
-      <div className="my-2.5 flex items-center gap-3 text-xs text-[var(--lg-text-muted)] sm:my-5">
-        <span className="h-px flex-1 bg-[var(--lg-glass-border)]" aria-hidden="true" />
+      <div className="my-4 flex items-center gap-3 font-mono text-[11px] uppercase text-[#737373] sm:my-5">
+        <span className="h-px flex-1 bg-[#0f0f0f]/12" aria-hidden="true" />
         <span>or</span>
-        <span className="h-px flex-1 bg-[var(--lg-glass-border)]" aria-hidden="true" />
+        <span className="h-px flex-1 bg-[#0f0f0f]/12" aria-hidden="true" />
       </div>
 
       <button
         type="button"
         onClick={handleDemoMode}
         disabled={enteringDemo || submitting}
-        className="lg-jelly-btn inline-flex min-h-[38px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition-opacity hover:opacity-85 disabled:opacity-60 sm:min-h-[44px] sm:text-sm"
+        className="kinetic-cta inline-flex min-h-[48px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#fff100] px-4 font-mono text-xs font-bold uppercase tracking-[0.03em] text-[#0f0f0f] transition-colors hover:bg-[#f2e200] disabled:opacity-60"
       >
         {enteringDemo ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Opening Demo Mode...
+            Opening Live Demo...
           </>
         ) : (
           <>
-            <Sparkles
-              className="h-4 w-4 text-[var(--lg-accent-text)]"
-              aria-hidden="true"
-            />
-            Continue in Demo Mode
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            Try Instant Interactive Demo
           </>
         )}
       </button>
-      <p className="mt-1.5 hidden text-center text-[11px] text-[var(--lg-text-muted)] [@media(min-height:700px)]:block sm:mt-2 sm:block sm:text-xs">
-        Explore sample Reels, rules, and simulator without MySQL.
+      <p className="mt-2 text-center text-xs text-[#666666]">
+        Test sample Reels, templates, and live phone previews with 1 click.
       </p>
     </div>
   );

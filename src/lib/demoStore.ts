@@ -6,6 +6,7 @@ import {
   makeShortCode,
   matchesKeywords,
 } from "./automation";
+import { encryptToken } from "./crypto";
 import type {
   AnalyticsResponse,
   DailyClickPoint,
@@ -13,6 +14,9 @@ import type {
   TriggerType,
 } from "@/components/portal/types";
 import type {
+  AiAgentConfigItem,
+  AiProvider,
+  AiTriggerMode,
   BasicSettingsItem,
   ConversationStarter,
 } from "@/components/workspace/types";
@@ -119,6 +123,10 @@ interface DemoWebhook {
   createdAt: string;
 }
 
+export interface DemoStoredAiConfig extends AiAgentConfigItem {
+  apiKeyEnc: string | null;
+}
+
 interface DemoState {
   accounts: DemoAccount[];
   rules: DemoRule[];
@@ -127,6 +135,7 @@ interface DemoState {
   jobs: DemoJob[];
   webhooks: DemoWebhook[];
   basicSettings: Record<string, BasicSettingsItem>;
+  aiConfigs?: Record<string, DemoStoredAiConfig>;
 }
 
 const DEMO_MEDIA = [
@@ -615,6 +624,87 @@ export function demoUpdateBasicSettings(
   return s.basicSettings[accountId];
 }
 
+const DEFAULT_DEMO_AI_PROMPT =
+  "You are a warm, concise Instagram DM assistant for @alex.creates. Answer questions about our free 2026 Creator Kit (30 Reel hooks + DM swipe file) and Studio Bundle ($29/mo), and invite agencies to share their email for custom quotes.";
+
+export function demoGetStoredAiConfig(accountId: string): DemoStoredAiConfig {
+  const s = getState();
+  if (!s.aiConfigs) s.aiConfigs = {};
+  if (!s.aiConfigs[accountId]) {
+    s.aiConfigs[accountId] = {
+      accountId,
+      enabled: false,
+      provider: "OPENAI",
+      model: "gpt-4o-mini",
+      hasApiKey: false,
+      apiKeyHint: null,
+      apiKeyEnc: null,
+      customBaseUrl: "",
+      agentName: "Studio Assistant",
+      systemPrompt: DEFAULT_DEMO_AI_PROMPT,
+      knowledgeBase:
+        "- Free 2026 Creator Kit: https://cylrc.com/kit (includes 30 Reel hooks + DM swipe file)\n- Flash Offer: 20% off with code SAVE20 at https://cylrc.com/offer\n- Multi-brand Agency Bundle: starts at $29/mo",
+      temperature: 0.4,
+      maxReplyChars: 600,
+      triggerMode: "FALLBACK",
+      maxTurnsPerContact: 8,
+      dailyRequestCap: 250,
+      handoffKeywords: "human, agent, support, refund, manager",
+    };
+  }
+  return s.aiConfigs[accountId];
+}
+
+export function demoGetAiConfig(accountId: string): AiAgentConfigItem {
+  const { apiKeyEnc, ...rest } = demoGetStoredAiConfig(accountId);
+  return {
+    ...rest,
+    hasApiKey: Boolean(apiKeyEnc),
+  };
+}
+
+export function demoUpdateAiConfig(
+  accountId: string,
+  patch: Partial<Omit<AiAgentConfigItem, "accountId" | "hasApiKey" | "apiKeyHint">> & {
+    rawApiKey?: string;
+    apiKeyHint?: string | null;
+  }
+): AiAgentConfigItem {
+  const current = demoGetStoredAiConfig(accountId);
+  const { rawApiKey, ...rest } = patch;
+  let nextEnc = current.apiKeyEnc;
+  let nextHint = current.apiKeyHint;
+  if (rawApiKey && rawApiKey.trim()) {
+    nextEnc = encryptToken(rawApiKey.trim());
+    nextHint = patch.apiKeyHint ?? current.apiKeyHint;
+  }
+  const s = getState();
+  if (!s.aiConfigs) s.aiConfigs = {};
+  s.aiConfigs[accountId] = {
+    ...current,
+    ...rest,
+    accountId,
+    apiKeyEnc: nextEnc,
+    apiKeyHint: nextHint,
+    hasApiKey: Boolean(nextEnc),
+  };
+  return demoGetAiConfig(accountId);
+}
+
+export function demoClearAiKey(accountId: string): AiAgentConfigItem {
+  const current = demoGetStoredAiConfig(accountId);
+  const s = getState();
+  if (!s.aiConfigs) s.aiConfigs = {};
+  s.aiConfigs[accountId] = {
+    ...current,
+    enabled: false,
+    hasApiKey: false,
+    apiKeyEnc: null,
+    apiKeyHint: null,
+  };
+  return demoGetAiConfig(accountId);
+}
+
 export function demoUpdateRule(
   id: string,
   patch: Partial<Omit<DemoRule, "id" | "accountId" | "createdAt">>
@@ -828,6 +918,41 @@ export function demoSimulate(input: {
   });
 
   if (!matched) {
+    const aiCfg = demoGetStoredAiConfig(input.accountId);
+    if (
+      aiCfg.enabled &&
+      aiCfg.triggerMode !== "FLOW_ONLY" &&
+      (input.triggerType === "DM" || input.triggerType === "STORY_REPLY") &&
+      input.text.trim()
+    ) {
+      const handle = `@${input.username.replace(/^@/, "")}`;
+      const lower = input.text.toLowerCase();
+      const simulatedReply =
+        lower.includes("price") || lower.includes("bundle")
+          ? `Hey ${handle}! Our Creator Kit is free (https://cylrc.com/kit) and our Agency Bundle starts at $29/mo. Drop your email if you want a custom walkthrough!`
+          : `Hey ${handle}! ${aiCfg.agentName || "Studio Assistant"} here — yes, our 2026 Creator Kit includes all 30 Reel hook templates: https://cylrc.com/kit`;
+      const job: DemoJob = {
+        id: `demo_job_${Date.now()}`,
+        accountId: input.accountId,
+        ruleId: null,
+        triggerType: "AI_AGENT",
+        recipientId: `sim_user_${Date.now()}`,
+        recipientUsername: input.username,
+        triggerText: input.text,
+        dmMessage: simulatedReply,
+        status: "SENT",
+        attempts: 1,
+        errorMessage: null,
+        createdAt: nowIso,
+      };
+      s.jobs.unshift(job);
+      return {
+        matched: true,
+        jobId: job.id,
+        status: "SENT",
+        message: simulatedReply,
+      };
+    }
     return { matched: false };
   }
 

@@ -16,6 +16,7 @@ interface JellySelectProps {
   options: JellySelectOption[];
   placeholder?: string;
   disabled?: boolean;
+  variant?: "light" | "dark";
   className?: string;
   triggerClassName?: string;
 }
@@ -28,6 +29,7 @@ export default function JellySelect({
   options,
   placeholder = "Select an option",
   disabled = false,
+  variant = "light",
   className = "",
   triggerClassName = "",
 }: JellySelectProps) {
@@ -130,13 +132,17 @@ export default function JellySelect({
         aria-controls={listboxId}
         onClick={toggleOpen}
         onKeyDown={handleKeyDown}
-        className={`flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-left text-sm font-medium text-[var(--lg-text-primary)] transition-transform active:scale-[0.985] focus:border-[var(--lg-accent-text)] disabled:opacity-50 ${triggerClassName}`}
+        className={`flex w-full items-center justify-between gap-2 rounded-full border px-4 text-left font-medium transition-transform active:scale-[0.985] disabled:opacity-50 ${
+          variant === "dark"
+            ? "h-10 border-white/15 bg-[#232326] text-xs text-white hover:border-white/30 focus:border-[#fff100]"
+            : "h-11 border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent-fill)]"
+        } ${triggerClassName}`}
       >
         <span className="truncate">{selected?.label || placeholder}</span>
         <ChevronDown
           aria-hidden="true"
-          className={`h-4 w-4 shrink-0 text-[var(--lg-text-muted)] transition-transform duration-200 ${
-            open ? "rotate-180 text-[var(--lg-text-primary)]" : ""
+          className={`h-4 w-4 shrink-0 opacity-70 transition-transform duration-200 ${
+            open ? "rotate-180 opacity-100" : ""
           }`}
         />
       </button>
@@ -146,7 +152,11 @@ export default function JellySelect({
           id={listboxId}
           role="listbox"
           aria-labelledby={triggerId}
-          className="jelly-menu-panel absolute left-0 right-0 top-[calc(100%+6px)] z-30 max-h-64 overflow-y-auto rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-1.5 shadow-xl shadow-black/10"
+          className={`jelly-menu-panel no-scrollbar absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-64 overflow-y-auto rounded-2xl border p-1.5 ${
+            variant === "dark"
+              ? "border-white/15 bg-[#1c1c1f] text-white shadow-[0_20px_48px_rgba(0,0,0,0.65)]"
+              : "border-[#0f0f0f]/15 bg-white text-[#0f0f0f] shadow-[0_18px_44px_rgba(15,15,15,0.16)]"
+          }`}
         >
           {options.map((option, idx) => {
             const isSelected = option.value === value;
@@ -158,12 +168,16 @@ export default function JellySelect({
                 aria-selected={isSelected}
                 onMouseEnter={() => setActiveIndex(idx)}
                 onClick={() => commit(option.value)}
-                className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-sm transition-colors ${
+                className={`flex min-h-[40px] cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-xs font-medium transition-colors sm:text-sm ${
                   isSelected
-                    ? "bg-[var(--lg-surface-2)] font-semibold text-[var(--lg-accent-text)]"
-                    : isActive
-                      ? "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                      : "text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
+                    ? "bg-[#fff100] font-bold text-[#0f0f0f]"
+                    : variant === "dark"
+                      ? isActive
+                        ? "bg-white/10 text-white"
+                        : "text-white/90 hover:bg-white/10"
+                      : isActive
+                        ? "bg-[#f5f5f5] text-[#0f0f0f]"
+                        : "text-[#0f0f0f] hover:bg-[#f5f5f5]"
                 }`}
               >
                 <span className="truncate">{option.label}</span>

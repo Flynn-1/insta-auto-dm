@@ -38,8 +38,36 @@ model InstagramAccount {
   contacts          Contact[]
   flowExecutions    FlowExecution[]
   basicSettings     AccountBasicSettings?
+  aiAgentConfig     AiAgentConfig?
 
   @@index([userId])
+}
+
+model AiAgentConfig {
+  id                  String           @id @default(cuid())
+  accountId           String           @unique
+  account             InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  enabled             Boolean          @default(false)
+  provider            String           @default("OPENAI") // OPENAI | GEMINI | ANTHROPIC | GROQ | OPENROUTER
+  model               String           @default("gpt-4o-mini")
+  apiKeyEnc           String?          @db.Text
+  apiKeyHint          String?
+  customBaseUrl       String?          @db.Text
+
+  agentName           String           @default("Studio Assistant")
+  systemPrompt        String           @db.Text
+  knowledgeBase       String           @default("") @db.LongText
+  temperature         Float            @default(0.4)
+  maxReplyChars       Int              @default(600)
+
+  triggerMode         String           @default("FALLBACK") // FALLBACK | ALL_DMS | FLOW_ONLY
+  maxTurnsPerContact  Int              @default(8)
+  dailyRequestCap     Int              @default(250)
+  handoffKeywords     String           @default("human, agent, support, refund, manager") @db.Text
+
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
 }
 
 model AccountBasicSettings {

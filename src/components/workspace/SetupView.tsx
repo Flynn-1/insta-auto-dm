@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -11,7 +11,14 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
+import JellySwitch from "@/components/ui/JellySwitch";
 import JellyTabs from "@/components/ui/JellyTabs";
+import AiAgentSettingsPanel from "./AiAgentSettingsPanel";
+import {
+  fetchCachedJson,
+  invalidateCachedJson,
+  peekCachedJson,
+} from "@/lib/clientCache";
 import type {
   AutomationRuleItem,
   IgAccount,
@@ -23,6 +30,7 @@ type SettingsTab =
   | "logs"
   | "display"
   | "instagram"
+  | "ai"
   | "tags"
   | "api"
   | "templates";
@@ -46,6 +54,7 @@ const SETTINGS_GROUPS: Array<{
   {
     heading: "Automation",
     items: [
+      { id: "ai", label: "AI Agent (BYOK)" },
       { id: "tags", label: "Tags" },
       { id: "api", label: "API & Webhooks" },
       { id: "templates", label: "Installed Templates" },
@@ -55,9 +64,15 @@ const SETTINGS_GROUPS: Array<{
 
 export default function SetupView({ appUrl }: { appUrl: string }) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
-  const [accounts, setAccounts] = useState<IgAccount[]>([]);
-  const [rules, setRules] = useState<AutomationRuleItem[]>([]);
-  const [logs, setLogs] = useState<WebhookLogItem[]>([]);
+  const [accounts, setAccounts] = useState<IgAccount[]>(
+    () => peekCachedJson<{ accounts?: IgAccount[] }>("/api/accounts")?.accounts || []
+  );
+  const [rules, setRules] = useState<AutomationRuleItem[]>(
+    () => peekCachedJson<{ rules?: AutomationRuleItem[] }>("/api/rules")?.rules || []
+  );
+  const [logs, setLogs] = useState<WebhookLogItem[]>(
+    () => peekCachedJson<{ logs?: WebhookLogItem[] }>("/api/logs")?.logs || []
+  );
   const [tagCounts, setTagCounts] = useState<
     Array<{ tag: string; count: number }>
   >([]);
@@ -81,30 +96,21 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
   const webhookUrl = `${cleanUrl}/api/webhook`;
   const cronCommand = `curl -s "${cleanUrl}/api/cron/process?secret=YOUR_CRON_SECRET"`;
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (bust = false) => {
     try {
-      const [accRes, rulesRes, logsRes, contactsRes] = await Promise.all([
-        fetch("/api/accounts"),
-        fetch("/api/rules"),
-        fetch("/api/logs"),
-        fetch("/api/contacts"),
+      if (bust) invalidateCachedJson("/api/");
+      const [accData, ruleData, logData, contactData] = await Promise.all([
+        fetchCachedJson<{ accounts?: IgAccount[] }>("/api/accounts"),
+        fetchCachedJson<{ rules?: AutomationRuleItem[] }>("/api/rules"),
+        fetchCachedJson<{ logs?: WebhookLogItem[] }>("/api/logs"),
+        fetchCachedJson<{ contacts?: Array<{ tags?: string[] }> }>("/api/contacts"),
       ]);
-      if (accRes.ok) {
-        const d = await accRes.json();
-        setAccounts(d.accounts || []);
-      }
-      if (rulesRes.ok) {
-        const d = await rulesRes.json();
-        setRules(d.rules || []);
-      }
-      if (logsRes.ok) {
-        const d = await logsRes.json();
-        setLogs(d.logs || []);
-      }
-      if (contactsRes.ok) {
-        const d = await contactsRes.json();
+      if (accData?.accounts) setAccounts(accData.accounts);
+      if (ruleData?.rules) setRules(ruleData.rules);
+      if (logData?.logs) setLogs(logData.logs);
+      if (contactData?.contacts) {
         const counts = new Map<string, number>();
-        for (const c of d.contacts || []) {
+        for (const c of contactData.contacts) {
           for (const t of c.tags || []) {
             counts.set(t, (counts.get(t) || 0) + 1);
           }
@@ -123,6 +129,18 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
   useEffect(() => {
     loadAll();
     try {
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (
+        tabParam === "ai" ||
+        tabParam === "instagram" ||
+        tabParam === "api" ||
+        tabParam === "logs" ||
+        tabParam === "tags" ||
+        tabParam === "display" ||
+        tabParam === "templates"
+      ) {
+        setActiveTab(tabParam);
+      }
       setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
       const savedModal = localStorage.getItem("autodm:showTemplatesModal");
       const savedHints = localStorage.getItem("autodm:showHints");
@@ -138,7 +156,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
   }, [loadAll]);
 
   const copyText = (key: string, value: string) => {
-    navigator.clipboard.writeText(value);
+    navigator.clipboard?.writeText(value).catch(() => undefined);
     setCopiedKey(key);
     window.setTimeout(() => setCopiedKey(null), 1800);
   };
@@ -154,7 +172,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
           type: "ok",
           text: data.message || `Refreshed @${acc.username}.`,
         });
-        await loadAll();
+        await loadAll(true);
       } else {
         setMessage({
           type: "err",
@@ -180,7 +198,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
           type: "ok",
           text: `@${acc.username} ${acc.isActive ? "disabled" : "re-enabled"}.`,
         });
-        await loadAll();
+        await loadAll(true);
       }
     } finally {
       setBusyId(null);
@@ -201,7 +219,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
       const res = await fetch(`/api/accounts/${acc.id}`, { method: "DELETE" });
       if (res.ok) {
         setMessage({ type: "ok", text: `Removed @${acc.username}.` });
-        await loadAll();
+        await loadAll(true);
       }
     } finally {
       setBusyId(null);
@@ -233,7 +251,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
   }, [tagCounts, tagSearch]);
 
   return (
-    <div className="min-h-screen flex-1 bg-transparent px-4 py-6 text-[var(--lg-text-primary)] sm:px-6 md:px-10 md:py-7">
+    <div className="min-h-screen w-full flex-1 bg-transparent px-4 py-5 text-[var(--lg-text-primary)] sm:px-5 md:px-6 md:py-6 lg:px-7">
       {/* Top bold Settings heading spanning cleanly above sidebar + content */}
       <h1 className="mb-6 font-display text-2xl font-bold tracking-tight">
         Settings
@@ -277,22 +295,22 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
         >
           {SETTINGS_GROUPS.map((group) => (
             <div key={group.heading} className="shrink-0 space-y-1.5">
-              <p className="text-[13px] font-bold text-[var(--lg-text-primary)]">
+              <p className="px-3 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
                 {group.heading}
               </p>
-              <nav className="flex gap-3 lg:block lg:space-y-0.5">
+              <nav className="flex gap-3 lg:block lg:space-y-1">
                 {group.items.map((item) => {
                   const active = activeTab === item.id;
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setActiveTab(item.id)}
+                      onClick={() => startTransition(() => setActiveTab(item.id))}
                       aria-current={active ? "page" : undefined}
-                      className={`lg-jelly-btn flex min-h-[36px] items-center gap-2 whitespace-nowrap bg-transparent text-left text-[13px] transition-colors lg:w-full ${
+                      className={`lg-jelly-btn flex min-h-[38px] items-center gap-2 whitespace-nowrap rounded-full px-3 text-left text-[13px] transition-colors lg:w-full ${
                         active
-                          ? "font-semibold text-[var(--lg-positive-text)]"
-                          : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
+                          ? "bg-[#fff100] font-bold text-[#0f0f0f]"
+                          : "bg-transparent text-[var(--lg-text-muted)] hover:bg-white hover:text-[var(--lg-text-primary)]"
                       }`}
                     >
                       {item.isInstagram && (
@@ -784,6 +802,9 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
             </SettingsCard>
           )}
 
+          {/* BYOK AI AGENT */}
+          {activeTab === "ai" && <AiAgentSettingsPanel accounts={accounts} />}
+
           {/* INSTALLED TEMPLATES */}
           {activeTab === "templates" && (
             <div className="lg-squircle-inner lg-surface-card overflow-hidden">
@@ -899,33 +920,7 @@ function ToggleSwitch({
   label: string;
   onChange: (next: boolean) => void;
 }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="lg-jelly-btn flex min-h-[36px] items-center gap-3 text-left text-xs font-medium text-[var(--lg-text-primary)]"
-    >
-      <span
-        className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border p-0.5 transition-colors ${
-          checked
-            ? "border-[var(--lg-front-btn-border)] bg-[var(--lg-clear-edge-tint)]"
-            : "border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]"
-        }`}
-      >
-        <span
-          className={`jelly-pill-gloss h-5 w-5 rounded-full transition-transform duration-300 ${
-            checked
-              ? "lg-liquid-pill translate-x-5"
-              : "bg-white/90 translate-x-0"
-          }`}
-          style={{ transitionTimingFunction: "var(--lg-ease-jelly)" }}
-        />
-      </span>
-      <span>{label}</span>
-    </button>
-  );
+  return <JellySwitch checked={checked} label={label} onChange={onChange} />;
 }
 
 function CopyControl({

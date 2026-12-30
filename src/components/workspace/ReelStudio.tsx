@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -15,6 +16,7 @@ import {
   Loader2,
   MessageCircle,
   Plus,
+  Radio,
   Redo2,
   Sparkles,
   Undo2,
@@ -22,8 +24,19 @@ import {
   X,
 } from "lucide-react";
 import PhoneSimulator from "./PhoneSimulator";
-import FlowCanvasView, { type FlowCanvasHandle } from "./FlowCanvasView";
+import type { AiFlowStepDraft, FlowCanvasHandle } from "./FlowCanvasView";
 import JellySelect from "@/components/ui/JellySelect";
+import JellySwitch from "@/components/ui/JellySwitch";
+import { invalidateCachedJson } from "@/lib/clientCache";
+
+const FlowCanvasView = dynamic(() => import("./FlowCanvasView"), {
+  ssr: false,
+  loading: () => (
+    <div className="bg-blueprint-grid-dark flex min-h-[calc(100dvh-56px)] flex-1 items-center justify-center bg-[#0f0f0f] font-mono text-xs uppercase tracking-wider text-[#fff100]">
+      Loading Flow Canvas…
+    </div>
+  ),
+});
 import JellyTabs from "@/components/ui/JellyTabs";
 import { getTemplateById } from "@/lib/templates";
 import type {
@@ -96,6 +109,9 @@ export default function ReelStudio() {
   const [showFlowPreview, setShowFlowPreview] = useState(false);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [isActive, setIsActive] = useState(true);
+  const [quickChannel, setQuickChannel] = useState<
+    "POST" | "STORY" | "LIVE" | "DM"
+  >("POST");
 
   // Rule state
   const [name, setName] = useState("Auto-DM links from comments");
@@ -146,6 +162,7 @@ export default function ReelStudio() {
   const [followUpMessage, setFollowUpMessage] = useState(
     "Hey {username}, just checking in — did you grab the link above?"
   );
+  const [aiStep, setAiStep] = useState<AiFlowStepDraft | null>(null);
   const [savingRule, setSavingRule] = useState(false);
 
   const showToast = useCallback((msg: string) => {
@@ -193,6 +210,20 @@ export default function ReelStudio() {
 
   useEffect(() => {
     loadWorkspace();
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(() => {
+        import("./FlowCanvasView").catch(() => undefined);
+      });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => {
+      import("./FlowCanvasView").catch(() => undefined);
+    }, 600);
+    return () => window.clearTimeout(timer);
   }, [loadWorkspace]);
 
   useEffect(() => {
@@ -263,6 +294,24 @@ export default function ReelStudio() {
       if (target.followUpMessage) setFollowUpMessage(target.followUpMessage);
       setPublicReplyEnabled(Boolean(target.publicReplyEnabled));
       if (target.publicReplyText) setReplyLines(splitReplies(target.publicReplyText));
+      fetch(`/api/rules/${encodeURIComponent(target.id)}/steps`)
+        .then((r) => (r.ok ? r.json() : { steps: [] }))
+        .then((d) => {
+          const foundAi = (d.steps || []).find(
+            (s: { stepType?: string }) => s.stepType === "AI_AGENT"
+          );
+          if (foundAi?.config) {
+            setAiStep({
+              goalPrompt:
+                foundAi.config.goalPrompt ||
+                "Answer follower questions and ask for their email.",
+              collectField: foundAi.config.collectField || "EMAIL",
+              maxTurns: Number(foundAi.config.maxTurns || 3),
+            });
+            setBuilderMode("flow");
+          }
+        })
+        .catch(() => undefined);
       return;
     }
 
@@ -418,15 +467,54 @@ export default function ReelStudio() {
             }),
           });
 
+      const resJson = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
         throw new Error(
-          typeof err.error === "string"
-            ? err.error
-            : JSON.stringify(err.error || "Failed to save rule")
+          typeof resJson.error === "string"
+            ? resJson.error
+            : JSON.stringify(resJson.error || "Failed to save rule")
         );
       }
 
+      const savedRuleId: string | undefined =
+        editingRuleId || resJson?.rule?.id || resJson?.id;
+      if (savedRuleId && (aiStep !== null || editingRuleId)) {
+        const nextSteps = aiStep
+          ? [
+              {
+                stepType: "AI_AGENT",
+                config: {
+                  openingMessage:
+                    "Got your message! Quick question before I send the link — how can I help, or what's the best email to send it to?",
+                  goalPrompt: aiStep.goalPrompt,
+                  collectField: aiStep.collectField,
+                  maxTurns: aiStep.maxTurns,
+                },
+              },
+              {
+                stepType: "MESSAGE",
+                config: {
+                  text:
+                    dmMessage.trim() ||
+                    "Thanks! Here is the link you requested:",
+                  buttonTitle:
+                    messageFormat === "TEXT"
+                      ? buttonTitle.trim().slice(0, 20) || null
+                      : null,
+                  buttonUrl:
+                    messageFormat === "TEXT" ? buttonUrl.trim() || null : null,
+                },
+              },
+            ]
+          : [];
+        await fetch(`/api/rules/${encodeURIComponent(savedRuleId)}/steps`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ steps: nextSteps }),
+        }).catch(() => undefined);
+      }
+
+      invalidateCachedJson("/api/");
       showToast(
         editingRuleId ? `Updated "${name}".` : `Saved "${name}".`
       );
@@ -451,6 +539,7 @@ export default function ReelStudio() {
       body: JSON.stringify({ isActive: next }),
     });
     if (res.ok) {
+      invalidateCachedJson("/api/");
       showToast(next ? "Automation is now LIVE." : "Automation stopped.");
     }
   };
@@ -489,18 +578,22 @@ export default function ReelStudio() {
 
   const pickablePosts = media.filter((item) => {
     const k = getMediaKind(item);
-    return triggerType === "STORY_REPLY" ? k === "STORY" : k !== "STORY";
+    if (triggerType === "STORY_REPLY" || quickChannel === "STORY") {
+      return k === "STORY";
+    }
+    if (quickChannel === "LIVE") return k === "LIVE";
+    return k !== "STORY" && k !== "LIVE";
   });
 
   return (
-    <div className="flex min-h-screen flex-1 flex-col bg-transparent text-[var(--lg-text-primary)]">
+    <div className="flex min-h-[100dvh] flex-1 flex-col bg-transparent text-[var(--lg-text-primary)]">
       {/* Liquid Glass Builder Top Bar */}
       <header className="lg-clear-glass sticky top-0 z-10 flex min-h-[56px] flex-wrap items-center justify-between gap-2.5 border-x-0 border-t-0 px-3 py-2 sm:gap-3 sm:px-4">
         {/* Left: Breadcrumb Automations > Editable Title + LIVE/STOPPED badge */}
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-initial">
           <Link
             href="/dashboard/automations"
-            className="lg-jelly-btn inline-flex min-h-[36px] items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+            className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] sm:min-h-[38px]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Automations</span>
@@ -564,7 +657,7 @@ export default function ReelStudio() {
                 onClick={() => flowHandleRef.current?.undo()}
                 aria-label="Undo"
                 title="Undo (Ctrl+Z)"
-                className="lg-jelly-btn inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35"
+                className="lg-jelly-btn inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35 sm:h-9 sm:w-9"
               >
                 <Undo2 className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -574,14 +667,14 @@ export default function ReelStudio() {
                 onClick={() => flowHandleRef.current?.redo()}
                 aria-label="Redo"
                 title="Redo (Ctrl+Shift+Z)"
-                className="lg-jelly-btn inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35"
+                className="lg-jelly-btn inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35 sm:h-9 sm:w-9"
               >
                 <Redo2 className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setShowFlowPreview(true)}
-                className="lg-jelly-btn inline-flex h-9 items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)]"
+                className="lg-jelly-btn inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)] sm:h-9 sm:min-h-0"
               >
                 Preview
               </button>
@@ -591,7 +684,7 @@ export default function ReelStudio() {
             <button
               type="button"
               onClick={handleToggleActive}
-              className="lg-jelly-btn inline-flex h-9 items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold transition hover:opacity-85"
+              className="lg-jelly-btn inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold transition hover:opacity-85 sm:h-9 sm:min-h-0"
               style={
                 isActive
                   ? { color: "var(--lg-negative-text)" }
@@ -605,7 +698,7 @@ export default function ReelStudio() {
             type="button"
             disabled={savingRule}
             onClick={() => handleSaveRule()}
-            className="lg-prominent inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-60"
+            className="lg-prominent inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-semibold disabled:opacity-60 sm:h-9 sm:min-h-0"
           >
             {savingRule && (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -692,39 +785,58 @@ export default function ReelStudio() {
           ctrPercent={ctrPercent}
           handleRef={flowHandleRef}
           onHistoryChange={setHistoryState}
+          aiStep={aiStep}
+          setAiStep={setAiStep}
         />
       ) : (
         /* 2-COLUMN QUICK AUTOMATION (ManyChat easy-builder) */
-        <div className="flex min-h-[calc(100vh-56px)] flex-1 flex-col lg:flex-row">
+        <div className="flex min-h-[calc(100dvh-56px)] flex-1 flex-col lg:flex-row">
           {/* LEFT SCROLLING CONVERSATIONAL COLUMN */}
           <form
             onSubmit={handleSaveRule}
-            className="w-full shrink-0 space-y-6 overflow-y-auto border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-5 lg:max-h-[calc(100vh-56px)] lg:w-[416px] lg:border-b-0 lg:border-r"
+            className="no-scrollbar w-full shrink-0 space-y-6 overflow-y-auto border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-4 sm:p-5 lg:max-h-[calc(100dvh-56px)] lg:w-[372px] lg:border-b-0 lg:border-r xl:w-[416px]"
           >
             {/* Step 1: When someone... */}
             <section className="space-y-3">
               <h2 className="text-base font-bold tracking-tight">
-                {triggerType === "COMMENT"
-                  ? "When someone comments on"
-                  : triggerType === "STORY_REPLY"
-                    ? "When someone replies to"
-                    : "When someone sends"}
+                {triggerType === "STORY_REPLY"
+                  ? "When someone replies to"
+                  : triggerType === "DM"
+                    ? "When someone sends"
+                    : "When someone comments on"}
               </h2>
 
-              <JellyTabs<"COMMENT" | "STORY_REPLY" | "DM">
+              <JellyTabs<"POST" | "STORY" | "LIVE" | "DM">
                 ariaLabel="Trigger type"
                 value={
                   triggerType === "STORY_REPLY"
-                    ? "STORY_REPLY"
+                    ? "STORY"
                     : triggerType === "DM"
                       ? "DM"
-                      : "COMMENT"
+                      : quickChannel === "LIVE" ||
+                          (selectedMedia && getMediaKind(selectedMedia) === "LIVE")
+                        ? "LIVE"
+                        : "POST"
                 }
-                onChange={(val) => {
-                  setTriggerType(val);
-                  setMediaId("ALL");
-                  if (val !== "COMMENT") {
+                onChange={(ch) => {
+                  setQuickChannel(ch);
+                  if (ch === "STORY") {
+                    setTriggerType("STORY_REPLY");
+                    setMediaId("ALL");
                     setPublicReplyEnabled(false);
+                  } else if (ch === "DM") {
+                    setTriggerType("DM");
+                    setMediaId("ALL");
+                    setPublicReplyEnabled(false);
+                  } else if (ch === "LIVE") {
+                    setTriggerType("COMMENT");
+                    const firstLive = media.find(
+                      (m) => getMediaKind(m) === "LIVE"
+                    );
+                    setMediaId(firstLive ? firstLive.id : "ALL");
+                  } else {
+                    setTriggerType("COMMENT");
+                    setMediaId("ALL");
                   }
                 }}
                 fullWidth
@@ -732,16 +844,16 @@ export default function ReelStudio() {
                 variant="light"
                 items={[
                   {
-                    value: "COMMENT",
+                    value: "POST",
                     label: (
                       <>
                         <Film className="h-3.5 w-3.5" aria-hidden="true" />
-                        Post / Reel
+                        Post
                       </>
                     ),
                   },
                   {
-                    value: "STORY_REPLY",
+                    value: "STORY",
                     label: (
                       <>
                         <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -750,11 +862,20 @@ export default function ReelStudio() {
                     ),
                   },
                   {
+                    value: "LIVE",
+                    label: (
+                      <>
+                        <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+                        Live
+                      </>
+                    ),
+                  },
+                  {
                     value: "DM",
                     label: (
                       <>
                         <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                        Direct DM
+                        DM
                       </>
                     ),
                   },
@@ -784,7 +905,9 @@ export default function ReelStudio() {
                             <Globe className="h-3.5 w-3.5" aria-hidden="true" />
                             {triggerType === "STORY_REPLY"
                               ? "Any story"
-                              : "Any post or reel"}
+                              : quickChannel === "LIVE"
+                                ? "Any IG Live"
+                                : "Any post or reel"}
                           </>
                         ),
                       },
@@ -797,7 +920,11 @@ export default function ReelStudio() {
                               aria-hidden="true"
                             />
                             Specific{" "}
-                            {triggerType === "STORY_REPLY" ? "story" : "post"}
+                            {triggerType === "STORY_REPLY"
+                              ? "story"
+                              : quickChannel === "LIVE"
+                                ? "Live"
+                                : "post"}
                           </>
                         ),
                       },
@@ -827,6 +954,8 @@ export default function ReelStudio() {
                               <img
                                 src={thumb}
                                 alt=""
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover"
                               />
                             ) : (
@@ -887,16 +1016,13 @@ export default function ReelStudio() {
               {/* 3 individual public reply inputs (exact ManyChat Easy Builder UX) */}
               {triggerType === "COMMENT" && (
                 <div className="space-y-2.5 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-3">
-                  <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold text-[var(--lg-text-primary)]">
-                    <span>reply to their comments under the post</span>
-                    <input
-                      type="checkbox"
-                      checked={publicReplyEnabled}
-                      onChange={(e) => setPublicReplyEnabled(e.target.checked)}
-                      style={{ accentColor: "var(--lg-accent-fill)" }}
-                      className="h-4 w-4 rounded"
-                    />
-                  </label>
+                  <JellySwitch
+                    size="sm"
+                    labelPosition="left"
+                    checked={publicReplyEnabled}
+                    onChange={setPublicReplyEnabled}
+                    label="reply to their comments under the post"
+                  />
                   {publicReplyEnabled && (
                     <div className="space-y-2">
                       {[0, 1, 2].map((idx) => (
@@ -928,22 +1054,21 @@ export default function ReelStudio() {
               </h2>
 
               <div className="space-y-2.5 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-3">
-                <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold">
-                  <span className="inline-flex items-center gap-1.5">
-                    <UserPlus
-                      className="h-3.5 w-3.5 text-[var(--lg-accent-text)]"
-                      aria-hidden="true"
-                    />
-                    an opening DM / Follow Gate
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={requireFollow}
-                    onChange={(e) => setRequireFollow(e.target.checked)}
-                    style={{ accentColor: "var(--lg-accent-fill)" }}
-                    className="h-4 w-4 rounded"
-                  />
-                </label>
+                <JellySwitch
+                  size="sm"
+                  labelPosition="left"
+                  checked={requireFollow}
+                  onChange={setRequireFollow}
+                  label={
+                    <span className="inline-flex items-center gap-1.5">
+                      <UserPlus
+                        className="h-3.5 w-3.5 text-[var(--lg-accent-text)]"
+                        aria-hidden="true"
+                      />
+                      an opening DM / Follow Gate
+                    </span>
+                  }
+                />
 
                 {requireFollow ? (
                   <div className="space-y-2 pt-1">
@@ -1179,22 +1304,21 @@ export default function ReelStudio() {
 
               {/* Optional 23h Follow-Up Nudge */}
               <div className="space-y-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-3">
-                <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock
-                      className="h-3.5 w-3.5 text-[var(--lg-accent-text)]"
-                      aria-hidden="true"
-                    />
-                    Follow-up nudge (within 24h)
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={followUpEnabled}
-                    onChange={(e) => setFollowUpEnabled(e.target.checked)}
-                    style={{ accentColor: "var(--lg-accent-fill)" }}
-                    className="h-4 w-4 rounded"
-                  />
-                </label>
+                <JellySwitch
+                  size="sm"
+                  labelPosition="left"
+                  checked={followUpEnabled}
+                  onChange={setFollowUpEnabled}
+                  label={
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock
+                        className="h-3.5 w-3.5 text-[var(--lg-accent-text)]"
+                        aria-hidden="true"
+                      />
+                      Follow-up nudge (within 24h)
+                    </span>
+                  }
+                />
                 {followUpEnabled && (
                   <div className="space-y-2 pt-1">
                     <div className="flex items-center gap-2 text-xs text-[var(--lg-text-muted)]">
@@ -1289,7 +1413,7 @@ export default function ReelStudio() {
                 </div>
               </div>
             ) : (
-              <div className="flex flex-1 items-center justify-center p-6 lg:p-10">
+              <div className="bg-blueprint-grid flex flex-1 items-center justify-center bg-[#f5f5f5] p-3 sm:p-6 lg:p-8 xl:p-10">
                 <PhoneSimulator
                   username={selectedAccount?.username || "your_account"}
                   triggerType={triggerType}

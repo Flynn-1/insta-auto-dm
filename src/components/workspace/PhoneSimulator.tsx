@@ -136,10 +136,10 @@ export default function PhoneSimulator({
   return (
     <div
       aria-label="Instagram mobile preview"
-      className="flex flex-col items-center gap-4"
+      className="flex w-full min-w-0 flex-col items-center gap-4"
     >
-      {/* Realistic Dark iPhone Bezel */}
-      <div className="relative flex h-[568px] w-[282px] flex-col overflow-hidden rounded-[40px] border-[7px] border-[#3d3d40] bg-[#000000] text-white shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+      {/* Realistic Dark iPhone Bezel (scales cleanly on 320px viewports) */}
+      <div className="relative flex h-[548px] w-full max-w-[282px] flex-col overflow-hidden rounded-[40px] border-[7px] border-[#3d3d40] bg-[#000000] text-white shadow-[0_24px_60px_rgba(0,0,0,0.65)] sm:h-[568px]">
         {/* Status bar + Dynamic Island */}
         <div className="flex shrink-0 items-center justify-between px-6 pb-1.5 pt-2.5 text-[10px] font-semibold">
           <span>5:38</span>
@@ -188,6 +188,8 @@ export default function PhoneSimulator({
                 <img
                   src={mediaThumbnail}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover"
                 />
               ) : (
@@ -398,6 +400,8 @@ export default function PhoneSimulator({
                         <img
                           src={card.imageUrl}
                           alt=""
+                          loading="lazy"
+                          decoding="async"
                           className="h-20 w-full object-cover"
                         />
                       ) : (

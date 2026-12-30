@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -8,6 +8,7 @@ import {
   BarChart3,
   Home,
   LogOut,
+  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -17,11 +18,18 @@ import {
 import BrandLogo from "@/components/BrandLogo";
 import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
 import JellyNav from "@/components/ui/JellyNav";
+import { fetchCachedJson, peekCachedJson } from "@/lib/clientCache";
 import AutomationSidebar from "./AutomationSidebar";
 import type { AuthUser } from "./types";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Home", shortLabel: "Home", icon: Home },
+  {
+    href: "/dashboard/inbox",
+    label: "Live Chat",
+    shortLabel: "Inbox",
+    icon: MessageSquare,
+  },
   {
     href: "/dashboard/contacts",
     label: "Contacts",
@@ -57,10 +65,10 @@ const NAV_ITEMS = [
 // Keep mobile bottom capsule to 5 touch-safe items (320px+).
 const MOBILE_NAV_ITEMS = [
   NAV_ITEMS[0], // Home
-  NAV_ITEMS[2], // Automation
-  NAV_ITEMS[1], // Contacts
-  NAV_ITEMS[4], // Activity
-  NAV_ITEMS[5], // Settings
+  NAV_ITEMS[1], // Live Chat (Inbox)
+  NAV_ITEMS[3], // Automation
+  NAV_ITEMS[2], // Contacts
+  NAV_ITEMS[6], // Settings
 ];
 
 export default function WorkspaceShell({
@@ -74,21 +82,28 @@ export default function WorkspaceShell({
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [quotaUsed, setQuotaUsed] = useState<number>(0);
+  const userCollapsedRef = useRef<boolean | null>(null);
+  const [quotaUsed, setQuotaUsed] = useState<number>(
+    () =>
+      Number(
+        peekCachedJson<{ stats?: { sentCount?: number } }>("/api/logs")?.stats
+          ?.sentCount
+      ) || 0
+  );
   const quotaMax = 1000;
 
   useEffect(() => {
-    fetch("/api/logs")
-      .then((r) => (r.ok ? r.json() : null))
+    fetchCachedJson<{ stats?: { sentCount?: number } }>("/api/logs", 30_000)
       .then((data) => {
         if (data?.stats?.sentCount != null) {
           setQuotaUsed(Number(data.stats.sentCount) || 0);
         }
       })
       .catch(() => undefined);
-  }, [pathname]);
+  }, []);
 
   const isStudioRoute = pathname.startsWith("/dashboard/studio");
+  const isInboxRoute = pathname.startsWith("/dashboard/inbox");
   const isSettingsRoute = pathname.startsWith("/dashboard/setup");
   const showAutomationSubnav =
     pathname.startsWith("/dashboard/automations") ||
@@ -96,10 +111,18 @@ export default function WorkspaceShell({
     pathname.startsWith("/dashboard/sequences");
 
   useEffect(() => {
-    if (isStudioRoute || isSettingsRoute) {
+    if (isStudioRoute) {
       setCollapsed(true);
+      return;
     }
-  }, [isStudioRoute, isSettingsRoute]);
+    if (userCollapsedRef.current !== null) {
+      setCollapsed(userCollapsedRef.current);
+      return;
+    }
+    if (typeof window !== "undefined") {
+      setCollapsed(window.innerWidth < 1024);
+    }
+  }, [isStudioRoute]);
 
   const isRouteActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
@@ -126,12 +149,12 @@ export default function WorkspaceShell({
   const quotaPct = Math.min(100, Math.round((quotaUsed / quotaMax) * 100));
 
   return (
-    <div className="lg-page lg-ambient min-h-screen md:flex">
+    <div data-theme="light" className="lg-page lg-ambient min-h-[100dvh] md:flex">
       <LiquidGlassFilter />
 
-      {/* Floating Liquid Glass capsule sidebar (desktop only) */}
+      {/* Floating Liquid Glass capsule sidebar (tablet & desktop) */}
       <aside
-        className={`lg-clear-glass lg-squircle hidden transition-[width] duration-200 md:sticky md:top-3 md:z-10 md:m-3 md:flex md:h-[calc(100vh-24px)] md:shrink-0 md:flex-col md:justify-between ${
+        className={`lg-clear-glass lg-squircle hidden transition-[width] duration-200 md:sticky md:top-3 md:z-10 md:m-3 md:flex md:h-[calc(100dvh-24px)] md:shrink-0 md:flex-col md:justify-between ${
           collapsed ? "md:w-[76px] md:p-2.5" : "md:w-[244px] md:p-3.5"
         }`}
       >
@@ -151,10 +174,10 @@ export default function WorkspaceShell({
               {!collapsed && (
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <p className="truncate font-display text-sm font-semibold tracking-tight">
+                    <p className="truncate font-display text-sm font-bold tracking-tight">
                       AutoDM
                     </p>
-                    <span className="rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[var(--lg-text-muted)]">
+                    <span className="rounded-full bg-[#fff100] px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[#0f0f0f]">
                       Free
                     </span>
                   </div>
@@ -182,14 +205,18 @@ export default function WorkspaceShell({
             type="button"
             onClick={(e) => {
               if (e.detail > 0) e.currentTarget.blur();
-              setCollapsed((prev) => !prev);
+              setCollapsed((prev) => {
+                const next = !prev;
+                userCollapsedRef.current = next;
+                return next;
+              });
             }}
             aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={
               collapsed
-                ? "lg-jelly-btn mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
-                : "lg-jelly-btn flex min-h-[38px] w-full items-center gap-2.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 px-3.5 text-xs font-medium text-[var(--lg-text-secondary)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+                ? "lg-jelly-btn mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+                : "lg-jelly-btn flex min-h-[40px] w-full items-center gap-2.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 px-3.5 text-xs font-medium text-[var(--lg-text-secondary)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
             }
           >
             {collapsed ? (
@@ -233,7 +260,7 @@ export default function WorkspaceShell({
                   cy="18"
                   r="13"
                   fill="none"
-                  stroke="var(--lg-accent-text)"
+                  stroke="#79ff72"
                   strokeWidth="4.5"
                   strokeLinecap="round"
                   transform="rotate(-90 18 18)"
@@ -255,15 +282,15 @@ export default function WorkspaceShell({
                   {quotaUsed} / {quotaMax}
                 </span>
               </div>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--lg-surface)]">
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#e5e5e5]">
                 <div
-                  className="h-full rounded-full bg-[var(--lg-text-primary)]/70 transition-[width] duration-300"
+                  className="h-full rounded-full bg-[#0f0f0f] transition-[width] duration-300"
                   style={{ width: `${Math.max(quotaUsed > 0 ? 4 : 0, quotaPct)}%` }}
                 />
               </div>
               <Link
                 href="/dashboard/setup"
-                className="lg-prominent mt-2.5 inline-flex min-h-[34px] w-full items-center justify-center rounded-full px-2.5 text-[11px] font-semibold"
+                className="lg-prominent mt-2.5 inline-flex min-h-[38px] w-full items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold"
               >
                 Manage Plan &amp; Setup
               </Link>
@@ -294,7 +321,7 @@ export default function WorkspaceShell({
               disabled={signingOut}
               aria-label="Sign out"
               title="Sign out"
-              className="lg-jelly-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] transition hover:opacity-80 disabled:opacity-60"
+              className="lg-jelly-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] transition hover:opacity-80 disabled:opacity-60"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -303,8 +330,8 @@ export default function WorkspaceShell({
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col pb-[96px] md:pb-0">
-        <header className="sticky top-1.5 z-20 px-3 pt-1.5 md:hidden">
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-0">
+        <header className="sticky top-1.5 z-20 px-2.5 pt-[max(0.375rem,env(safe-area-inset-top))] md:hidden">
           <div className="lg-clear-glass mx-auto flex h-[54px] max-w-[460px] items-center justify-between rounded-full pl-2.5 pr-2">
             <Link
               href="/dashboard"
@@ -324,7 +351,7 @@ export default function WorkspaceShell({
               }}
               disabled={signingOut}
               aria-label="Sign out"
-              className="lg-jelly-btn inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
+              className="lg-jelly-btn inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)] disabled:opacity-60"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -335,9 +362,9 @@ export default function WorkspaceShell({
           {showAutomationSubnav && <AutomationSidebar />}
           <main
             className={
-              isStudioRoute || isSettingsRoute
+              isStudioRoute || isInboxRoute || isSettingsRoute
                 ? "flex w-full min-w-0 flex-1 flex-col"
-                : "mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-7"
+                : "w-full min-w-0 flex-1 px-4 py-5 sm:px-5 md:px-6 md:py-6 lg:px-7"
             }
           >
             {children}

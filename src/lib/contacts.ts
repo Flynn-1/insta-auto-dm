@@ -173,7 +173,7 @@ function isBlockedIpv4(host: string): boolean {
   return false;
 }
 
-function isBlockedHostname(rawHost: string): boolean {
+export function isBlockedHostname(rawHost: string): boolean {
   const host = rawHost.toLowerCase().replace(/^\[|\]$/g, "");
   if (!host) return true;
   if (
@@ -207,6 +207,30 @@ function isBlockedHostname(rawHost: string): boolean {
   }
   if (isBlockedIpv4(host)) return true;
   return false;
+}
+
+export function validateSafeHttpsUrl(
+  rawUrl: string
+): { ok: true; url: string } | { ok: false; error: string } {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return { ok: false, error: "Invalid endpoint URL" };
+  }
+  if (parsed.protocol !== "https:") {
+    return { ok: false, error: "Custom endpoint must use https://" };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "Endpoint URL must not include credentials" };
+  }
+  if (isBlockedHostname(parsed.hostname)) {
+    return {
+      ok: false,
+      error: "Private, loopback, or internal hostnames are blocked",
+    };
+  }
+  return { ok: true, url: parsed.toString() };
 }
 
 export async function dispatchOutboundWebhook({

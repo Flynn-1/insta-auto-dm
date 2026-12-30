@@ -6,6 +6,7 @@ import {
   DEFAULT_NOT_FOLLOWING,
   enqueueAndRunAutomation,
 } from "@/lib/automation";
+import { runAiAgentForDm } from "@/lib/aiAgent";
 import { getCurrentUser } from "@/lib/auth";
 import {
   demoSimulate,
@@ -187,7 +188,44 @@ export async function POST(request: NextRequest) {
         parsed.data.triggerType === "COMMENT" ? `sim_comment_${simId}` : undefined,
       mediaId: parsed.data.mediaId || "ALL",
       text: parsed.data.text,
+      skipDefaultFallback: true,
     });
+
+    if (
+      !result.matched &&
+      (parsed.data.triggerType === "DM" ||
+        parsed.data.triggerType === "STORY_REPLY") &&
+      parsed.data.text.trim()
+    ) {
+      const aiSim = await runAiAgentForDm({
+        account,
+        recipientId: `sim_user_${simId}`,
+        recipientUsername: parsed.data.username,
+        eventKey: `sim:${simId}`,
+        text: parsed.data.text,
+        requiredMode: "ANY_ACTIVE",
+      });
+      if (aiSim.handled) {
+        return NextResponse.json({
+          matched: true,
+          jobId: aiSim.jobId,
+          status: aiSim.status === "HANDOFF" ? "SENT" : aiSim.status || "SENT",
+          message:
+            aiSim.message || "[Paused for human handoff in Live Chat Inbox]",
+        });
+      }
+
+      const fallbackRes = await enqueueAndRunAutomation({
+        account,
+        triggerType: "DEFAULT_FALLBACK",
+        eventKey: `sim:${simId}:def`,
+        recipientId: `sim_user_${simId}`,
+        recipientUsername: parsed.data.username,
+        text: parsed.data.text,
+        skipDefaultFallback: true,
+      });
+      return NextResponse.json(fallbackRes);
+    }
 
     return NextResponse.json(result);
   } catch (err) {

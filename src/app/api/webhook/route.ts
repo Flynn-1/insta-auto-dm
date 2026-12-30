@@ -11,6 +11,8 @@ import { decryptToken } from "@/lib/crypto";
 import { hideInstagramComment } from "@/lib/instagram";
 import { extractLeadData, upsertContact } from "@/lib/contacts";
 import { handleFlowReply } from "@/lib/flows";
+import { checkAndHandleOptOut, runAiAgentForDm } from "@/lib/aiAgent";
+import { isContactBotPaused, recordInboundInboxMessage } from "@/lib/inbox";
 
 export const dynamic = "force-dynamic";
 
@@ -236,6 +238,35 @@ export async function POST(request: NextRequest) {
           console.warn("Contact upsert warning:", contactErr);
         }
 
+        // Human Takeover: if Live Chat paused bot for this user, log into Inbox without firing bot replies
+        if (message.text && (await isContactBotPaused(account.id, recipientId))) {
+          await recordInboundInboxMessage({
+            accountId: account.id,
+            recipientId,
+            eventKey: message.mid || `${senderId}:${Date.now()}`,
+            text: message.text,
+          });
+          continue;
+        }
+
+        // Honor STOP / UNSUBSCRIBE opt-out keywords before invoking flows, rules, or BYOK AI
+        if (message.text && !isStoryMention) {
+          const optOut = await checkAndHandleOptOut({
+            account,
+            recipientId,
+            text: message.text,
+          });
+          if (optOut.blocked) {
+            await recordInboundInboxMessage({
+              accountId: account.id,
+              recipientId,
+              eventKey: message.mid || `${senderId}:${Date.now()}`,
+              text: message.text,
+            });
+            continue;
+          }
+        }
+
         if (message.text && !isStoryMention) {
           const consumed = await handleFlowReply({
             account,
@@ -247,20 +278,75 @@ export async function POST(request: NextRequest) {
           }
         }
 
+        const rawMid = message.mid || `${senderId}:${Date.now()}`;
         const isStoryReply = Boolean(message.reply_to?.story?.id);
-        await enqueueAndRunAutomation({
+
+        // If BYOK AI Agent is configured in ALL_DMS mode, let it answer direct DMs first
+        if (message.text && !isStoryMention && !isStoryReply) {
+          const allDmsAi = await runAiAgentForDm({
+            account,
+            recipientId,
+            eventKey: rawMid,
+            text: message.text,
+            enqueueOnly,
+            requiredMode: "ALL_DMS_ONLY",
+          });
+          if (allDmsAi.handled) {
+            continue;
+          }
+        }
+
+        const autoRes = await enqueueAndRunAutomation({
           account,
           triggerType: isStoryMention
             ? "STORY_MENTION"
             : isStoryReply
               ? "STORY_REPLY"
               : "DM",
-          eventKey: `msg:${message.mid || `${senderId}:${Date.now()}`}`,
+          eventKey: `msg:${rawMid}`,
           recipientId,
           text: message.text || "",
           enqueueOnly,
           isNewContact,
+          skipDefaultFallback: true,
         });
+
+        if (!autoRes.matched && message.text) {
+          // Run BYOK AI Agent in FALLBACK / ALL_DMS mode before falling back to static Default Reply
+          if (!isStoryMention) {
+            const aiFallback = await runAiAgentForDm({
+              account,
+              recipientId,
+              eventKey: rawMid,
+              text: message.text,
+              enqueueOnly,
+              requiredMode: "ANY_ACTIVE",
+            });
+            if (aiFallback.handled) {
+              continue;
+            }
+          }
+
+          // Static DEFAULT_FALLBACK safety net (if configured and AI is disabled / capped)
+          const staticDef = await enqueueAndRunAutomation({
+            account,
+            triggerType: "DEFAULT_FALLBACK",
+            eventKey: `def:${rawMid}`,
+            recipientId,
+            text: message.text,
+            enqueueOnly,
+            skipDefaultFallback: true,
+          });
+
+          if (!staticDef.matched) {
+            await recordInboundInboxMessage({
+              accountId: account.id,
+              recipientId,
+              eventKey: rawMid,
+              text: message.text,
+            });
+          }
+        }
       }
     }
   }

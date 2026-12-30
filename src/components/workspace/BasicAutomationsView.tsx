@@ -13,6 +13,8 @@ import {
   Trash2,
 } from "lucide-react";
 import JellySelect from "@/components/ui/JellySelect";
+import JellySwitch from "@/components/ui/JellySwitch";
+import { invalidateCachedJson } from "@/lib/clientCache";
 import type {
   AutomationRuleItem,
   BasicSettingsItem,
@@ -185,6 +187,7 @@ export default function BasicAutomationsView() {
           }),
         }),
       ]);
+      invalidateCachedJson("/api/");
       showToast("Basic automations saved.");
       await loadData(selectedAccountId);
     } catch {
@@ -226,7 +229,7 @@ export default function BasicAutomationsView() {
           <button
             type="submit"
             disabled={saving || !selectedAccountId}
-            className="lg-prominent inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 text-sm font-semibold disabled:opacity-60"
+            className="lg-prominent inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full px-5 font-mono text-xs font-bold uppercase tracking-[0.04em] disabled:opacity-60"
           >
             {saving ? (
               <>
@@ -257,7 +260,7 @@ export default function BasicAutomationsView() {
         <section className="lg-squircle-inner lg-surface-card space-y-3 p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--lg-surface-2)] text-[var(--lg-accent-text)]">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#fff100] text-[#0f0f0f]">
                 <MessageSquareDashed className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
@@ -267,16 +270,12 @@ export default function BasicAutomationsView() {
                 </p>
               </div>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
-              <input
-                type="checkbox"
-                checked={defaultEnabled}
-                onChange={(e) => setDefaultEnabled(e.target.checked)}
-                style={{ accentColor: "var(--lg-accent-fill)" }}
-                className="h-4 w-4 rounded"
-              />
-              {defaultEnabled ? "On" : "Off"}
-            </label>
+            <JellySwitch
+              size="sm"
+              checked={defaultEnabled}
+              onChange={setDefaultEnabled}
+              label={defaultEnabled ? "On" : "Off"}
+            />
           </div>
           <textarea
             aria-label="Default reply message"
@@ -291,7 +290,7 @@ export default function BasicAutomationsView() {
         <section className="lg-squircle-inner lg-surface-card space-y-3 p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--lg-surface-2)] text-[var(--lg-accent-text)]">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#98e891] text-[#0f0f0f]">
                 <AtSign className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
@@ -301,16 +300,12 @@ export default function BasicAutomationsView() {
                 </p>
               </div>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
-              <input
-                type="checkbox"
-                checked={mentionEnabled}
-                onChange={(e) => setMentionEnabled(e.target.checked)}
-                style={{ accentColor: "var(--lg-accent-fill)" }}
-                className="h-4 w-4 rounded"
-              />
-              {mentionEnabled ? "On" : "Off"}
-            </label>
+            <JellySwitch
+              size="sm"
+              checked={mentionEnabled}
+              onChange={setMentionEnabled}
+              label={mentionEnabled ? "On" : "Off"}
+            />
           </div>
           <textarea
             aria-label="Story mention reply message"
@@ -325,7 +320,7 @@ export default function BasicAutomationsView() {
         <section className="lg-squircle-inner lg-surface-card space-y-4 p-5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--lg-surface-2)] text-[var(--lg-accent-text)]">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#96dae2] text-[#0f0f0f]">
                 <MessageSquareText className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
@@ -424,16 +419,12 @@ export default function BasicAutomationsView() {
                 </p>
               </div>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
-              <input
-                type="checkbox"
-                checked={optOutEnabled}
-                onChange={(e) => setOptOutEnabled(e.target.checked)}
-                style={{ accentColor: "var(--lg-accent-fill)" }}
-                className="h-4 w-4 rounded"
-              />
-              {optOutEnabled ? "On" : "Off"}
-            </label>
+            <JellySwitch
+              size="sm"
+              checked={optOutEnabled}
+              onChange={setOptOutEnabled}
+              label={optOutEnabled ? "On" : "Off"}
+            />
           </div>
           <div>
             <label
@@ -483,28 +474,22 @@ export default function BasicAutomationsView() {
                 </p>
               </div>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
-              <input
-                type="checkbox"
-                checked={moderationEnabled}
-                onChange={(e) => setModerationEnabled(e.target.checked)}
-                style={{ accentColor: "var(--lg-accent-fill)" }}
-                className="h-4 w-4 rounded"
-              />
-              {moderationEnabled ? "On" : "Off"}
-            </label>
+            <JellySwitch
+              size="sm"
+              checked={moderationEnabled}
+              onChange={setModerationEnabled}
+              label={moderationEnabled ? "On" : "Off"}
+            />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)]">
-              <input
-                type="checkbox"
+            <div className="flex min-h-[44px] items-center rounded-xl bg-[var(--lg-surface-2)] px-3.5">
+              <JellySwitch
+                size="sm"
                 checked={moderationBlockLinks}
-                onChange={(e) => setModerationBlockLinks(e.target.checked)}
-                style={{ accentColor: "var(--lg-accent-fill)" }}
-                className="h-4 w-4 rounded"
+                onChange={setModerationBlockLinks}
+                label="Auto-hide comments containing external links"
               />
-              Auto-hide comments containing external links
-            </label>
+            </div>
             <div>
               <label
                 htmlFor="mod-keywords"

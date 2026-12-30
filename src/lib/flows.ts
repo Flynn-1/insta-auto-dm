@@ -8,6 +8,7 @@ import type {
 import { prisma } from "./prisma";
 import { decryptToken } from "./crypto";
 import { interpolateMessage } from "./automation";
+import { runAiFlowTurn } from "./aiAgent";
 import { sendInstagramDm, sendInstagramQuickReplies } from "./instagram";
 import {
   dispatchOutboundWebhook,
@@ -21,6 +22,7 @@ export const stepTypeSchema = z.enum([
   "QUICK_REPLY",
   "DELAY",
   "WAIT_FOR_INPUT",
+  "AI_AGENT",
   "CONDITION",
   "WEBHOOK",
   "FOLLOW_UP_NUDGE",
@@ -57,6 +59,13 @@ export const waitForInputStepConfigSchema = z.object({
   invalidPrompt: z.string().min(1).max(1000).optional(),
 });
 
+export const aiAgentStepConfigSchema = z.object({
+  openingMessage: z.string().max(1000).optional().nullable(),
+  goalPrompt: z.string().min(1).max(1500),
+  collectField: z.enum(["NONE", "EMAIL", "PHONE"]).default("NONE"),
+  maxTurns: z.number().int().min(1).max(5).default(3),
+});
+
 export const conditionStepConfigSchema = z.object({
   field: z.string().min(1).max(100),
   equals: z.string().max(500),
@@ -79,6 +88,7 @@ export type MessageStepConfig = z.infer<typeof messageStepConfigSchema>;
 export type QuickReplyStepConfig = z.infer<typeof quickReplyStepConfigSchema>;
 export type DelayStepConfig = z.infer<typeof delayStepConfigSchema>;
 export type WaitForInputStepConfig = z.infer<typeof waitForInputStepConfigSchema>;
+export type AiAgentStepConfig = z.infer<typeof aiAgentStepConfigSchema>;
 export type ConditionStepConfig = z.infer<typeof conditionStepConfigSchema>;
 export type WebhookStepConfig = z.infer<typeof webhookStepConfigSchema>;
 export type FollowUpNudgeStepConfig = z.infer<typeof followUpNudgeStepConfigSchema>;
@@ -103,6 +113,11 @@ export const automationStepInputSchema = z.discriminatedUnion("stepType", [
     order: z.number().int().min(0).optional(),
     stepType: z.literal("WAIT_FOR_INPUT"),
     config: waitForInputStepConfigSchema,
+  }),
+  z.object({
+    order: z.number().int().min(0).optional(),
+    stepType: z.literal("AI_AGENT"),
+    config: aiAgentStepConfigSchema,
   }),
   z.object({
     order: z.number().int().min(0).optional(),
@@ -324,6 +339,33 @@ async function runStepsFrom(params: {
         return "WAITING_INPUT";
       }
 
+      case "AI_AGENT": {
+        const config = aiAgentStepConfigSchema.parse(rawConfig);
+        if (config.openingMessage?.trim() && !isSimulated) {
+          await sendInstagramDm({
+            accessToken: token(),
+            recipientId: execution.recipientId,
+            message: renderTemplate(
+              config.openingMessage,
+              execution.recipientUsername,
+              context
+            ),
+          });
+        }
+        const nextContext = { ...context, _aiStepTurns: 0 };
+        await prisma.flowExecution.update({
+          where: { id: execution.id },
+          data: {
+            currentStepOrder: step.order,
+            status: "WAITING_INPUT",
+            awaitingField: "ai_agent",
+            contextJson: JSON.stringify(nextContext),
+            resumeAt: null,
+          },
+        });
+        return "WAITING_INPUT";
+      }
+
       case "CONDITION": {
         const config = conditionStepConfigSchema.parse(rawConfig);
         const matched = await evaluateCondition({
@@ -524,6 +566,107 @@ export async function handleFlowReply(params: {
   }
 
   const currentStep = steps[currentIndex];
+  if (currentStep.stepType === "AI_AGENT") {
+    const config = aiAgentStepConfigSchema.parse(
+      parseJsonObject(currentStep.configJson)
+    );
+    const context = parseJsonObject(execution.contextJson);
+    const turnsDone = Number(context._aiStepTurns || 0) + 1;
+    context._aiStepTurns = turnsDone;
+    context.lastResponse = params.text.trim();
+
+    const aiRes = await runAiFlowTurn({
+      account: params.account,
+      recipientId: params.recipientId,
+      userMessage: params.text,
+      goalPrompt: config.goalPrompt,
+      collectField: config.collectField,
+    });
+
+    if (aiRes.ok && aiRes.reply) {
+      if (!isSimulatedRecipient(params.recipientId)) {
+        try {
+          await sendInstagramDm({
+            accessToken: getAccessToken(params.account),
+            recipientId: params.recipientId,
+            message: aiRes.reply,
+          });
+        } catch (err) {
+          console.warn("Flow AI reply send warning:", err);
+        }
+      }
+      await prisma.dmJob
+        .create({
+          data: {
+            accountId: params.account.id,
+            ruleId: execution.ruleId,
+            eventKey: `flow_ai:${execution.id}:${turnsDone}:${Date.now()}`,
+            triggerType: "AI_AGENT",
+            recipientId: params.recipientId,
+            recipientUsername: execution.recipientUsername,
+            triggerText: params.text.slice(0, 1000),
+            dmMessage: aiRes.reply,
+            status: "SENT",
+            attempts: 1,
+            sentAt: new Date(),
+          },
+        })
+        .catch(() => undefined);
+    }
+
+    if (aiRes.handoff) {
+      await prisma.flowExecution.update({
+        where: { id: execution.id },
+        data: {
+          status: "COMPLETED",
+          awaitingField: null,
+          resumeAt: null,
+          contextJson: JSON.stringify(context),
+        },
+      });
+      return true;
+    }
+
+    const goalSatisfied =
+      (config.collectField !== "NONE" && Boolean(aiRes.capturedField)) ||
+      turnsDone >= config.maxTurns ||
+      !aiRes.ok;
+
+    if (!goalSatisfied) {
+      await prisma.flowExecution.update({
+        where: { id: execution.id },
+        data: {
+          contextJson: JSON.stringify(context),
+          updatedAt: new Date(),
+        },
+      });
+      return true;
+    }
+
+    try {
+      await runStepsFrom({
+        execution,
+        account: params.account,
+        rule: execution.rule,
+        steps,
+        startIndex: currentIndex + 1,
+        context,
+      });
+    } catch (err) {
+      console.error("Flow AI resume error:", err);
+      await prisma.flowExecution.update({
+        where: { id: execution.id },
+        data: {
+          status: "FAILED",
+          awaitingField: null,
+          resumeAt: null,
+          contextJson: JSON.stringify(context),
+        },
+      });
+    }
+    return true;
+  }
+
   if (currentStep.stepType !== "WAIT_FOR_INPUT") {
     await prisma.flowExecution.update({
       where: { id: execution.id },

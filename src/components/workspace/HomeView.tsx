@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -13,8 +14,12 @@ import {
   UserPlus,
   Zap,
 } from "lucide-react";
-import TemplateGalleryModal from "./TemplateGalleryModal";
+import { fetchCachedJson, peekCachedJson } from "@/lib/clientCache";
 import type { AutomationRuleItem, DashboardStats, IgAccount } from "./types";
+
+const TemplateGalleryModal = dynamic(() => import("./TemplateGalleryModal"), {
+  ssr: false,
+});
 
 const QUICK_TEMPLATES = [
   {
@@ -52,27 +57,34 @@ const QUICK_TEMPLATES = [
 ];
 
 export default function HomeView({ firstName }: { firstName: string }) {
-  const [accounts, setAccounts] = useState<IgAccount[]>([]);
-  const [rules, setRules] = useState<AutomationRuleItem[]>([]);
+  const [accounts, setAccounts] = useState<IgAccount[]>(
+    () => peekCachedJson<{ accounts?: IgAccount[] }>("/api/accounts")?.accounts || []
+  );
+  const [rules, setRules] = useState<AutomationRuleItem[]>(
+    () => peekCachedJson<{ rules?: AutomationRuleItem[] }>("/api/rules")?.rules || []
+  );
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [stats, setStats] = useState<DashboardStats>({
-    sentCount: 0,
-    pendingCount: 0,
-    failedCount: 0,
-    activeRules: 0,
-    totalClicks: 0,
-    awaitingFollowCount: 0,
-  });
+  const [stats, setStats] = useState<DashboardStats>(
+    () =>
+      peekCachedJson<{ stats?: DashboardStats }>("/api/logs")?.stats || {
+        sentCount: 0,
+        pendingCount: 0,
+        failedCount: 0,
+        activeRules: 0,
+        totalClicks: 0,
+        awaitingFollowCount: 0,
+      }
+  );
 
   useEffect(() => {
     Promise.all([
-      fetch("/api/accounts").then((r) => (r.ok ? r.json() : { accounts: [] })),
-      fetch("/api/rules").then((r) => (r.ok ? r.json() : { rules: [] })),
-      fetch("/api/logs").then((r) => (r.ok ? r.json() : { stats: null })),
+      fetchCachedJson<{ accounts?: IgAccount[] }>("/api/accounts"),
+      fetchCachedJson<{ rules?: AutomationRuleItem[] }>("/api/rules"),
+      fetchCachedJson<{ stats?: DashboardStats }>("/api/logs"),
     ])
       .then(([accData, ruleData, logData]) => {
-        setAccounts(accData.accounts || []);
-        setRules(ruleData.rules || []);
+        if (accData?.accounts) setAccounts(accData.accounts);
+        if (ruleData?.rules) setRules(ruleData.rules);
         if (logData?.stats) setStats(logData.stats);
       })
       .catch(() => undefined);
@@ -115,7 +127,7 @@ export default function HomeView({ firstName }: { firstName: string }) {
         <button
           type="button"
           onClick={() => setTemplatesOpen(true)}
-          className="lg-prominent inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-sm font-semibold"
+          className="lg-prominent inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full px-5 font-mono text-xs font-bold uppercase tracking-[0.04em]"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           New Automation
@@ -129,7 +141,7 @@ export default function HomeView({ firstName }: { firstName: string }) {
           <button
             type="button"
             onClick={() => setTemplatesOpen(true)}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--lg-accent-text)] hover:underline"
+            className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-[var(--lg-accent-text)] hover:underline sm:min-h-[36px]"
           >
             Explore all Templates
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -137,20 +149,28 @@ export default function HomeView({ firstName }: { firstName: string }) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {QUICK_TEMPLATES.map((tpl) => {
+          {QUICK_TEMPLATES.map((tpl, idx) => {
             const Icon = tpl.icon;
+            const accents = ["#fff100", "#79ff72", "#96dae2", "#d2b6de"];
+            const accentBg = accents[idx % accents.length];
             return (
               <Link
                 key={tpl.id}
                 href={`/dashboard/studio?template=${encodeURIComponent(tpl.id)}`}
-                className="lg-squircle-inner lg-surface-card group flex flex-col justify-between p-4 transition hover:ring-1 hover:ring-[var(--lg-accent-fill)]"
+                className="lg-squircle-inner lg-surface-card group flex flex-col justify-between p-4 transition hover:-translate-y-0.5 hover:border-[#0f0f0f] hover:shadow-md"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--lg-surface-2)] text-[var(--lg-accent-text)]">
+                    <span
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[#0f0f0f]"
+                      style={{ backgroundColor: accentBg }}
+                    >
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    <span className="rounded-full bg-[var(--lg-surface-2)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[var(--lg-accent-text)]">
+                    <span
+                      className="rounded-full px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#0f0f0f]"
+                      style={{ backgroundColor: accentBg }}
+                    >
                       {tpl.badge}
                     </span>
                   </div>
@@ -186,7 +206,7 @@ export default function HomeView({ firstName }: { firstName: string }) {
                 First steps checklist · {completedSteps} of 3 completed
               </p>
             </div>
-            <span className="font-mono text-xs font-semibold tabular-nums text-[var(--lg-accent-text)]">
+            <span className="rounded-full bg-[#fff100] px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums text-[#0f0f0f]">
               {Math.round((completedSteps / 3) * 100)}%
             </span>
           </div>
@@ -233,7 +253,7 @@ export default function HomeView({ firstName }: { firstName: string }) {
           </div>
           <Link
             href="/dashboard/basic"
-            className="mt-5 inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-xs font-semibold text-[var(--lg-text-primary)] hover:opacity-85"
+            className="lg-jelly-btn mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-[var(--lg-surface-2)] px-4 font-mono text-xs font-bold uppercase tracking-[0.03em] text-[var(--lg-text-primary)] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100]"
           >
             Configure Basic Automations
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -241,10 +261,12 @@ export default function HomeView({ firstName }: { firstName: string }) {
         </div>
       </section>
 
-      <TemplateGalleryModal
-        open={templatesOpen}
-        onClose={() => setTemplatesOpen(false)}
-      />
+      {templatesOpen && (
+        <TemplateGalleryModal
+          open={templatesOpen}
+          onClose={() => setTemplatesOpen(false)}
+        />
+      )}
     </div>
   );
 }
@@ -286,7 +308,7 @@ function ChecklistRow({
       </div>
       <Link
         href={href}
-        className="inline-flex min-h-[32px] shrink-0 items-center rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] hover:opacity-80"
+        className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-[var(--lg-surface-2)] px-4 font-mono text-[11px] font-bold uppercase text-[var(--lg-text-primary)] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100] sm:min-h-[38px]"
       >
         {cta}
       </Link>

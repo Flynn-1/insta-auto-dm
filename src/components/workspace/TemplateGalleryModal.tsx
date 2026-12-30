@@ -149,7 +149,7 @@ export default function TemplateGalleryModal({
                 <button
                   type="button"
                   onClick={() => setPreviewTpl(null)}
-                  className="lg-jelly-btn inline-flex min-h-[38px] items-center gap-1.5 text-xs font-semibold text-[var(--lg-accent-text)] hover:underline"
+                  className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-[var(--lg-accent-text)] hover:underline"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   Back To List
@@ -157,7 +157,7 @@ export default function TemplateGalleryModal({
                 <Link
                   href={`/dashboard/studio?template=${encodeURIComponent(previewTpl.id)}&mode=${previewTpl.mode}`}
                   onClick={onClose}
-                  className="lg-prominent inline-flex h-10 items-center justify-center rounded-full px-8 text-xs font-semibold"
+                  className="lg-prominent inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full px-8 text-xs font-semibold"
                 >
                   Set Up Template
                 </Link>
@@ -170,7 +170,7 @@ export default function TemplateGalleryModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close templates"
-                className="lg-jelly-btn absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface)] hover:text-[var(--lg-text-primary)]"
+                className="lg-jelly-btn absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface)] hover:text-[var(--lg-text-primary)] sm:h-10 sm:w-10"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -257,7 +257,7 @@ export default function TemplateGalleryModal({
                 <Link
                   href="/dashboard/studio"
                   onClick={onClose}
-                  className="lg-jelly-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+                  className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 sm:h-10 sm:min-h-0"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Start From Scratch</span>
@@ -267,7 +267,7 @@ export default function TemplateGalleryModal({
                   type="button"
                   onClick={onClose}
                   aria-label="Close templates"
-                  className="lg-jelly-btn flex h-9 w-9 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+                  className="lg-jelly-btn flex h-11 w-11 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] sm:h-10 sm:w-10"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -297,7 +297,7 @@ export default function TemplateGalleryModal({
                 <button
                   type="button"
                   onClick={() => setFilter({ kind: "ALL" })}
-                  className={`lg-jelly-btn shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-left text-[13px] font-medium transition md:block md:w-full md:rounded-xl md:py-2 ${
+                  className={`lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-left text-[13px] font-medium transition md:flex md:min-h-[38px] md:w-full md:rounded-xl md:py-2 ${
                     filter.kind === "ALL"
                       ? "lg-liquid-pill font-semibold"
                       : "text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
@@ -318,7 +318,7 @@ export default function TemplateGalleryModal({
                         key={g.id}
                         type="button"
                         onClick={() => setFilter({ kind: "GOAL", value: g.id })}
-                        className={`lg-jelly-btn shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-left text-[13px] transition md:block md:w-full md:rounded-xl ${
+                        className={`lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-left text-[13px] transition md:flex md:min-h-[38px] md:w-full md:rounded-xl ${
                           active
                             ? "lg-liquid-pill font-semibold"
                             : "text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
@@ -344,7 +344,7 @@ export default function TemplateGalleryModal({
                         onClick={() =>
                           setFilter({ kind: "TRIGGER", value: t.id })
                         }
-                        className={`lg-jelly-btn shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-left text-[13px] transition md:block md:w-full md:rounded-xl ${
+                        className={`lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-left text-[13px] transition md:flex md:min-h-[38px] md:w-full md:rounded-xl ${
                           active
                             ? "lg-liquid-pill font-semibold"
                             : "text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
@@ -428,30 +428,30 @@ function PreviewStep({
 }) {
   return (
     <div
-      className={`rounded-xl p-3 text-left shadow-lg ${
+      className={`rounded-2xl p-3.5 text-left shadow-lg ${
         tone === "trigger"
-          ? "border border-[#22c55e]/40 bg-[#141414] text-white"
-          : "bg-[#e9eaec] text-[#18181b]"
+          ? "border border-[#79ff72]/50 bg-[#0f0f0f] text-white"
+          : "border border-[#0f0f0f]/10 bg-white text-[#0f0f0f]"
       }`}
     >
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide opacity-75">
+      <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wide opacity-80">
         {icon}
         <span>{label}</span>
       </div>
       <p
-        className={`mt-1.5 rounded-lg px-2.5 py-2 text-xs leading-snug ${
-          tone === "trigger" ? "bg-[#1f1f1f] text-white/90" : "bg-white"
+        className={`mt-1.5 rounded-xl px-2.5 py-2 text-xs leading-snug ${
+          tone === "trigger" ? "bg-white/10 text-white/95" : "bg-[#f5f5f5]"
         }`}
       >
         {text}
       </p>
       {button && (
-        <div className="mt-1.5 rounded-lg border border-[#d4d4d8] bg-white px-2.5 py-1.5 text-center text-[11px] font-semibold text-[#18181b]">
+        <div className="mt-2 rounded-full bg-[#fa0cf7] px-2.5 py-1.5 text-center font-mono text-[10px] font-bold uppercase text-[#0f0f0f]">
           {button}
         </div>
       )}
       {button2 && (
-        <div className="mt-1 rounded-lg border border-[#d4d4d8] bg-white px-2.5 py-1.5 text-center text-[11px] font-semibold text-[#18181b]">
+        <div className="mt-1.5 rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] px-2.5 py-1.5 text-center font-mono text-[10px] font-bold uppercase text-[#0f0f0f]">
           {button2}
         </div>
       )}
@@ -470,10 +470,10 @@ function TemplateCard({
     <button
       type="button"
       onClick={onPreview}
-      className="lg-jelly-btn lg-squircle-inner lg-surface-card flex min-h-[196px] flex-col justify-between p-5 text-left transition hover:border-[var(--lg-accent-fill)]/50"
+      className="lg-jelly-btn lg-squircle-inner lg-surface-card flex min-h-[196px] flex-col justify-between p-5 text-left transition hover:-translate-y-0.5 hover:border-[#0f0f0f] hover:shadow-md"
     >
       <div>
-        <h4 className="line-clamp-2 text-[17px] font-bold leading-snug text-[var(--lg-text-primary)]">
+        <h4 className="line-clamp-2 font-display text-[17px] font-bold leading-snug text-[var(--lg-text-primary)]">
           {tpl.title}
         </h4>
         <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-[var(--lg-text-secondary)]">
@@ -482,7 +482,7 @@ function TemplateCard({
       </div>
 
       <div className="flex items-center justify-between gap-2 pt-6">
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--lg-text-muted)]">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase text-[var(--lg-text-muted)]">
           {tpl.mode === "quick" ? (
             <>
               <Zap className="h-3.5 w-3.5" aria-hidden="true" />
@@ -502,15 +502,14 @@ function TemplateCard({
               badge === "POPULAR" ? (
                 <span
                   key={badge}
-                  className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
-                  style={{ backgroundColor: "#bb4f00" }}
+                  className="rounded-full bg-[#fff100] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-[#0f0f0f]"
                 >
                   POPULAR
                 </span>
               ) : (
                 <span
                   key={badge}
-                  className="rounded-full bg-[var(--lg-text-primary)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--lg-surface)]"
+                  className="rounded-full bg-[#fa0cf7] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-[#0f0f0f]"
                 >
                   AI
                 </span>

@@ -22,9 +22,9 @@ export default function AutomationSidebar() {
       {/* Floating Liquid Glass secondary sidebar (desktop) */}
       <aside
         aria-label="Automation sections"
-        className="lg-clear-glass lg-squircle hidden lg:sticky lg:top-3 lg:my-3 lg:mr-1 lg:block lg:h-[calc(100vh-24px)] lg:w-[212px] lg:shrink-0 lg:p-3.5"
+        className="lg-clear-glass lg-squircle hidden lg:sticky lg:top-3 lg:my-3 lg:mr-1 lg:block lg:h-[calc(100dvh-24px)] lg:w-[212px] lg:shrink-0 lg:p-3.5"
       >
-        <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
+        <p className="mb-3 px-3 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
           Automation
         </p>
         <JellyNav

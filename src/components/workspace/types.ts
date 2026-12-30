@@ -58,6 +58,34 @@ export interface BasicSettingsItem {
   moderationKeywords?: string;
 }
 
+export type AiProvider =
+  | "OPENAI"
+  | "GEMINI"
+  | "ANTHROPIC"
+  | "GROQ"
+  | "OPENROUTER";
+
+export type AiTriggerMode = "FALLBACK" | "ALL_DMS" | "FLOW_ONLY";
+
+export interface AiAgentConfigItem {
+  accountId: string;
+  enabled: boolean;
+  provider: AiProvider;
+  model: string;
+  hasApiKey: boolean;
+  apiKeyHint: string | null;
+  customBaseUrl: string;
+  agentName: string;
+  systemPrompt: string;
+  knowledgeBase: string;
+  temperature: number;
+  maxReplyChars: number;
+  triggerMode: AiTriggerMode;
+  maxTurnsPerContact: number;
+  dailyRequestCap: number;
+  handoffKeywords: string;
+}
+
 export interface AutomationRuleItem {
   id: string;
   accountId: string;

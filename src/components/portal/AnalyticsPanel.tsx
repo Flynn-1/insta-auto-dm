@@ -155,7 +155,7 @@ export default function AnalyticsPanel({
       : "";
 
   return (
-    <div className="mx-auto w-full max-w-[960px] space-y-8 text-[var(--lg-text-primary)]">
+    <div className="w-full space-y-7 text-[var(--lg-text-primary)]">
       {/* Breadcrumb bar matching ManyChat Home > Insights */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm">
@@ -193,7 +193,7 @@ export default function AnalyticsPanel({
             type="button"
             onClick={loadAnalytics}
             disabled={loading}
-            className="lg-jelly-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)] disabled:opacity-50"
+            className="lg-jelly-btn inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-4 font-mono text-xs font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100] disabled:opacity-50"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -218,7 +218,7 @@ export default function AnalyticsPanel({
       <div className="flex items-center gap-4">
         <span
           aria-hidden="true"
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-lg font-bold uppercase text-[var(--lg-text-primary)] sm:h-16 sm:w-16 sm:text-xl"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[#0f0f0f] bg-[#fff100] font-display text-lg font-bold uppercase text-[#0f0f0f] sm:h-16 sm:w-16 sm:text-xl"
         >
           {(primaryAccount?.username || "IG").slice(0, 2)}
         </span>
@@ -338,11 +338,11 @@ export default function AnalyticsPanel({
                       x2="0"
                       y2="1"
                     >
-                      <stop offset="0%" stopColor="#2d7ff9" stopOpacity="0.45" />
+                      <stop offset="0%" stopColor="#fa0cf7" stopOpacity="0.32" />
                       <stop
                         offset="100%"
-                        stopColor="#2d7ff9"
-                        stopOpacity="0.06"
+                        stopColor="#fff100"
+                        stopOpacity="0.08"
                       />
                     </linearGradient>
                   </defs>
@@ -379,8 +379,8 @@ export default function AnalyticsPanel({
                   <path
                     d={linePath}
                     fill="none"
-                    stroke="#2d7ff9"
-                    strokeWidth={2}
+                    stroke="#0f0f0f"
+                    strokeWidth={2.5}
                   />
 
                   {points.map((pt, i) => (
@@ -394,10 +394,10 @@ export default function AnalyticsPanel({
                       <circle
                         cx={pt.x}
                         cy={pt.y}
-                        r={hoverIdx === i ? 5 : 3.5}
-                        fill="#2d7ff9"
-                        stroke="#ffffff"
-                        strokeWidth={1.5}
+                        r={hoverIdx === i ? 5.5 : 4}
+                        fill={hoverIdx === i ? "#fa0cf7" : "#fff100"}
+                        stroke="#0f0f0f"
+                        strokeWidth={2}
                       />
                       <text
                         x={pt.x}

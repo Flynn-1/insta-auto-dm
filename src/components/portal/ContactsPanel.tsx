@@ -54,11 +54,11 @@ function getInitials(c: ContactItem): string {
 }
 
 const AVATAR_TONES = [
-  "bg-[#0084ff]/20 text-[#4da6ff]",
-  "bg-[#16a34a]/20 text-[#4ade80]",
-  "bg-[#9333ea]/20 text-[#c084fc]",
-  "bg-[#ea580c]/20 text-[#fb923c]",
-  "bg-[#e11d48]/20 text-[#fb7185]",
+  "bg-[#fff100] text-[#0f0f0f]",
+  "bg-[#98e891] text-[#0f0f0f]",
+  "bg-[#96dae2] text-[#0f0f0f]",
+  "bg-[#d2b6de] text-[#0f0f0f]",
+  "bg-[#e1e090] text-[#0f0f0f]",
 ];
 
 function avatarTone(id: string): string {
@@ -442,7 +442,7 @@ export default function ContactsPanel({
             type="button"
             onClick={() => void handleExportCsv()}
             disabled={exporting || contacts.length === 0}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)] disabled:opacity-50"
+            className="lg-jelly-btn inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-4 font-mono text-xs font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100] disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             {exporting ? "Exporting..." : "Export CSV"}
@@ -450,7 +450,7 @@ export default function ContactsPanel({
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="lg-prominent inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
+            className="lg-prominent inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full px-4 font-mono text-xs font-bold uppercase tracking-[0.04em]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Create New Contact
@@ -1019,14 +1019,17 @@ export default function ContactsPanel({
                 </form>
               </div>
 
-              {Object.keys(activeContact.customFields || {}).length > 0 && (
+              {Object.keys(activeContact.customFields || {}).some(
+                (k) => !k.startsWith("_")
+              ) && (
                 <div className="space-y-2 border-t border-[var(--lg-glass-border)] pt-4">
                   <p className="font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
                     Custom Fields
                   </p>
                   <dl className="space-y-1.5 rounded-xl bg-[var(--lg-surface-2)] p-3">
-                    {Object.entries(activeContact.customFields).map(
-                      ([k, v]) => (
+                    {Object.entries(activeContact.customFields)
+                      .filter(([k]) => !k.startsWith("_"))
+                      .map(([k, v]) => (
                         <div
                           key={k}
                           className="flex items-center justify-between gap-2"

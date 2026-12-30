@@ -110,7 +110,7 @@ export default function ActivityView() {
         <button
           type="button"
           onClick={loadLogs}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 text-sm font-semibold text-[var(--lg-text-primary)] transition-opacity hover:opacity-80"
+          className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-5 font-mono text-xs font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100]"
         >
           <RefreshCw
             className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
@@ -235,7 +235,7 @@ export default function ActivityView() {
             <button
               type="submit"
               disabled={running || !selectedAccountId}
-              className="lg-prominent inline-flex h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-sm font-semibold disabled:opacity-50"
+              className="lg-prominent inline-flex h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 font-mono text-xs font-bold uppercase tracking-[0.04em] disabled:opacity-50"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
               Run test

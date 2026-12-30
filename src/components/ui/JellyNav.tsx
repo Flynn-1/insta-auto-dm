@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 export interface JellyNavItem {
@@ -20,6 +20,14 @@ interface JellyNavProps {
   className?: string;
 }
 
+function replayNavSquish(el: HTMLElement | null, vertical: boolean) {
+  if (!el) return;
+  const cls = vertical ? "jelly-pill-squish-y" : "jelly-pill-squish";
+  el.classList.remove("jelly-pill-squish", "jelly-pill-squish-y");
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
 export default function JellyNav({
   items,
   activeHref,
@@ -30,53 +38,66 @@ export default function JellyNav({
   className = "",
 }: JellyNavProps) {
   const containerRef = useRef<HTMLElement>(null);
+  const innerPillRef = useRef<HTMLSpanElement>(null);
   const linkRefs = useRef<Array<HTMLAnchorElement | null>>([]);
-  const prevActiveRef = useRef<string>(activeHref);
+  const hasMeasuredRef = useRef(false);
+  const prevHrefRef = useRef<string>(activeHref);
+
+  const [optimisticHref, setOptimisticHref] = useState<string>(activeHref);
+
+  useEffect(() => {
+    setOptimisticHref(activeHref);
+  }, [activeHref]);
 
   const [indicator, setIndicator] = useState<{
     offset: number;
     size: number;
     ready: boolean;
-  }>({ offset: 0, size: 0, ready: false });
-  const [bounceKey, setBounceKey] = useState(0);
+    animate: boolean;
+  }>({ offset: 0, size: 0, ready: false, animate: false });
 
   useLayoutEffect(() => {
-    const activeIndex = items.findIndex((item) => item.href === activeHref);
+    const activeIndex = items.findIndex((item) => item.href === optimisticHref);
     const activeLink = linkRefs.current[activeIndex];
     if (!activeLink) {
       setIndicator((prev) => (prev.ready ? { ...prev, ready: false } : prev));
-      prevActiveRef.current = activeHref;
+      prevHrefRef.current = optimisticHref;
       return;
     }
 
+    const changed = prevHrefRef.current !== optimisticHref;
+    prevHrefRef.current = optimisticHref;
+
     const measure = () => {
+      const shouldAnimate = hasMeasuredRef.current;
+      hasMeasuredRef.current = true;
       if (orientation === "vertical") {
         setIndicator({
           offset: activeLink.offsetTop,
           size: activeLink.offsetHeight,
           ready: true,
+          animate: shouldAnimate,
         });
       } else {
         setIndicator({
           offset: activeLink.offsetLeft,
           size: activeLink.offsetWidth,
           ready: true,
+          animate: shouldAnimate,
         });
       }
     };
 
     measure();
-
-    if (prevActiveRef.current !== activeHref) {
-      prevActiveRef.current = activeHref;
-      setBounceKey((k) => k + 1);
+    if (changed) {
+      replayNavSquish(innerPillRef.current, orientation === "vertical");
     }
 
     const observer = new ResizeObserver(measure);
     if (containerRef.current) observer.observe(containerRef.current);
     observer.observe(activeLink);
     return () => observer.disconnect();
-  }, [items, activeHref, orientation, collapsed, compact]);
+  }, [items, optimisticHref, orientation, collapsed, compact]);
 
   const isVertical = orientation === "vertical";
 
@@ -92,13 +113,12 @@ export default function JellyNav({
       aria-label={ariaLabel}
       className={`${containerLayout} ${className}`}
     >
-      {/* Shared sliding liquid pill translated via GPU transform only */}
       {indicator.ready && (
         <span
           aria-hidden="true"
-          className={`jelly-pill-track pointer-events-none absolute ${
-            isVertical ? "inset-x-0 top-0" : "inset-y-0 left-0"
-          }`}
+          className={`pointer-events-none absolute ${
+            indicator.animate ? "jelly-pill-track" : ""
+          } ${isVertical ? "inset-x-0 top-0" : "inset-y-0 left-0"}`}
           style={
             isVertical
               ? {
@@ -112,24 +132,18 @@ export default function JellyNav({
           }
         >
           <span
-            key={bounceKey}
-            className={`lg-liquid-pill jelly-pill-gloss block h-full w-full rounded-full ${
-              bounceKey > 0
-                ? isVertical
-                  ? "jelly-pill-squish-y"
-                  : "jelly-pill-squish"
-                : ""
-            }`}
+            ref={innerPillRef}
+            className="lg-liquid-pill block h-full w-full rounded-full"
           />
         </span>
       )}
 
       {items.map((item, idx) => {
         const Icon = item.icon;
-        const active = item.href === activeHref;
+        const active = item.href === optimisticHref;
 
         const itemClass = isVertical
-          ? `lg-jelly-btn relative z-10 flex min-h-[42px] items-center rounded-full text-[13px] transition-colors ${
+          ? `lg-jelly-btn relative z-10 flex min-h-[42px] items-center rounded-full text-[13px] transition-colors duration-150 ${
               collapsed ? "justify-center px-0" : "gap-3 px-3.5"
             } ${
               active
@@ -137,12 +151,12 @@ export default function JellyNav({
                 : "font-medium text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)]/60 hover:text-[var(--lg-text-primary)]"
             }`
           : compact
-            ? `lg-jelly-btn relative z-10 flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-colors ${
+            ? `lg-jelly-btn relative z-10 flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-colors duration-150 ${
                 active
-                  ? "text-[var(--lg-accent-text)]"
+                  ? "text-[var(--lg-front-btn-text)]"
                   : "text-[var(--lg-text-primary)]"
               }`
-            : `lg-jelly-btn relative z-10 inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            : `lg-jelly-btn relative z-10 inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                 active
                   ? "text-[var(--lg-front-btn-text)]"
                   : "text-[var(--lg-text-secondary)] hover:text-[var(--lg-text-primary)]"
@@ -155,20 +169,22 @@ export default function JellyNav({
               linkRefs.current[idx] = el;
             }}
             href={item.href}
+            prefetch={true}
             title={isVertical && collapsed ? item.label : undefined}
             aria-current={active ? "page" : undefined}
             onClick={(e) => {
               if (e.detail > 0) e.currentTarget.blur();
+              setOptimisticHref(item.href);
             }}
             className={itemClass}
           >
             <Icon
               className={
                 compact
-                  ? "h-4 w-4"
+                  ? `h-4 w-4 ${active ? "text-[var(--lg-nav-active-icon)]" : ""}`
                   : isVertical
-                    ? `h-4 w-4 shrink-0 ${active ? "text-[var(--lg-accent-text)]" : ""}`
-                    : "h-3.5 w-3.5 shrink-0"
+                    ? `h-4 w-4 shrink-0 ${active ? "text-[var(--lg-nav-active-icon)]" : ""}`
+                    : `h-3.5 w-3.5 shrink-0 ${active ? "text-[var(--lg-nav-active-icon)]" : ""}`
               }
               aria-hidden={true}
             />
