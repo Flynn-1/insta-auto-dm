@@ -9,7 +9,7 @@ import {
   shouldModerateComment,
 } from "@/lib/automation";
 import { decryptToken } from "@/lib/crypto";
-import { hideInstagramComment } from "@/lib/instagram";
+import { hideSocialComment } from "@/lib/social";
 import { extractLeadData, upsertContact } from "@/lib/contacts";
 import { handleFlowReply } from "@/lib/flows";
 import { checkAndHandleOptOut, runAiAgentForDm } from "@/lib/aiAgent";
@@ -70,7 +70,13 @@ export async function POST(request: NextRequest) {
         value?: {
           id?: string;
           text?: string;
-          from?: { id?: string; username?: string };
+          item?: string;
+          verb?: string;
+          comment_id?: string;
+          post_id?: string;
+          video_id?: string;
+          message?: string;
+          from?: { id?: string; username?: string; name?: string };
           media?: { id?: string };
         };
       }>;
@@ -99,15 +105,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
+  const isSupportedObject =
+    body.object === "instagram" || body.object === "page";
+
   await prisma.webhookLog.create({
     data: {
       eventType: body.object || "unknown",
       summary: `Received ${body.entry?.length || 0} entry item(s)`,
-      payloadJson: rawBody.slice(0, body.object === "instagram" ? 50000 : 1000),
+      payloadJson: rawBody.slice(0, isSupportedObject ? 50000 : 1000),
     },
   });
 
-  if (body.object !== "instagram" || !Array.isArray(body.entry)) {
+  if (!isSupportedObject || !Array.isArray(body.entry)) {
     return NextResponse.json({ received: true });
   }
 
@@ -118,12 +127,14 @@ export async function POST(request: NextRequest) {
   }, 0);
   const enqueueOnly = process.env.WEBHOOK_FAST_ACK === "true" || totalEvents > 5;
 
+  const entryPlatform = body.object === "page" ? "FACEBOOK" : "INSTAGRAM";
+
   for (const entry of body.entry) {
     const igAccountId = String(entry.id || "");
     if (!igAccountId) continue;
 
     const account = await prisma.instagramAccount.findFirst({
-      where: { igUserId: igAccountId, isActive: true },
+      where: { igUserId: igAccountId, platform: entryPlatform, isActive: true },
     });
     if (!account) continue;
 
@@ -131,6 +142,100 @@ export async function POST(request: NextRequest) {
     if (Array.isArray(entry.changes)) {
       for (const change of entry.changes) {
         if (
+          body.object === "page" &&
+          change.field === "feed" &&
+          change.value?.item === "comment" &&
+          change.value?.verb === "add"
+        ) {
+          const commentId = change.value.comment_id
+            ? String(change.value.comment_id)
+            : "";
+          const text = change.value.message || "";
+          const recipientId = change.value.from?.id
+            ? String(change.value.from.id)
+            : "";
+          const recipientUsername = change.value.from?.name || undefined;
+          const mediaId = change.value.post_id
+            ? String(change.value.post_id)
+            : change.value.video_id
+              ? String(change.value.video_id)
+              : undefined;
+
+          if (
+            !commentId ||
+            !text ||
+            !recipientId ||
+            recipientId === account.igUserId
+          ) {
+            continue;
+          }
+
+          try {
+            const basic = await prisma.accountBasicSettings.findUnique({
+              where: { accountId: account.id },
+            });
+            if (basic && shouldModerateComment(text, basic)) {
+              const token = decryptToken(account.accessTokenEnc);
+              await hideSocialComment(account, {
+                accessToken: token,
+                commentId,
+                hide: true,
+              });
+              await prisma.webhookLog.create({
+                data: {
+                  eventType: "COMMENT_HIDDEN",
+                  summary: `Auto-hidden spam comment from ${recipientUsername || recipientId}`,
+                  payloadJson: JSON.stringify({ commentId, text }),
+                },
+              });
+              continue;
+            }
+          } catch (modErr) {
+            console.warn("Comment moderation warning:", modErr);
+          }
+
+          try {
+            await upsertContact({
+              accountId: account.id,
+              igUserId: recipientId,
+              username: recipientUsername,
+            });
+          } catch (contactErr) {
+            console.warn("Contact upsert warning:", contactErr);
+          }
+
+          const c = await prisma.contact.findUnique({
+            where: {
+              accountId_igUserId: {
+                accountId: account.id,
+                igUserId: recipientId,
+              },
+            },
+          });
+          if (
+            c &&
+            (c.tagsJson.includes("opted-out") ||
+              (await isContactBotPaused(account.id, recipientId)))
+          ) {
+            continue;
+          }
+
+          await enqueueAndRunAutomation({
+            account,
+            triggerType: "COMMENT",
+            eventKey: `fb_comment:${commentId}`,
+            recipientId,
+            recipientUsername,
+            commentId,
+            mediaId,
+            text,
+            enqueueOnly,
+          });
+          continue;
+        }
+
+        if (
+          body.object === "instagram" &&
           (change.field === "comments" || change.field === "live_comments") &&
           change.value?.id &&
           change.value?.text &&
@@ -149,7 +254,7 @@ export async function POST(request: NextRequest) {
                 shouldModerateComment(change.value.text, basic)
               ) {
                 const token = decryptToken(account.accessTokenEnc);
-                await hideInstagramComment({
+                await hideSocialComment(account, {
                   accessToken: token,
                   commentId: String(change.value.id),
                   hide: true,

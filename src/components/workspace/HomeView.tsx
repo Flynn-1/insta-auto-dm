@@ -91,9 +91,11 @@ export default function HomeView({ firstName }: { firstName: string }) {
   }, []);
 
   const totalTriggers = rules.reduce((sum, r) => sum + r.triggerCount, 0);
+  const totalClicks = stats.totalClicks || 0;
+  const ctrDenominator = Math.max(totalTriggers, stats.sentCount, totalClicks);
   const ctrPercent =
-    totalTriggers > 0
-      ? Math.round(((stats.totalClicks || 0) / totalTriggers) * 100)
+    totalTriggers > 0 || stats.sentCount > 0
+      ? Math.min(100, Math.round((totalClicks / Math.max(1, ctrDenominator)) * 100))
       : 0;
 
   const hasAccount = accounts.length > 0;

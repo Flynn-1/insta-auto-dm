@@ -24,6 +24,7 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
+      platform: true,
       igUserId: true,
       username: true,
       name: true,
@@ -48,21 +49,27 @@ export async function POST(request: NextRequest) {
     typeof body.username === "string" && body.username.trim()
       ? body.username.trim().replace(/^@/, "")
       : "demo_creator";
+  const platform: "INSTAGRAM" | "FACEBOOK" =
+    body.platform === "FACEBOOK" ? "FACEBOOK" : "INSTAGRAM";
 
   if (isDemoUser(user)) {
     return NextResponse.json(
-      { account: demoCreateAccount(username) },
+      { account: demoCreateAccount(username, platform) },
       { status: 201 }
     );
   }
 
-  const igUserId = `demo_${user.id.slice(-8)}_${username.toLowerCase()}`;
+  const igUserId =
+    platform === "FACEBOOK"
+      ? `demo_fb_${user.id.slice(-8)}_${username.toLowerCase()}`
+      : `demo_${user.id.slice(-8)}_${username.toLowerCase()}`;
 
   const account = await prisma.instagramAccount.upsert({
     where: { igUserId },
-    update: { isActive: true, userId: user.id },
+    update: { isActive: true, userId: user.id, platform },
     create: {
       userId: user.id,
+      platform,
       igUserId,
       username,
       name: `${username} (Demo)`,
@@ -72,6 +79,7 @@ export async function POST(request: NextRequest) {
     },
     select: {
       id: true,
+      platform: true,
       igUserId: true,
       username: true,
       name: true,

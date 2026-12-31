@@ -91,7 +91,7 @@ async function runCronTasks() {
 
   let tokensRefreshed = 0;
   for (const acc of expiringAccounts) {
-    if (acc.igUserId.startsWith("demo_")) continue;
+    if (acc.igUserId.startsWith("demo_") || acc.platform === "FACEBOOK") continue;
     try {
       const currentToken = decryptToken(acc.accessTokenEnc);
       const refreshed = await refreshLongLivedToken(currentToken);

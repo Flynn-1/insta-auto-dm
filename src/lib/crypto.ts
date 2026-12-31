@@ -57,21 +57,33 @@ export function verifyMetaSignature(
   rawBody: string,
   signatureHeader: string | null
 ): boolean {
-  const appSecret = process.env.INSTAGRAM_APP_SECRET;
-  if (!appSecret) {
-    // Allow local dev testing when secret is not configured yet
+  const secrets = [
+    process.env.INSTAGRAM_APP_SECRET,
+    process.env.FACEBOOK_APP_SECRET,
+  ]
+    .map((s) => s?.trim())
+    .filter((s): s is string => Boolean(s));
+
+  if (secrets.length === 0) {
+    // Allow local dev testing when neither secret is configured yet
     return process.env.NODE_ENV !== "production";
   }
   if (!signatureHeader || !signatureHeader.startsWith("sha256=")) {
     return false;
   }
-  const expected =
-    "sha256=" +
-    crypto.createHmac("sha256", appSecret).update(rawBody, "utf8").digest("hex");
-  const expectedBuf = Buffer.from(expected, "utf8");
+
   const actualBuf = Buffer.from(signatureHeader, "utf8");
-  if (expectedBuf.length !== actualBuf.length) {
-    return false;
+  for (const secret of secrets) {
+    const expected =
+      "sha256=" +
+      crypto.createHmac("sha256", secret).update(rawBody, "utf8").digest("hex");
+    const expectedBuf = Buffer.from(expected, "utf8");
+    if (
+      expectedBuf.length === actualBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, actualBuf)
+    ) {
+      return true;
+    }
   }
-  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+  return false;
 }

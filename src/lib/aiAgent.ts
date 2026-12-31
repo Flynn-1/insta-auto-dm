@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 import { decryptToken, encryptToken } from "./crypto";
-import { sendInstagramDm } from "./instagram";
+import { sendSocialDm } from "./social";
 import dns from "dns/promises";
 import {
   extractLeadData,
@@ -668,7 +668,7 @@ export async function checkAndHandleOptOut(params: {
       if (!params.isSimulated) {
         try {
           const accessToken = decryptToken(params.account.accessTokenEnc);
-          await sendInstagramDm({
+          await sendSocialDm(params.account, {
             accessToken,
             recipientId: params.recipientId,
             message: optOutMessage.trim(),
@@ -962,7 +962,7 @@ export async function completeAiAgentJob(
   if (!isSimulated) {
     try {
       const igToken = decryptToken(account.accessTokenEnc);
-      await sendInstagramDm({
+      await sendSocialDm(account, {
         accessToken: igToken,
         recipientId: job.recipientId,
         message: replyText,

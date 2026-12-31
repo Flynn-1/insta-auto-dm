@@ -9,7 +9,8 @@ import { prisma } from "./prisma";
 import { decryptToken } from "./crypto";
 import { interpolateMessage } from "./automation";
 import { runAiFlowTurn } from "./aiAgent";
-import { sendInstagramDm, sendInstagramQuickReplies } from "./instagram";
+import { sendSocialDm, sendSocialQuickReplies } from "./social";
+import { sendByokSmtpEmail } from "./smtp";
 import {
   dispatchOutboundWebhook,
   extractLeadData,
@@ -26,6 +27,7 @@ export const stepTypeSchema = z.enum([
   "CONDITION",
   "WEBHOOK",
   "FOLLOW_UP_NUDGE",
+  "SEND_EMAIL",
 ]);
 
 export type StepType = z.infer<typeof stepTypeSchema>;
@@ -54,7 +56,13 @@ export const delayStepConfigSchema = z.object({
 });
 
 export const waitForInputStepConfigSchema = z.object({
-  field: z.enum(["email", "phone", "text"]),
+  field: z.enum(["email", "phone", "name", "text", "custom"]),
+  customFieldKey: z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9_-]{1,40}$/)
+    .optional()
+    .nullable(),
   prompt: z.string().min(1).max(1000),
   invalidPrompt: z.string().min(1).max(1000).optional(),
 });
@@ -84,6 +92,34 @@ export const followUpNudgeStepConfigSchema = z.object({
   buttonUrl: z.string().url().regex(/^https?:/).optional().or(z.literal("")).nullable(),
 });
 
+export const sendEmailStepConfigSchema = z.object({
+  emailMode: z.enum(["TEMPLATE", "HTML"]).default("TEMPLATE"),
+  templateStyle: z
+    .enum(["creator-drop", "editorial-newsletter", "offer-hero", "vip-booking"])
+    .optional()
+    .nullable(),
+  toField: z.string().trim().min(1).max(60).default("email"),
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().max(10000).default(""),
+  htmlBody: z.string().max(50000).optional().nullable(),
+  headerTitle: z.string().max(120).optional().nullable(),
+  brandColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional()
+    .nullable(),
+  ctaLabel: z.string().max(60).optional().nullable(),
+  ctaUrl: z
+    .string()
+    .url()
+    .regex(/^https:\/\//i)
+    .optional()
+    .or(z.literal(""))
+    .nullable(),
+  footerText: z.string().max(300).optional().nullable(),
+  fallbackDmMessage: z.string().max(1000).optional().nullable(),
+});
+
 export type MessageStepConfig = z.infer<typeof messageStepConfigSchema>;
 export type QuickReplyStepConfig = z.infer<typeof quickReplyStepConfigSchema>;
 export type DelayStepConfig = z.infer<typeof delayStepConfigSchema>;
@@ -92,6 +128,7 @@ export type AiAgentStepConfig = z.infer<typeof aiAgentStepConfigSchema>;
 export type ConditionStepConfig = z.infer<typeof conditionStepConfigSchema>;
 export type WebhookStepConfig = z.infer<typeof webhookStepConfigSchema>;
 export type FollowUpNudgeStepConfig = z.infer<typeof followUpNudgeStepConfigSchema>;
+export type SendEmailStepConfig = z.infer<typeof sendEmailStepConfigSchema>;
 
 export const automationStepInputSchema = z.discriminatedUnion("stepType", [
   z.object({
@@ -134,16 +171,26 @@ export const automationStepInputSchema = z.discriminatedUnion("stepType", [
     stepType: z.literal("FOLLOW_UP_NUDGE"),
     config: followUpNudgeStepConfigSchema,
   }),
+  z.object({
+    order: z.number().int().min(0).optional(),
+    stepType: z.literal("SEND_EMAIL"),
+    config: sendEmailStepConfigSchema,
+  }),
 ]);
 
 export type AutomationStepInput = z.infer<typeof automationStepInputSchema>;
 
 type FlowContext = Record<string, unknown>;
 
-const DEFAULT_INVALID_PROMPTS: Record<"email" | "phone" | "text", string> = {
+const DEFAULT_INVALID_PROMPTS: Record<
+  "email" | "phone" | "name" | "text" | "custom",
+  string
+> = {
   email: "That doesn't look like a valid email address. Please reply with your email.",
   phone: "Please reply with a valid phone number.",
+  name: "Please reply with your name so we can continue.",
   text: "Please send a short reply so we can continue.",
+  custom: "Please send a short reply so we can continue.",
 };
 
 function parseJsonObject(raw: string | null | undefined): FlowContext {
@@ -174,7 +221,7 @@ function renderTemplate(
   context: FlowContext
 ): string {
   let out = interpolateMessage(template, username);
-  out = out.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key: string) => {
+  out = out.replace(/\{([a-zA-Z0-9_-]+)\}/g, (match, key: string) => {
     const value = context[key];
     return value === undefined || value === null ? match : String(value);
   });
@@ -263,7 +310,7 @@ async function runStepsFrom(params: {
       case "MESSAGE": {
         const config = messageStepConfigSchema.parse(rawConfig);
         if (!isSimulated) {
-          await sendInstagramDm({
+          await sendSocialDm(account, {
             accessToken: token(),
             recipientId: execution.recipientId,
             message: renderTemplate(
@@ -281,7 +328,7 @@ async function runStepsFrom(params: {
       case "QUICK_REPLY": {
         const config = quickReplyStepConfigSchema.parse(rawConfig);
         if (!isSimulated) {
-          await sendInstagramQuickReplies({
+          await sendSocialQuickReplies(account, {
             accessToken: token(),
             recipientId: execution.recipientId,
             message: renderTemplate(
@@ -316,7 +363,7 @@ async function runStepsFrom(params: {
       case "WAIT_FOR_INPUT": {
         const config = waitForInputStepConfigSchema.parse(rawConfig);
         if (!isSimulated) {
-          await sendInstagramDm({
+          await sendSocialDm(account, {
             accessToken: token(),
             recipientId: execution.recipientId,
             message: renderTemplate(
@@ -342,7 +389,7 @@ async function runStepsFrom(params: {
       case "AI_AGENT": {
         const config = aiAgentStepConfigSchema.parse(rawConfig);
         if (config.openingMessage?.trim() && !isSimulated) {
-          await sendInstagramDm({
+          await sendSocialDm(account, {
             accessToken: token(),
             recipientId: execution.recipientId,
             message: renderTemplate(
@@ -439,7 +486,7 @@ async function runStepsFrom(params: {
         });
 
         if (!existingClick && !isSimulated) {
-          await sendInstagramDm({
+          await sendSocialDm(account, {
             accessToken: token(),
             recipientId: execution.recipientId,
             message: renderTemplate(
@@ -450,6 +497,106 @@ async function runStepsFrom(params: {
             buttonTitle: config.buttonTitle?.trim() || null,
             buttonUrl: config.buttonUrl?.trim() || null,
           });
+        }
+        break;
+      }
+
+      case "SEND_EMAIL": {
+        const config = sendEmailStepConfigSchema.parse(rawConfig);
+        const contact = await prisma.contact.findUnique({
+          where: {
+            accountId_igUserId: {
+              accountId: account.id,
+              igUserId: execution.recipientId,
+            },
+          },
+        });
+
+        const contactCustomFields = parseJsonObject(contact?.customFieldsJson);
+        const fromContext =
+          typeof context[config.toField] === "string"
+            ? String(context[config.toField]).trim()
+            : "";
+        const fromCustom =
+          typeof contactCustomFields[config.toField] === "string"
+            ? String(contactCustomFields[config.toField]).trim()
+            : "";
+        const rawCandidate =
+          fromContext || fromCustom || contact?.email?.trim() || "";
+
+        const validTo = z.string().email().safeParse(rawCandidate);
+        const to = validTo.success ? validTo.data : null;
+
+        const variables: Record<string, string | null | undefined> = {
+          username: contact?.username || execution.recipientUsername || undefined,
+          name: contact?.name || undefined,
+          email: contact?.email || to || undefined,
+          phone: contact?.phone || undefined,
+        };
+        for (const [k, v] of Object.entries(contactCustomFields)) {
+          if (v !== null && v !== undefined && typeof v !== "object") {
+            variables[k] = String(v);
+          }
+        }
+        for (const [k, v] of Object.entries(context)) {
+          if (v !== null && v !== undefined && typeof v !== "object") {
+            variables[k] = String(v);
+          }
+        }
+
+        let emailSucceeded = false;
+        if (to) {
+          const res = await sendByokSmtpEmail({
+            accountId: account.id,
+            to,
+            subject: config.subject,
+            emailMode: config.emailMode,
+            templateStyle: config.templateStyle,
+            body: config.body,
+            htmlBody: config.htmlBody,
+            headerTitle: config.headerTitle,
+            brandColor: config.brandColor,
+            ctaLabel: config.ctaLabel,
+            ctaUrl: config.ctaUrl,
+            footerText: config.footerText,
+            variables,
+            isSimulated,
+          });
+          emailSucceeded = res.ok;
+
+          await prisma.dmJob
+            .create({
+              data: {
+                accountId: account.id,
+                ruleId: rule.id,
+                eventKey: `email:${execution.id}:${step.order}`,
+                triggerType: "EMAIL_SENT",
+                recipientId: execution.recipientId,
+                recipientUsername: execution.recipientUsername,
+                dmMessage: `[Email] ${config.subject}`,
+                status: res.ok ? "SENT" : "FAILED",
+                attempts: 1,
+                sentAt: res.ok ? new Date() : null,
+                errorMessage: res.error || null,
+              },
+            })
+            .catch(() => undefined);
+        }
+
+        if (!emailSucceeded && config.fallbackDmMessage?.trim() && !isSimulated) {
+          try {
+            await sendSocialDm(account, {
+              accessToken: token(),
+              recipientId: execution.recipientId,
+              message: renderTemplate(
+                config.fallbackDmMessage.trim(),
+                execution.recipientUsername,
+                context
+              ),
+            });
+          } catch (err) {
+            console.warn("Flow email fallback DM warning:", err);
+          }
         }
         break;
       }
@@ -596,7 +743,7 @@ export async function handleFlowReply(params: {
     if (aiRes.ok && aiRes.reply) {
       if (!isSimulatedRecipient(params.recipientId)) {
         try {
-          await sendInstagramDm({
+          await sendSocialDm(params.account, {
             accessToken: getAccessToken(params.account),
             recipientId: params.recipientId,
             message: aiRes.reply,
@@ -704,7 +851,7 @@ export async function handleFlowReply(params: {
   if (!captured) {
     if (!isSimulatedRecipient(params.recipientId)) {
       try {
-        await sendInstagramDm({
+        await sendSocialDm(params.account, {
           accessToken: getAccessToken(params.account),
           recipientId: params.recipientId,
           message:
@@ -718,19 +865,31 @@ export async function handleFlowReply(params: {
   }
 
   const context = parseJsonObject(execution.contextJson);
-  context[field] = captured;
+  const customKey =
+    field === "custom"
+      ? config.customFieldKey?.trim() || `step_${currentStep.order}`
+      : null;
+
+  if (field === "custom" && customKey) {
+    context[customKey] = captured;
+  } else {
+    context[field] = captured;
+  }
   context.lastResponse = captured;
 
   await upsertContact({
     accountId: params.account.id,
     igUserId: params.recipientId,
     username: execution.recipientUsername || undefined,
+    name: field === "name" ? captured : undefined,
     email: field === "email" ? captured : undefined,
     phone: field === "phone" ? captured : undefined,
     customFields:
-      field === "text"
-        ? { [`step_${currentStep.order}`]: captured, lastResponse: captured }
-        : undefined,
+      field === "custom" && customKey
+        ? { [customKey]: captured, lastResponse: captured }
+        : field === "text"
+          ? { [`step_${currentStep.order}`]: captured, lastResponse: captured }
+          : undefined,
   });
 
   try {

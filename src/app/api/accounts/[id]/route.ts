@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { decryptToken, encryptToken } from "@/lib/crypto";
 import { fetchInstagramProfile, refreshLongLivedToken } from "@/lib/instagram";
+import { verifyFacebookPageToken } from "@/lib/facebook";
 import { requireOwnedAccount } from "@/lib/ownership";
 import {
   demoDeleteAccount,
@@ -49,6 +50,7 @@ export async function PATCH(
     data: { isActive: parsed.data.isActive },
     select: {
       id: true,
+      platform: true,
       igUserId: true,
       username: true,
       isActive: true,
@@ -98,6 +100,28 @@ export async function POST(
 
   try {
     const currentToken = decryptToken(account.accessTokenEnc);
+    if (account.platform === "FACEBOOK") {
+      const profile = await verifyFacebookPageToken(
+        account.igUserId,
+        currentToken
+      );
+
+      await prisma.instagramAccount.update({
+        where: { id },
+        data: {
+          username: profile.username,
+          name: profile.name || account.name,
+          profilePictureUrl: profile.pictureUrl || account.profilePictureUrl,
+        },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        message: `Facebook Page permissions verified for ${profile.name}.`,
+        tokenExpiresAt: account.tokenExpiresAt.toISOString(),
+      });
+    }
+
     const refreshed = await refreshLongLivedToken(currentToken);
     const profile = await fetchInstagramProfile(refreshed.accessToken);
     const expiresAt = new Date(Date.now() + refreshed.expiresIn * 1000);

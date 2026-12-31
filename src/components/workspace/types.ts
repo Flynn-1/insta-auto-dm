@@ -8,6 +8,7 @@ export interface AuthUser {
 export interface IgAccount {
   id: string;
   igUserId: string;
+  platform?: "INSTAGRAM" | "FACEBOOK";
   username: string;
   name: string | null;
   profilePictureUrl: string | null;
@@ -86,6 +87,30 @@ export interface AiAgentConfigItem {
   handoffKeywords: string;
 }
 
+export type SmtpProviderPreset =
+  | "GMAIL"
+  | "HOSTINGER"
+  | "BREVO"
+  | "RESEND"
+  | "MAILGUN"
+  | "CUSTOM";
+
+export interface SmtpConfigItem {
+  accountId: string;
+  enabled: boolean;
+  provider: SmtpProviderPreset;
+  host: string;
+  port: number;
+  secure: boolean;
+  username: string;
+  hasPassword: boolean;
+  passwordHint: string | null;
+  fromName: string;
+  fromEmail: string;
+  replyTo: string | null;
+  dailySendCap: number;
+}
+
 export interface AutomationRuleItem {
   id: string;
   accountId: string;
@@ -112,6 +137,8 @@ export interface AutomationRuleItem {
   followUpEnabled?: boolean;
   followUpDelayHours?: number;
   followUpMessage?: string | null;
+  outboundWebhookUrl?: string | null;
+  outboundWebhookSecret?: string | null;
   isActive: boolean;
   triggerCount: number;
   clicks?: number;

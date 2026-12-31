@@ -2,12 +2,13 @@ import crypto from "crypto";
 import { prisma } from "./prisma";
 import { decryptToken } from "./crypto";
 import {
-  checkInstagramUserFollows,
-  replyToInstagramComment,
-  sendInstagramCarousel,
-  sendInstagramDm,
-  sendInstagramPostbackButton,
-} from "./instagram";
+  checkSocialUserFollows,
+  getAccountPlatform,
+  replyToSocialComment,
+  sendSocialCarousel,
+  sendSocialDm,
+  sendSocialPostbackButton,
+} from "./social";
 import {
   dispatchOutboundWebhook,
   isWithin24HourWindow,
@@ -384,7 +385,7 @@ export async function executeDmJob(
         }>;
         const validCards = cards.filter((c) => c.title?.trim());
         if (validCards.length > 0 && !job.commentId) {
-          await sendInstagramCarousel({
+          await sendSocialCarousel(job.account, {
             accessToken,
             recipientId: job.recipientId,
             elements: validCards.slice(0, 3).map((c) => ({
@@ -405,7 +406,7 @@ export async function executeDmJob(
     }
 
     if (!sentCarousel) {
-      await sendInstagramDm({
+      await sendSocialDm(job.account, {
         accessToken,
         recipientId: job.recipientId,
         commentId: job.commentId || undefined,
@@ -419,7 +420,7 @@ export async function executeDmJob(
 
     if (job.commentId && job.publicReplyText) {
       try {
-        await replyToInstagramComment({
+        await replyToSocialComment(job.account, {
           accessToken,
           commentId: job.commentId,
           message: job.publicReplyText,
@@ -628,13 +629,13 @@ export async function enqueueAndRunAutomation(params: {
     ? interpolateMessage(pickedPublicReply, params.recipientUsername)
     : null;
 
-  if (rule.requireFollow) {
+  if (rule.requireFollow && getAccountPlatform(params.account) !== "FACEBOOK") {
     let alreadyFollowing = false;
 
     if (!isSimulated && params.triggerType !== "COMMENT") {
       try {
         const token = decryptToken(params.account.accessTokenEnc);
-        const status = await checkInstagramUserFollows({
+        const status = await checkSocialUserFollows(params.account, {
           accessToken: token,
           userId: params.recipientId,
         });
@@ -672,7 +673,7 @@ export async function enqueueAndRunAutomation(params: {
       if (!isSimulated) {
         try {
           const accessToken = decryptToken(params.account.accessTokenEnc);
-          await sendInstagramPostbackButton({
+          await sendSocialPostbackButton(params.account, {
             accessToken,
             recipientId: params.recipientId,
             commentId: params.commentId,
@@ -683,7 +684,7 @@ export async function enqueueAndRunAutomation(params: {
 
           if (params.commentId && publicReplyText) {
             try {
-              await replyToInstagramComment({
+              await replyToSocialComment(params.account, {
                 accessToken,
                 commentId: params.commentId,
                 message: publicReplyText,
@@ -828,7 +829,7 @@ export async function handleFollowCheckPostback(params: {
   }
 
   const accessToken = decryptToken(params.account.accessTokenEnc);
-  const followStatus = await checkInstagramUserFollows({
+  const followStatus = await checkSocialUserFollows(params.account, {
     accessToken,
     userId: params.senderId,
   });
@@ -840,7 +841,7 @@ export async function handleFollowCheckPostback(params: {
       rule.notFollowingMessage?.trim() || DEFAULT_NOT_FOLLOWING,
       null
     );
-    await sendInstagramPostbackButton({
+    await sendSocialPostbackButton(params.account, {
       accessToken,
       recipientId: params.senderId,
       message: reminder,
@@ -906,7 +907,7 @@ export async function handleFollowCheckPostback(params: {
   });
 
   try {
-    await sendInstagramDm({
+    await sendSocialDm(params.account, {
       accessToken,
       recipientId: params.senderId,
       message: dmText,

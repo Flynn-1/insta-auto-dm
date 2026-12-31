@@ -19,6 +19,7 @@ import type {
   AiTriggerMode,
   BasicSettingsItem,
   ConversationStarter,
+  SmtpConfigItem,
 } from "@/components/workspace/types";
 
 export const DEMO_USER_ID = "demo-preview-user";
@@ -44,6 +45,7 @@ export function isDemoUser(user: { id: string } | null | undefined): boolean {
 interface DemoAccount {
   id: string;
   igUserId: string;
+  platform: "INSTAGRAM" | "FACEBOOK";
   username: string;
   name: string | null;
   profilePictureUrl: string | null;
@@ -127,6 +129,18 @@ export interface DemoStoredAiConfig extends AiAgentConfigItem {
   apiKeyEnc: string | null;
 }
 
+export interface DemoStoredSmtpConfig extends SmtpConfigItem {
+  passwordEnc: string | null;
+}
+
+export interface DemoRuleStep {
+  id: string;
+  ruleId: string;
+  order: number;
+  stepType: string;
+  config: Record<string, unknown>;
+}
+
 interface DemoState {
   accounts: DemoAccount[];
   rules: DemoRule[];
@@ -136,6 +150,8 @@ interface DemoState {
   webhooks: DemoWebhook[];
   basicSettings: Record<string, BasicSettingsItem>;
   aiConfigs?: Record<string, DemoStoredAiConfig>;
+  smtpConfigs?: Record<string, DemoStoredSmtpConfig>;
+  ruleSteps?: Record<string, DemoRuleStep[]>;
 }
 
 const DEMO_MEDIA = [
@@ -174,6 +190,27 @@ const DEMO_MEDIA = [
     caption: 'Live Q&A: Comment "VIP" during stream for bonus access.',
     media_type: "VIDEO",
     media_product_type: "LIVE",
+  },
+];
+
+const DEMO_FB_MEDIA = [
+  {
+    id: "demo_fb_reel_1",
+    caption: 'Facebook Reel: Comment "LINK" to get our 2026 Studio Blueprint!',
+    media_type: "VIDEO",
+    media_product_type: "REELS",
+  },
+  {
+    id: "demo_fb_reel_2",
+    caption: 'Facebook Reel: Drop "GUIDE" below for our Page Growth checklist.',
+    media_type: "VIDEO",
+    media_product_type: "REELS",
+  },
+  {
+    id: "demo_fb_post_1",
+    caption: 'Page Post: Comment "PRICING" for our 2026 studio packages.',
+    media_type: "IMAGE",
+    media_product_type: "FEED",
   },
 ];
 
@@ -216,12 +253,24 @@ function createSeedState(): DemoState {
       {
         id: "demo_acc_1",
         igUserId: "demo_alex.creates",
+        platform: "INSTAGRAM",
         username: "alex.creates",
         name: "Alex Creates (Demo)",
         profilePictureUrl: null,
         tokenExpiresAt: iso(48 * 24 * 60 * 60 * 1000),
         isActive: true,
         createdAt: iso(-12 * 24 * 60 * 60 * 1000),
+      },
+      {
+        id: "demo_fb_1",
+        igUserId: "demo_fb_alexstudio",
+        platform: "FACEBOOK",
+        username: "AlexStudioPage",
+        name: "Alex Creates Studio (Facebook Page)",
+        profilePictureUrl: null,
+        tokenExpiresAt: iso(3650 * 24 * 60 * 60 * 1000),
+        isActive: true,
+        createdAt: iso(-8 * 24 * 60 * 60 * 1000),
       },
     ],
     rules: [
@@ -298,6 +347,43 @@ function createSeedState(): DemoState {
         triggerCount: 18,
         clicks: 11,
         createdAt: iso(-1 * 24 * 60 * 60 * 1000),
+      },
+      {
+        id: "demo_rule_fb_1",
+        accountId: "demo_fb_1",
+        name: "Facebook Reel Link Drop",
+        folder: "Facebook Reels",
+        triggerType: "COMMENT",
+        mediaId: "demo_fb_reel_1",
+        mediaCaption: DEMO_FB_MEDIA[0].caption,
+        mediaThumbnail: null,
+        keywords: "link, blueprint, send",
+        matchMode: "CONTAINS",
+        dmMessage:
+          "Hey {username}! Thanks for commenting on our Facebook Reel. Here is the Studio Blueprint:",
+        buttonTitle: "Open Blueprint",
+        buttonUrl: "https://cylrc.com/blueprint",
+        button2Title: null,
+        button2Url: null,
+        carouselJson: null,
+        trackLinks: true,
+        publicReplyEnabled: true,
+        publicReplyText:
+          "Just sent it to your Messenger!\nCheck your Messenger inbox!",
+        requireFollow: false,
+        followPromptMessage: null,
+        followButtonLabel: null,
+        notFollowingMessage: null,
+        followUpEnabled: false,
+        followUpDelayHours: 23,
+        followUpMessage: null,
+        cooldownHours: 0,
+        outboundWebhookUrl: null,
+        outboundWebhookSecret: null,
+        isActive: true,
+        triggerCount: 14,
+        clicks: 9,
+        createdAt: iso(-2 * 24 * 60 * 60 * 1000),
       },
     ],
     trackedLinks: [
@@ -384,6 +470,43 @@ function createSeedState(): DemoState {
       },
     ],
     basicSettings: {},
+    ruleSteps: {
+      demo_rule_1: [
+        {
+          id: "demo_step_demo_rule_1_0",
+          ruleId: "demo_rule_1",
+          order: 0,
+          stepType: "WAIT_FOR_INPUT",
+          config: {
+            field: "email",
+            prompt:
+              "Drop your best email below and I'll send the 2026 Creator Kit PDF straight to your inbox!",
+            invalidPrompt:
+              "That doesn't look like a valid email address. Reply with your email so I can send the kit.",
+          },
+        },
+        {
+          id: "demo_step_demo_rule_1_1",
+          ruleId: "demo_rule_1",
+          order: 1,
+          stepType: "SEND_EMAIL",
+          config: {
+            emailMode: "TEMPLATE",
+            toField: "email",
+            subject: "Your 2026 Creator Kit is ready, {username}!",
+            headerTitle: "2026 Creator Kit",
+            brandColor: "#1D4ED8",
+            body: "Hey {username},\n\nThanks for reaching out on Instagram! Here is your 2026 Creator Kit with 30 Reel hooks and our DM swipe file.\n\nClick the button below to download your copy anytime.",
+            ctaLabel: "Download Creator Kit",
+            ctaUrl: "https://cylrc.com/kit",
+            footerText:
+              "Sent via AutoDM Studio · Reply to this email if you have any questions.",
+            fallbackDmMessage:
+              "Here is your direct link to the 2026 Creator Kit: https://cylrc.com/kit",
+          },
+        },
+      ],
+    },
   };
 }
 
@@ -409,22 +532,37 @@ export function demoListAccounts() {
   }));
 }
 
-export function demoCreateAccount(rawUsername: string) {
+export function demoCreateAccount(
+  rawUsername: string,
+  platform: "INSTAGRAM" | "FACEBOOK" = "INSTAGRAM"
+) {
   const s = getState();
   const username = rawUsername.trim().replace(/^@/, "") || "demo_creator";
-  const igUserId = `demo_${username.toLowerCase()}`;
+  const igUserId =
+    platform === "FACEBOOK"
+      ? `demo_fb_${username.toLowerCase()}`
+      : `demo_${username.toLowerCase()}`;
   const existing = s.accounts.find((a) => a.igUserId === igUserId);
   if (existing) {
     existing.isActive = true;
     return existing;
   }
   const acc: DemoAccount = {
-    id: `demo_acc_${Date.now()}`,
+    id:
+      platform === "FACEBOOK"
+        ? `demo_fb_${Date.now()}`
+        : `demo_acc_${Date.now()}`,
     igUserId,
+    platform,
     username,
-    name: `${username} (Demo)`,
+    name:
+      platform === "FACEBOOK"
+        ? `${username} (Facebook Page)`
+        : `${username} (Demo)`,
     profilePictureUrl: null,
-    tokenExpiresAt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
+    tokenExpiresAt: new Date(
+      Date.now() + (platform === "FACEBOOK" ? 3650 : 60) * 24 * 60 * 60 * 1000
+    ).toISOString(),
     isActive: true,
     createdAt: new Date().toISOString(),
   };
@@ -432,7 +570,15 @@ export function demoCreateAccount(rawUsername: string) {
   return acc;
 }
 
-export function demoGetMedia() {
+export function demoGetMedia(accountId?: string | null) {
+  if (accountId) {
+    const acc = getState().accounts.find(
+      (a) => a.id === accountId || a.igUserId === accountId
+    );
+    if (acc?.platform === "FACEBOOK") {
+      return DEMO_FB_MEDIA;
+    }
+  }
   return DEMO_MEDIA;
 }
 
@@ -703,6 +849,119 @@ export function demoClearAiKey(accountId: string): AiAgentConfigItem {
     apiKeyHint: null,
   };
   return demoGetAiConfig(accountId);
+}
+
+export function demoGetStoredSmtpConfig(accountId: string): DemoStoredSmtpConfig {
+  const s = getState();
+  if (!s.smtpConfigs) s.smtpConfigs = {};
+  if (!s.smtpConfigs[accountId]) {
+    s.smtpConfigs[accountId] = {
+      accountId,
+      enabled: false,
+      provider: "HOSTINGER",
+      host: "smtp.hostinger.com",
+      port: 465,
+      secure: true,
+      username: "hello@alexcreates.studio",
+      hasPassword: false,
+      passwordHint: null,
+      passwordEnc: null,
+      fromName: "Alex Creates Studio",
+      fromEmail: "hello@alexcreates.studio",
+      replyTo: "hello@alexcreates.studio",
+      dailySendCap: 200,
+    };
+  }
+  return s.smtpConfigs[accountId];
+}
+
+export function demoGetSmtpConfig(accountId: string): SmtpConfigItem {
+  const { passwordEnc, ...rest } = demoGetStoredSmtpConfig(accountId);
+  return {
+    ...rest,
+    hasPassword: Boolean(passwordEnc),
+  };
+}
+
+export function demoUpdateSmtpConfig(
+  accountId: string,
+  patch: Partial<
+    Omit<SmtpConfigItem, "accountId" | "hasPassword" | "passwordHint">
+  > & {
+    rawPassword?: string;
+    passwordHint?: string | null;
+  }
+): SmtpConfigItem {
+  const current = demoGetStoredSmtpConfig(accountId);
+  const { rawPassword, ...rest } = patch;
+  const nextHost = rest.host !== undefined ? rest.host.trim() : current.host.trim();
+  const nextUsername =
+    rest.username !== undefined ? rest.username.trim() : current.username.trim();
+  const canReuseSavedPassword =
+    Boolean(current.passwordEnc) &&
+    nextHost.toLowerCase() === current.host.trim().toLowerCase() &&
+    nextUsername === current.username.trim();
+  let nextEnc = canReuseSavedPassword ? current.passwordEnc : null;
+  let nextHint = canReuseSavedPassword ? current.passwordHint : null;
+  if (rawPassword && rawPassword.trim()) {
+    nextEnc = encryptToken(rawPassword.trim());
+    nextHint = patch.passwordHint ?? current.passwordHint;
+  }
+  const s = getState();
+  if (!s.smtpConfigs) s.smtpConfigs = {};
+  s.smtpConfigs[accountId] = {
+    ...current,
+    ...rest,
+    accountId,
+    passwordEnc: nextEnc,
+    passwordHint: nextHint,
+    hasPassword: Boolean(nextEnc),
+  };
+  return demoGetSmtpConfig(accountId);
+}
+
+export function demoClearSmtpPassword(accountId: string): SmtpConfigItem {
+  const current = demoGetStoredSmtpConfig(accountId);
+  const s = getState();
+  if (!s.smtpConfigs) s.smtpConfigs = {};
+  s.smtpConfigs[accountId] = {
+    ...current,
+    enabled: false,
+    hasPassword: false,
+    passwordEnc: null,
+    passwordHint: null,
+  };
+  return demoGetSmtpConfig(accountId);
+}
+
+export function demoGetRuleSteps(ruleId: string): DemoRuleStep[] {
+  const s = getState();
+  if (!s.ruleSteps) s.ruleSteps = {};
+  return (s.ruleSteps[ruleId] || []).map((step) => ({
+    ...step,
+    config: { ...step.config },
+  }));
+}
+
+export function demoSaveRuleSteps(
+  ruleId: string,
+  steps: Array<{
+    order: number;
+    stepType: string;
+    config: Record<string, unknown>;
+  }>
+): DemoRuleStep[] {
+  const s = getState();
+  if (!s.ruleSteps) s.ruleSteps = {};
+  const saved: DemoRuleStep[] = steps.map((step, index) => ({
+    id: `demo_step_${ruleId}_${index}`,
+    ruleId,
+    order: index,
+    stepType: step.stepType,
+    config: { ...step.config },
+  }));
+  s.ruleSteps[ruleId] = saved;
+  return demoGetRuleSteps(ruleId);
 }
 
 export function demoUpdateRule(

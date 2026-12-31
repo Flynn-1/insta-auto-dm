@@ -8,6 +8,7 @@ export interface AuthUser {
 export interface Account {
   id: string;
   igUserId: string;
+  platform?: "INSTAGRAM" | "FACEBOOK";
   username: string;
   name: string | null;
   profilePictureUrl: string | null;

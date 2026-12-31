@@ -437,6 +437,10 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
   }, []);
   const [zoom, setZoom] = useState(0.92);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const zoomRef = useRef(zoom);
+  const panRef = useRef(pan);
+  zoomRef.current = zoom;
+  panRef.current = pan;
   const [portCoords, setPortCoords] = useState<{
     out: Record<string, { x: number; y: number }>;
     in: Record<string, { x: number; y: number }>;
@@ -657,6 +661,77 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
     return () => window.removeEventListener("resize", measurePorts);
   }, [measurePorts]);
 
+  // Non-passive wheel listener for smooth trackpad/mouse pan & cursor-anchored pinch/Ctrl zoom
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+
+    const onWheel = (e: WheelEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest('[data-flow-ui="sidebar"], [data-flow-ui="btn-popover"]')
+      ) {
+        return;
+      }
+
+      const textarea = target?.closest("textarea");
+      if (
+        !(e.ctrlKey || e.metaKey) &&
+        textarea &&
+        textarea.scrollHeight > textarea.clientHeight
+      ) {
+        return;
+      }
+
+      const carousel = target?.closest("[data-flow-carousel]");
+      if (
+        !(e.ctrlKey || e.metaKey) &&
+        carousel &&
+        carousel.scrollWidth > carousel.clientWidth
+      ) {
+        return;
+      }
+
+      e.preventDefault();
+
+      const scale =
+        e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1;
+      const rawDx = e.deltaX * scale;
+      const rawDy = e.deltaY * scale;
+
+      if (e.ctrlKey || e.metaKey) {
+        const prevZoom = zoomRef.current;
+        const prevPan = panRef.current;
+        const factor = Math.exp(-rawDy * 0.0025);
+        const nextZoom = Math.min(1.35, Math.max(0.55, prevZoom * factor));
+        if (nextZoom === prevZoom) return;
+
+        const rect = el.getBoundingClientRect();
+        const cursorX = e.clientX - rect.left;
+        const cursorY = e.clientY - rect.top;
+        const nextPan = {
+          x: cursorX - ((cursorX - prevPan.x) / prevZoom) * nextZoom,
+          y: cursorY - ((cursorY - prevPan.y) / prevZoom) * nextZoom,
+        };
+        zoomRef.current = nextZoom;
+        panRef.current = nextPan;
+        setZoom(nextZoom);
+        setPan(nextPan);
+      } else {
+        const dx = e.shiftKey && rawDx === 0 ? rawDy : rawDx;
+        const dy = e.shiftKey && rawDx === 0 ? 0 : rawDy;
+        setPan((p) => {
+          const next = { x: p.x - dx, y: p.y - dy };
+          panRef.current = next;
+          return next;
+        });
+      }
+    };
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
   const toStageCoords = (clientX: number, clientY: number) => {
     const stage = stageRef.current;
     if (!stage) return { x: 0, y: 0 };
@@ -695,6 +770,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
     const target = e.target as HTMLElement;
     if (
       target.closest("[data-port-out]") ||
+      target.closest("[data-flow-carousel]") ||
       target.closest("input, textarea, button")
     ) {
       return;
@@ -1086,12 +1162,12 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100dvh-56px)] flex-1 bg-[#0f0f0f]">
+    <div className="relative isolate flex h-full min-h-0 flex-1 overflow-hidden bg-[#0f0f0f]">
       {/* LEFT-RAIL INSPECTOR DRAWER (slide-over overlay on mobile/iPad portrait, docked rail on lg+) */}
       {sidebarOpen && selectedNode && selectedNode.kind !== "note" && (
         <aside
           data-flow-ui="sidebar"
-          className="absolute inset-x-2.5 bottom-16 top-2.5 z-30 flex max-w-[360px] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#161618] text-white shadow-2xl sm:left-3 sm:right-auto sm:w-[320px] lg:relative lg:inset-auto lg:z-20 lg:w-[308px] lg:max-w-none lg:shrink-0 lg:overflow-visible lg:rounded-none lg:border-y-0 lg:border-l-0 lg:border-r lg:border-white/12 lg:shadow-none"
+          className="absolute inset-x-2.5 bottom-16 top-2.5 z-30 flex max-w-[360px] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#161618] text-white shadow-2xl sm:left-3 sm:right-auto sm:w-[320px] lg:relative lg:inset-auto lg:z-20 lg:h-full lg:max-h-full lg:min-h-0 lg:w-[308px] lg:max-w-none lg:shrink-0 lg:overflow-visible lg:rounded-none lg:border-y-0 lg:border-l-0 lg:border-r lg:border-white/12 lg:shadow-none"
         >
           <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/12 bg-[#0f0f0f] px-3.5">
             <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -1177,7 +1253,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
             </div>
           </div>
 
-          <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 text-xs">
             {/* TRIGGER (Post, Story, Live, DM) */}
             {selectedNode.kind === "trigger" && (
               <div className="space-y-3.5">
@@ -1798,7 +1874,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
           {activeButton && (
             <div
               data-flow-ui="btn-popover"
-              className="absolute left-[316px] top-14 z-30 w-[264px] rounded-xl border border-white/15 bg-[#1a1a1c] p-4 text-white shadow-[0_24px_56px_rgba(0,0,0,0.75)]"
+              className="absolute inset-x-3 top-14 z-30 rounded-xl border border-white/15 bg-[#1a1a1c] p-4 text-white shadow-[0_24px_56px_rgba(0,0,0,0.75)] lg:inset-x-auto lg:left-[316px] lg:w-[264px]"
             >
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="text-sm font-bold">Edit Button</h3>
@@ -1914,7 +1990,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
         onPointerDown={handleCanvasPointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        className="bg-blueprint-grid-dark relative min-h-[600px] flex-1 cursor-grab overflow-hidden bg-[#0f0f0f] active:cursor-grabbing"
+        className="bg-blueprint-grid-dark relative h-full min-h-0 flex-1 touch-none overscroll-none select-none cursor-grab overflow-hidden bg-[#0f0f0f] active:cursor-grabbing"
       >
         {!sidebarOpen && selectedNode && selectedNode.kind !== "note" && (
           <button
@@ -1931,29 +2007,31 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
         {/* Top-center floating helper pill (with 1-click Disconnect button when wire is selected) */}
         <div
           data-flow-ui="helper-pill"
-          className="absolute left-1/2 top-3.5 z-20 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/15 bg-[#18181b]/95 px-4 py-1.5 font-mono text-[11px] font-medium text-[#fff100] shadow-lg"
+          className="absolute left-1/2 top-3.5 z-20 flex max-w-[calc(100%-9rem)] -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/15 bg-[#18181b]/95 px-3.5 py-1.5 font-mono text-[11px] font-medium text-[#fff100] shadow-lg sm:px-4"
         >
           {wireDraft ? (
-            <span>Release on a step to connect · Drop on canvas to unplug</span>
+            <span className="min-w-0 truncate">
+              Release on a step to connect · Drop on canvas to unplug
+            </span>
           ) : selectedEdgeId ? (
             <>
-              <span>Wire selected</span>
+              <span className="min-w-0 truncate">Wire selected</span>
               <button
                 type="button"
                 onClick={() => disconnectEdge(selectedEdgeId)}
-                className="inline-flex items-center gap-1 rounded-full bg-[#ef4444] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white transition hover:bg-[#dc2626]"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#ef4444] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white transition hover:bg-[#dc2626]"
               >
                 <Unlink className="h-3 w-3" aria-hidden="true" />
                 Disconnect
               </button>
             </>
           ) : selectedNode && selectedNode.kind !== "note" ? (
-            <span className="pointer-events-none">
-              Click wire to disconnect · Drag ● dots to rewire
+            <span className="pointer-events-none min-w-0 truncate">
+              Scroll to pan · Ctrl+scroll to zoom · Click wire to disconnect
             </span>
           ) : (
-            <span className="pointer-events-none">
-              Tap any step to edit · Click any wire to disconnect
+            <span className="pointer-events-none min-w-0 truncate">
+              Tap step to edit · Scroll to pan · Ctrl+scroll to zoom
             </span>
           )}
         </div>
@@ -2108,7 +2186,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                     onChange={(e) =>
                       patchNode(node.id, { text: e.target.value })
                     }
-                    className="no-scrollbar w-full resize-none overflow-hidden bg-transparent pr-4 text-[11px] leading-relaxed text-[#1c1917] focus:outline-none"
+                    className="no-scrollbar w-full touch-pan-y resize-none overflow-hidden bg-transparent pr-4 text-[11px] leading-relaxed text-[#1c1917] focus:outline-none"
                   />
                 </div>
               );
@@ -2350,28 +2428,62 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                   </div>
 
                   {isMainCarousel ? (
-                    <div className="mt-2.5 overflow-hidden rounded-xl bg-white">
-                      {validCards[0].imageUrl ? (
-                        <img
-                          src={validCards[0].imageUrl}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                          draggable={false}
-                          className="h-24 w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-20 items-center justify-center bg-[#f4f4f5] text-[#a1a1aa]">
-                          <ImageIcon className="h-5 w-5" />
-                        </div>
-                      )}
-                      <div className="p-2.5">
-                        <p className="truncate text-[11px] font-semibold">
-                          {validCards[0].title}
-                        </p>
-                        <p className="line-clamp-2 text-[10px] text-[#71717a]">
-                          {validCards[0].subtitle}
-                        </p>
+                    <div className="mt-2.5 space-y-1.5 overflow-hidden">
+                      <div className="flex items-center justify-between px-0.5">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#52525b]">
+                          <Layers className="h-3 w-3" aria-hidden="true" />
+                          Carousel
+                        </span>
+                        <span className="rounded-full bg-[#18181b]/10 px-2 py-0.5 font-mono text-[9px] font-bold text-[#3f3f46]">
+                          {validCards.length}{" "}
+                          {validCards.length === 1 ? "card" : "cards"}
+                        </span>
+                      </div>
+                      <div
+                        data-flow-carousel
+                        className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain touch-pan-x pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      >
+                        {validCards.map((card, i) => (
+                          <div
+                            key={i}
+                            className={`shrink-0 snap-start overflow-hidden rounded-xl border border-black/5 bg-white shadow-sm ${
+                              validCards.length > 1 ? "w-[196px]" : "w-full"
+                            }`}
+                          >
+                            {card.imageUrl ? (
+                              <img
+                                src={card.imageUrl}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                draggable={false}
+                                className="h-20 w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-20 flex-col items-center justify-center gap-1 bg-gradient-to-br from-[#18181b] via-[#27272a] to-[#3f3f46] text-white/75">
+                                <ImageIcon className="h-4 w-4 text-[#fff100]" aria-hidden="true" />
+                                <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-white/70">
+                                  Card #{i + 1}
+                                </span>
+                              </div>
+                            )}
+                            <div className="p-2">
+                              <p className="truncate text-[11px] font-semibold text-[#18181b]">
+                                {card.title}
+                              </p>
+                              {card.subtitle && (
+                                <p className="mt-0.5 line-clamp-1 text-[10px] text-[#71717a]">
+                                  {card.subtitle}
+                                </p>
+                              )}
+                              {card.buttonTitle && (
+                                <div className="mt-1.5 truncate rounded-md border border-[#e4e4e7] bg-[#fafafa] px-2 py-1 text-center text-[10px] font-semibold text-[#1d4ed8]">
+                                  {card.buttonTitle}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   ) : (
@@ -2427,42 +2539,13 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                     />
                   </div>
                 </div>
-
-                {isMainCarousel &&
-                  validCards.slice(1, 3).map((card, i) => (
-                    <div
-                      key={i}
-                      className="mt-10 w-[172px] shrink-0 overflow-hidden rounded-2xl bg-white text-[#18181b] shadow-lg"
-                    >
-                      {card.imageUrl ? (
-                        <img
-                          src={card.imageUrl}
-                          alt=""
-                          draggable={false}
-                          className="h-24 w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-20 items-center justify-center bg-[#f4f4f5] text-[#a1a1aa]">
-                          <ImageIcon className="h-5 w-5" />
-                        </div>
-                      )}
-                      <div className="p-2.5">
-                        <p className="truncate text-[11px] font-semibold">
-                          {card.title}
-                        </p>
-                        <p className="line-clamp-2 text-[10px] text-[#71717a]">
-                          {card.subtitle}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
               </div>
             );
           })}
         </div>
 
         {/* TOP-RIGHT: Electric Yellow Circular "+" Add Step FAB */}
-        <div data-flow-ui="fab" className="absolute right-5 top-5 z-20">
+        <div data-flow-ui="fab" className="absolute right-4 top-4 z-20">
           <button
             type="button"
             onClick={() => setShowAddMenu((v) => !v)}

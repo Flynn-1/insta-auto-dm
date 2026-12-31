@@ -1,6 +1,12 @@
 import { prisma } from "./prisma";
 import { decryptToken } from "./crypto";
-import { sendInstagramDm } from "./instagram";
+import { sendSocialCarousel, sendSocialDm } from "./social";
+import {
+  interpolateMessage,
+  pickDmVariant,
+  resolveTrackedUrls,
+} from "./automation";
+import { startFlowExecution } from "./flows";
 import {
   demoQueryContacts,
   demoUpdateContact,
@@ -9,7 +15,12 @@ import {
   parseCustomFieldsJson,
   parseTagsJson,
 } from "./contacts";
-import { demoGetLogs, demoListAccounts } from "./demoStore";
+import {
+  demoGetLogs,
+  demoGetRuleSteps,
+  demoListAccounts,
+  demoListRules,
+} from "./demoStore";
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
@@ -52,8 +63,12 @@ interface DemoExtraMsg {
   id: string;
   accountId: string;
   recipientId: string;
-  direction: "INBOUND" | "AGENT";
+  direction: "INBOUND" | "AGENT" | "BOT";
   text: string;
+  buttonTitle?: string | null;
+  buttonUrl?: string | null;
+  triggerType?: string;
+  ruleName?: string | null;
   createdAt: string;
 }
 
@@ -236,7 +251,12 @@ export function listDemoInboxThreads(accountId?: string | null): InboxThread[] {
           id: m.id,
           direction: m.direction,
           text: m.text,
-          triggerType: m.direction === "INBOUND" ? "DM" : "MANUAL_REPLY",
+          buttonTitle: m.buttonTitle,
+          buttonUrl: m.buttonUrl,
+          triggerType:
+            m.triggerType ||
+            (m.direction === "INBOUND" ? "DM" : "MANUAL_REPLY"),
+          ruleName: m.ruleName,
           createdAt: m.createdAt,
         }));
 
@@ -422,7 +442,7 @@ export async function sendManualInboxReply(opts: {
   }
 
   const accessToken = decryptToken(contact.account.accessTokenEnc);
-  await sendInstagramDm({
+  await sendSocialDm(contact.account, {
     accessToken,
     recipientId: contact.igUserId,
     message: trimmed,
@@ -524,6 +544,232 @@ export async function updateInboxThreadState(opts: {
   });
 
   return { ok: true };
+}
+
+export async function triggerAutomationForContact(opts: {
+  isDemo: boolean;
+  userId: string;
+  contactId: string;
+  ruleId: string;
+}): Promise<{
+  ok: boolean;
+  ruleName?: string;
+  message?: string;
+  flowStarted?: boolean;
+  error?: string;
+}> {
+  if (opts.isDemo) {
+    const { contacts } = demoQueryContacts({});
+    const target = contacts.find((c) => c.id === opts.contactId);
+    if (!target) return { ok: false, error: "Contact not found." };
+
+    const rule = demoListRules().find(
+      (r) => r.id === opts.ruleId && r.accountId === target.accountId
+    );
+    if (!rule) {
+      return { ok: false, error: "Automation rule not found for this account." };
+    }
+
+    if (!isWithin24HourWindow(target.lastInteractionAt)) {
+      return {
+        ok: false,
+        error:
+          "Meta's 24-hour messaging window has closed. Wait for this person to comment, reply to a Story, or DM you again.",
+      };
+    }
+
+    demoUpdateContact(target.id, {
+      customFields: {
+        ...target.customFields,
+        _botPausedUntil: null,
+        _inboxUnread: false,
+        _inboxResolved: false,
+      },
+    });
+
+    const personalized = interpolateMessage(
+      pickDmVariant(rule.dmMessage),
+      target.username
+    );
+    const now = Date.now();
+    const extras = getDemoExtraMessages();
+    extras.push({
+      id: `demo_auto_${now}`,
+      accountId: target.accountId,
+      recipientId: target.igUserId,
+      direction: "BOT",
+      text: personalized,
+      buttonTitle: rule.buttonTitle,
+      buttonUrl: rule.buttonUrl,
+      triggerType: "MANUAL_AUTOMATION",
+      ruleName: rule.name,
+      createdAt: new Date(now).toISOString(),
+    });
+
+    const steps = demoGetRuleSteps(rule.id);
+    if (steps.length > 0 && steps[0].stepType === "WAIT_FOR_INPUT") {
+      const rawPrompt =
+        typeof steps[0].config?.prompt === "string"
+          ? steps[0].config.prompt.trim()
+          : "";
+      if (rawPrompt) {
+        extras.push({
+          id: `demo_auto_step_${now}`,
+          accountId: target.accountId,
+          recipientId: target.igUserId,
+          direction: "BOT",
+          text: interpolateMessage(rawPrompt, target.username),
+          triggerType: "MANUAL_AUTOMATION",
+          ruleName: rule.name,
+          createdAt: new Date(now + 500).toISOString(),
+        });
+      }
+    }
+
+    return {
+      ok: true,
+      ruleName: rule.name,
+      message: personalized,
+      flowStarted: steps.length > 0,
+    };
+  }
+
+  const contact = await prisma.contact.findFirst({
+    where: {
+      id: opts.contactId,
+      account: { userId: opts.userId },
+    },
+    include: { account: true },
+  });
+  if (!contact) return { ok: false, error: "Contact not found." };
+
+  const rule = await prisma.automationRule.findFirst({
+    where: {
+      id: opts.ruleId,
+      accountId: contact.accountId,
+      account: { userId: opts.userId },
+    },
+  });
+  if (!rule) {
+    return { ok: false, error: "Automation rule not found for this account." };
+  }
+
+  if (!isWithin24HourWindow(contact.lastInteractionAt)) {
+    return {
+      ok: false,
+      error:
+        "Meta's 24-hour messaging window has closed. Wait for this person to comment, reply to a Story, or DM you again.",
+    };
+  }
+
+  const existingFields = parseCustomFieldsJson(contact.customFieldsJson);
+  await prisma.contact.update({
+    where: { id: contact.id },
+    data: {
+      customFieldsJson: JSON.stringify({
+        ...existingFields,
+        _botPausedUntil: null,
+        _inboxUnread: false,
+        _inboxResolved: false,
+      }),
+    },
+  });
+
+  const trackedUrls = await resolveTrackedUrls(rule, contact.igUserId);
+  const personalized = interpolateMessage(
+    pickDmVariant(rule.dmMessage),
+    contact.username
+  );
+  const accessToken = decryptToken(contact.account.accessTokenEnc);
+
+  let sentCarousel = false;
+  if (rule.carouselJson) {
+    try {
+      const cards = JSON.parse(rule.carouselJson) as Array<{
+        title?: string;
+        subtitle?: string;
+        imageUrl?: string;
+        buttonTitle?: string;
+        buttonUrl?: string;
+      }>;
+      const validCards = cards.filter((c) => c.title?.trim());
+      if (validCards.length > 0) {
+        await sendSocialCarousel(contact.account, {
+          accessToken,
+          recipientId: contact.igUserId,
+          elements: validCards.slice(0, 3).map((c) => ({
+            title: c.title!.trim(),
+            subtitle: c.subtitle?.trim() || undefined,
+            imageUrl: c.imageUrl?.trim() || undefined,
+            buttons:
+              c.buttonTitle?.trim() && c.buttonUrl?.trim()
+                ? [{ title: c.buttonTitle.trim(), url: c.buttonUrl.trim() }]
+                : undefined,
+          })),
+        });
+        sentCarousel = true;
+      }
+    } catch (carouselErr) {
+      console.warn("Manual automation carousel fallback:", carouselErr);
+    }
+  }
+
+  if (!sentCarousel) {
+    await sendSocialDm(contact.account, {
+      accessToken,
+      recipientId: contact.igUserId,
+      message: personalized,
+      buttonTitle: rule.buttonTitle,
+      buttonUrl: trackedUrls.buttonUrl,
+      button2Title: rule.button2Title,
+      button2Url: trackedUrls.button2Url,
+    });
+  }
+
+  await prisma.dmJob.create({
+    data: {
+      accountId: contact.accountId,
+      ruleId: rule.id,
+      eventKey: `manual_auto:${contact.id}:${rule.id}:${Date.now()}`,
+      triggerType: "MANUAL_AUTOMATION",
+      recipientId: contact.igUserId,
+      recipientUsername: contact.username,
+      dmMessage: personalized,
+      buttonTitle: rule.buttonTitle,
+      buttonUrl: trackedUrls.buttonUrl,
+      button2Title: rule.button2Title,
+      button2Url: trackedUrls.button2Url,
+      carouselJson: rule.carouselJson,
+      status: "SENT",
+      attempts: 1,
+      sentAt: new Date(),
+    },
+  });
+
+  await prisma.automationRule.update({
+    where: { id: rule.id },
+    data: { triggerCount: { increment: 1 } },
+  });
+
+  let flowStarted = false;
+  try {
+    const flowRes = await startFlowExecution({
+      account: contact.account,
+      rule,
+      recipientId: contact.igUserId,
+      recipientUsername: contact.username,
+    });
+    flowStarted = flowRes.started;
+  } catch (flowErr) {
+    console.warn("Manual automation flow start warning:", flowErr);
+  }
+
+  return {
+    ok: true,
+    ruleName: rule.name,
+    message: personalized,
+    flowStarted,
+  };
 }
 
 export async function isContactBotPaused(

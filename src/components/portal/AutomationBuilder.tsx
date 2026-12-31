@@ -379,9 +379,14 @@ export default function AutomationBuilder({
     );
   };
 
+  const isFacebook = selectedAccount?.platform === "FACEBOOK";
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onSave(form, normalizeStepsForSave(steps));
+    await onSave(
+      isFacebook ? { ...form, requireFollow: false } : form,
+      normalizeStepsForSave(steps)
+    );
   };
 
   const replyLines = form.publicReplyText
@@ -406,9 +411,25 @@ export default function AutomationBuilder({
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to automations
         </button>
-        <span className="rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1D4ED8]">
-          {editingRuleId ? "Editing rule" : "New automation"}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedAccount && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-ink hairline-border">
+              <span
+                className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                  isFacebook
+                    ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                    : "bg-[#FCE7F3] text-[#9D174D]"
+                }`}
+              >
+                {isFacebook ? "FB" : "IG"}
+              </span>
+              @{selectedAccount.username}
+            </span>
+          )}
+          <span className="rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1D4ED8]">
+            {editingRuleId ? "Editing rule" : "New automation"}
+          </span>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
@@ -784,12 +805,17 @@ export default function AutomationBuilder({
 
           {/* Optional Follow Gate */}
           <div className="rounded-xl bg-sidebar p-4">
-            <label className="flex min-h-[32px] cursor-pointer items-start gap-2.5 text-sm font-medium text-ink">
+            <label
+              className={`flex min-h-[32px] items-start gap-2.5 text-sm font-medium text-ink ${
+                isFacebook ? "cursor-not-allowed opacity-65" : "cursor-pointer"
+              }`}
+            >
               <input
                 type="checkbox"
-                checked={form.requireFollow}
+                disabled={isFacebook}
+                checked={isFacebook ? false : form.requireFollow}
                 onChange={(e) => update("requireFollow", e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#111827]"
+                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#111827] disabled:cursor-not-allowed"
               />
               <span>
                 <span className="inline-flex items-center gap-1.5">
@@ -800,16 +826,17 @@ export default function AutomationBuilder({
                   Require follow before sending DM (Follow Gate)
                 </span>
                 <span className="mt-0.5 block text-xs font-normal text-muted">
-                  Asks users to follow first and verifies via Meta API before
-                  unlocking your links.
+                  {isFacebook
+                    ? "Follow-Gate is only supported on Instagram"
+                    : "Asks users to follow first and verifies via Meta API before unlocking your links."}
                 </span>
               </span>
             </label>
 
             <div
-              aria-hidden={!form.requireFollow}
+              aria-hidden={isFacebook || !form.requireFollow}
               className={`grid transition-[grid-template-rows,opacity,margin] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                form.requireFollow
+                !isFacebook && form.requireFollow
                   ? "mt-4 grid-rows-[1fr] opacity-100"
                   : "pointer-events-none mt-0 grid-rows-[0fr] opacity-0"
               }`}

@@ -31,6 +31,7 @@ import {
   Tag,
   User,
   X,
+  Zap,
 } from "lucide-react";
 import JellySelect from "@/components/ui/JellySelect";
 import JellySwitch from "@/components/ui/JellySwitch";
@@ -41,7 +42,7 @@ import {
   peekCachedJson,
 } from "@/lib/clientCache";
 import type { InboxThread } from "@/lib/inbox";
-import type { IgAccount } from "./types";
+import type { AutomationRuleItem, IgAccount } from "./types";
 
 type ThreadFilter = "OPEN" | "ACTIVE_24H" | "UNREAD" | "RESOLVED";
 
@@ -97,6 +98,11 @@ export default function InboxView() {
       peekCachedJson<{ accounts?: IgAccount[] }>("/api/accounts")?.accounts ||
       []
   );
+  const [rules, setRules] = useState<AutomationRuleItem[]>(
+    () =>
+      peekCachedJson<{ rules?: AutomationRuleItem[] }>("/api/rules")?.rules ||
+      []
+  );
   const [accountFilter, setAccountFilter] = useState("");
   const [threads, setThreads] = useState<InboxThread[]>(
     () =>
@@ -120,8 +126,13 @@ export default function InboxView() {
   const [tagDraft, setTagDraft] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [autoPopoverOpen, setAutoPopoverOpen] = useState(false);
+  const [autoSearch, setAutoSearch] = useState("");
+  const [triggeringRuleId, setTriggeringRuleId] = useState<string | null>(null);
+  const [autoBanner, setAutoBanner] = useState<string | null>(null);
 
   const feedEndRef = useRef<HTMLDivElement>(null);
+  const autoPopoverRef = useRef<HTMLDivElement>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -136,11 +147,13 @@ export default function InboxView() {
       if (bust) invalidateCachedJson("/api/inbox");
       setLoading(true);
       try {
-        const [accData, inboxData] = await Promise.all([
+        const [accData, inboxData, rulesData] = await Promise.all([
           fetchCachedJson<{ accounts?: IgAccount[] }>("/api/accounts"),
           fetchCachedJson<{ threads?: InboxThread[] }>(url, bust ? 0 : 8_000),
+          fetchCachedJson<{ rules?: AutomationRuleItem[] }>("/api/rules"),
         ]);
         if (accData?.accounts) setAccounts(accData.accounts);
+        if (rulesData?.rules) setRules(rulesData.rules);
         if (inboxData?.threads) {
           setThreads(inboxData.threads);
           setSelectedId((prev) => {
@@ -189,7 +202,84 @@ export default function InboxView() {
   useEffect(() => {
     setNoteDraft(activeThread?.note || "");
     setErrorMsg(null);
+    setAutoBanner(null);
+    setAutoPopoverOpen(false);
   }, [activeThread?.contactId, activeThread?.note]);
+
+  useEffect(() => {
+    if (!autoPopoverOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        autoPopoverRef.current &&
+        !autoPopoverRef.current.contains(e.target as Node)
+      ) {
+        setAutoPopoverOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAutoPopoverOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [autoPopoverOpen]);
+
+  const accountRules = useMemo(() => {
+    if (!activeThread) return [];
+    const q = autoSearch.trim().toLowerCase();
+    return rules.filter((r) => {
+      if (r.accountId !== activeThread.accountId) return false;
+      if (!q) return true;
+      return (
+        r.name.toLowerCase().includes(q) ||
+        r.keywords.toLowerCase().includes(q) ||
+        r.triggerType.toLowerCase().includes(q)
+      );
+    });
+  }, [rules, activeThread, autoSearch]);
+
+  const handleTriggerAutomation = async (rule: AutomationRuleItem) => {
+    if (!activeThread || triggeringRuleId) return;
+    setTriggeringRuleId(rule.id);
+    setErrorMsg(null);
+    setAutoBanner(null);
+    try {
+      const res = await fetch("/api/inbox/trigger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contactId: activeThread.contactId,
+          ruleId: rule.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(
+          typeof data?.error === "string"
+            ? data.error
+            : "Could not send automation."
+        );
+        return;
+      }
+      const sentName =
+        typeof data?.ruleName === "string" ? data.ruleName : rule.name;
+      setAutoPopoverOpen(false);
+      setAutoSearch("");
+      setAutoBanner(`Sent automation: ${sentName}`);
+      invalidateCachedJson("/api/logs");
+      invalidateCachedJson("/api/contacts");
+      await loadInbox(true);
+    } catch {
+      setErrorMsg("Network error while sending automation.");
+    } finally {
+      setTriggeringRuleId(null);
+    }
+  };
 
   useEffect(() => {
     feedEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -672,7 +762,7 @@ export default function InboxView() {
             </div>
 
             {/* Bottom Live Composer or 24h Window Closed Banner */}
-            <footer className="shrink-0 border-t border-[var(--lg-glass-border)] bg-white p-3.5 sm:p-4">
+            <footer className="relative shrink-0 border-t border-[var(--lg-glass-border)] bg-white p-3.5 sm:p-4">
               {errorMsg && (
                 <p
                   role="alert"
@@ -682,72 +772,201 @@ export default function InboxView() {
                 </p>
               )}
 
+              {autoBanner && (
+                <div
+                  role="status"
+                  className="mb-2.5 flex items-center justify-between gap-2 rounded-xl bg-[#dcfce7] px-3 py-2 text-xs font-semibold text-[#15803d]"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {autoBanner}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAutoBanner(null)}
+                    aria-label="Dismiss confirmation"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d]"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
               {activeThread.within24h ? (
                 <form onSubmit={handleSendReply} className="space-y-2.5">
-                  {/* AI Draft Assist + Saved Quick Replies */}
-                  <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                    <button
-                      type="button"
-                      disabled={draftingAi}
-                      onClick={async () => {
-                        if (!activeThread || draftingAi) return;
-                        setDraftingAi(true);
-                        setErrorMsg(null);
-                        try {
-                          const res = await fetch("/api/ai-agent/test", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              accountId: activeThread.accountId,
-                              contactId: activeThread.contactId,
-                              mode: "DRAFT",
-                              prompt: replyText.trim(),
-                            }),
-                          });
-                          const data = await res.json().catch(() => ({}));
-                          if (!res.ok) {
-                            setErrorMsg(
-                              data?.error ||
-                                "Add your API key in Settings -> AI Agent to use AI Draft."
-                            );
-                            return;
-                          }
-                          if (data?.reply) {
-                            setReplyText(data.reply);
-                            showToast(
-                              data.demoSimulated
-                                ? "Demo AI draft inserted — add your BYOK key in Settings for live models."
-                                : "AI draft ready — review and click Send DM."
-                            );
-                          }
-                        } catch {
-                          setErrorMsg("Could not generate AI draft.");
-                        } finally {
-                          setDraftingAi(false);
-                        }
-                      }}
-                      className="lg-jelly-btn inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full bg-[#0f0f0f] px-3 py-1 font-mono text-[10px] font-bold uppercase text-white transition-colors hover:bg-[#fa0cf7] hover:text-[#0f0f0f] disabled:opacity-50"
-                    >
-                      {draftingAi ? (
-                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <Sparkles className="h-3 w-3 text-[#fff100]" aria-hidden="true" />
-                      )}
-                      <span>{draftingAi ? "Drafting..." : "AI Draft"}</span>
-                    </button>
-                    <span className="inline-flex shrink-0 items-center gap-1 pl-1 font-mono text-[10px] font-bold uppercase text-[#525252]">
-                      Quick:
-                    </span>
-                    {QUICK_REPLIES.map((qr) => (
+                  {/* Send Automation + AI Draft Assist + Saved Quick Replies */}
+                  <div className="flex items-center gap-1.5">
+                    <div ref={autoPopoverRef} className="relative shrink-0">
                       <button
-                        key={qr}
                         type="button"
-                        onClick={() => setReplyText(qr)}
-                        className="shrink-0 rounded-full border border-[#0f0f0f]/12 bg-[#f5f5f5] px-3 py-1 text-[11px] font-medium text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100]"
+                        aria-haspopup="dialog"
+                        aria-expanded={autoPopoverOpen}
+                        onClick={() => setAutoPopoverOpen((v) => !v)}
+                        className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full bg-[#fff100] px-3.5 py-1 font-mono text-[10px] font-bold uppercase text-[#0f0f0f] transition-colors hover:bg-[#0f0f0f] hover:text-[#fff100] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f0f0f]"
                       >
-                        {qr}
+                        <Zap className="h-3 w-3" aria-hidden="true" />
+                        <span>Send Automation</span>
                       </button>
-                    ))}
+
+                      {autoPopoverOpen && (
+                        <div
+                          role="dialog"
+                          aria-label="Send an automation to this contact"
+                          className="jelly-menu-panel absolute bottom-[calc(100%+8px)] left-0 z-30 w-[min(340px,calc(100vw-2rem))] rounded-2xl border border-[#0f0f0f]/15 bg-white p-3 shadow-[0_18px_44px_rgba(15,15,15,0.18)]"
+                        >
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#0f0f0f]">
+                              Send Automation
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setAutoPopoverOpen(false)}
+                              aria-label="Close automation picker"
+                              className="flex h-11 w-11 items-center justify-center rounded-full text-[#525252] hover:bg-[#f5f5f5] hover:text-[#0f0f0f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f0f0f]"
+                            >
+                              <X className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+
+                          <div className="relative mb-2">
+                            <Search
+                              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#525252]"
+                              aria-hidden="true"
+                            />
+                            <input
+                              type="search"
+                              value={autoSearch}
+                              onChange={(e) => setAutoSearch(e.target.value)}
+                              placeholder="Search automations or keywords..."
+                              aria-label="Filter automations"
+                              autoFocus
+                              className="h-11 w-full rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] pl-8 pr-3 text-xs text-[#0f0f0f] placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0f0f0f]"
+                            />
+                          </div>
+
+                          <div className="no-scrollbar max-h-60 space-y-1.5 overflow-y-auto pr-0.5">
+                            {accountRules.length === 0 ? (
+                              <p className="py-5 text-center text-xs text-[#525252]">
+                                No matching automations for @
+                                {activeThread.accountUsername}.
+                              </p>
+                            ) : (
+                              accountRules.map((rule) => {
+                                const isSending = triggeringRuleId === rule.id;
+                                return (
+                                  <div
+                                    key={rule.id}
+                                    className="flex items-center justify-between gap-2 rounded-xl border border-[#0f0f0f]/10 bg-[#fafafa] px-3 py-2"
+                                  >
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-xs font-bold text-[#0f0f0f]">
+                                        {rule.name}
+                                      </p>
+                                      <div className="mt-0.5 flex items-center gap-1.5">
+                                        <span className="rounded bg-[#0f0f0f]/8 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#404040]">
+                                          {rule.triggerType.replace("_", " ")}
+                                        </span>
+                                        {rule.keywords && (
+                                          <span className="truncate font-mono text-[10px] text-[#525252]">
+                                            {rule.keywords}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(triggeringRuleId)}
+                                      onClick={() =>
+                                        void handleTriggerAutomation(rule)
+                                      }
+                                      className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full bg-[#0f0f0f] px-3.5 font-mono text-[10px] font-bold uppercase text-white transition-colors hover:bg-[#fff100] hover:text-[#0f0f0f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f0f0f] disabled:opacity-50"
+                                    >
+                                      {isSending ? (
+                                        <Loader2
+                                          className="h-3 w-3 animate-spin"
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <Send
+                                          className="h-3 w-3"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      <span>{isSending ? "..." : "Send"}</span>
+                                    </button>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
+                      <button
+                        type="button"
+                        disabled={draftingAi}
+                        onClick={async () => {
+                          if (!activeThread || draftingAi) return;
+                          setDraftingAi(true);
+                          setErrorMsg(null);
+                          try {
+                            const res = await fetch("/api/ai-agent/test", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                accountId: activeThread.accountId,
+                                contactId: activeThread.contactId,
+                                mode: "DRAFT",
+                                prompt: replyText.trim(),
+                              }),
+                            });
+                            const data = await res.json().catch(() => ({}));
+                            if (!res.ok) {
+                              setErrorMsg(
+                                data?.error ||
+                                  "Add your API key in Settings -> AI Agent to use AI Draft."
+                              );
+                              return;
+                            }
+                            if (data?.reply) {
+                              setReplyText(data.reply);
+                              showToast(
+                                data.demoSimulated
+                                  ? "Demo AI draft inserted — add your BYOK key in Settings for live models."
+                                  : "AI draft ready — review and click Send DM."
+                              );
+                            }
+                          } catch {
+                            setErrorMsg("Could not generate AI draft.");
+                          } finally {
+                            setDraftingAi(false);
+                          }
+                        }}
+                        className="lg-jelly-btn inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full bg-[#0f0f0f] px-3 py-1 font-mono text-[10px] font-bold uppercase text-white transition-colors hover:bg-[#fa0cf7] hover:text-[#0f0f0f] disabled:opacity-50"
+                      >
+                        {draftingAi ? (
+                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Sparkles className="h-3 w-3 text-[#fff100]" aria-hidden="true" />
+                        )}
+                        <span>{draftingAi ? "Drafting..." : "AI Draft"}</span>
+                      </button>
+                      <span className="inline-flex shrink-0 items-center gap-1 pl-1 font-mono text-[10px] font-bold uppercase text-[#525252]">
+                        Quick:
+                      </span>
+                      {QUICK_REPLIES.map((qr) => (
+                        <button
+                          key={qr}
+                          type="button"
+                          onClick={() => setReplyText(qr)}
+                          className="shrink-0 rounded-full border border-[#0f0f0f]/12 bg-[#f5f5f5] px-3 py-1 text-[11px] font-medium text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100]"
+                        >
+                          {qr}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="flex items-end gap-2">
@@ -804,22 +1023,33 @@ export default function InboxView() {
                   </div>
                 </form>
               ) : (
-                <div className="flex items-start gap-3 rounded-2xl border border-[#0f0f0f]/12 bg-[#f5f5f5] p-3.5 text-xs text-[#404040]">
-                  <Lock
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[#525252]"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p className="font-semibold text-[#0f0f0f]">
-                      Meta&apos;s 24-hour messaging window is currently closed
-                    </p>
-                    <p className="mt-0.5 leading-relaxed">
-                      Instagram only allows manual DMs within 24 hours of a
-                      follower&apos;s last comment, Story reply, or message. As
-                      soon as @{activeThread.username || activeThread.igUserId}{" "}
-                      interacts again, this composer unlocks automatically.
-                    </p>
+                <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#0f0f0f]/12 bg-[#f5f5f5] p-3.5 text-xs text-[#404040]">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <Lock
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#525252]"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p className="font-semibold text-[#0f0f0f]">
+                        Meta&apos;s 24-hour messaging window is currently closed
+                      </p>
+                      <p className="mt-0.5 leading-relaxed">
+                        Instagram only allows manual DMs within 24 hours of a
+                        follower&apos;s last comment, Story reply, or message. As
+                        soon as @{activeThread.username || activeThread.igUserId}{" "}
+                        interacts again, this composer unlocks automatically.
+                      </p>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    disabled
+                    title="Disabled because Meta's 24-hour messaging window is closed for this contact"
+                    className="inline-flex min-h-[44px] shrink-0 cursor-not-allowed items-center gap-1.5 rounded-full border border-[#0f0f0f]/15 bg-white/70 px-3.5 font-mono text-[10px] font-bold uppercase text-[#737373] opacity-70"
+                  >
+                    <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Send Automation</span>
+                  </button>
                 </div>
               )}
             </footer>

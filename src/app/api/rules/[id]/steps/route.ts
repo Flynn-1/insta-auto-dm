@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { isDemoUser } from "@/lib/demoStore";
+import {
+  demoGetRuleSteps,
+  demoSaveRuleSteps,
+  isDemoUser,
+} from "@/lib/demoStore";
 import { automationStepInputSchema } from "@/lib/flows";
 import { maskSecret, SECRET_MASK } from "@/lib/ownership";
 
@@ -32,11 +36,11 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (isDemoUser(user)) {
-    return NextResponse.json({ steps: [] });
-  }
-
   const { id } = await context.params;
+
+  if (isDemoUser(user)) {
+    return NextResponse.json({ steps: demoGetRuleSteps(id) });
+  }
   const rule = await prisma.automationRule.findFirst({
     where: { id, account: { userId: user.id } },
     select: { id: true },
@@ -99,15 +103,8 @@ export async function PUT(
   }));
 
   if (isDemoUser(user)) {
-    return NextResponse.json({
-      steps: normalized.map((step) => ({
-        id: `demo_step_${id}_${step.order}`,
-        ruleId: id,
-        order: step.order,
-        stepType: step.stepType,
-        config: step.config,
-      })),
-    });
+    const savedDemo = demoSaveRuleSteps(id, normalized);
+    return NextResponse.json({ steps: savedDemo });
   }
 
   const rule = await prisma.automationRule.findFirst({

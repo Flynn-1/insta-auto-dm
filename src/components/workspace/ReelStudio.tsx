@@ -14,6 +14,7 @@ import {
   Image as ImageIcon,
   Layers,
   Loader2,
+  Mail,
   MessageCircle,
   Plus,
   Radio,
@@ -24,10 +25,17 @@ import {
   X,
 } from "lucide-react";
 import PhoneSimulator from "./PhoneSimulator";
+import LeadEmailBuilderCard from "./LeadEmailBuilderCard";
 import type { AiFlowStepDraft, FlowCanvasHandle } from "./FlowCanvasView";
 import JellySelect from "@/components/ui/JellySelect";
 import JellySwitch from "@/components/ui/JellySwitch";
 import { invalidateCachedJson } from "@/lib/clientCache";
+import {
+  DEFAULT_STUDIO_LEAD_EMAIL_CONFIG,
+  stepsToStudioLeadEmailConfig,
+  studioLeadEmailConfigToSteps,
+  type StudioLeadEmailConfig,
+} from "@/lib/emailTemplates";
 
 const FlowCanvasView = dynamic(() => import("./FlowCanvasView"), {
   ssr: false,
@@ -163,6 +171,15 @@ export default function ReelStudio() {
     "Hey {username}, just checking in — did you grab the link above?"
   );
   const [aiStep, setAiStep] = useState<AiFlowStepDraft | null>(null);
+  const [aiOpeningMessage, setAiOpeningMessage] = useState<string | null>(null);
+  const [leadEmailConfig, setLeadEmailConfig] = useState<StudioLeadEmailConfig>(
+    DEFAULT_STUDIO_LEAD_EMAIL_CONFIG
+  );
+  const [preservedOtherSteps, setPreservedOtherSteps] = useState<
+    Array<{ stepType: string; config: Record<string, unknown> }>
+  >([]);
+  const [stepsHydrated, setStepsHydrated] = useState(false);
+  const [showFlowLeadModal, setShowFlowLeadModal] = useState(false);
   const [savingRule, setSavingRule] = useState(false);
 
   const showToast = useCallback((msg: string) => {
@@ -294,24 +311,6 @@ export default function ReelStudio() {
       if (target.followUpMessage) setFollowUpMessage(target.followUpMessage);
       setPublicReplyEnabled(Boolean(target.publicReplyEnabled));
       if (target.publicReplyText) setReplyLines(splitReplies(target.publicReplyText));
-      fetch(`/api/rules/${encodeURIComponent(target.id)}/steps`)
-        .then((r) => (r.ok ? r.json() : { steps: [] }))
-        .then((d) => {
-          const foundAi = (d.steps || []).find(
-            (s: { stepType?: string }) => s.stepType === "AI_AGENT"
-          );
-          if (foundAi?.config) {
-            setAiStep({
-              goalPrompt:
-                foundAi.config.goalPrompt ||
-                "Answer follower questions and ask for their email.",
-              collectField: foundAi.config.collectField || "EMAIL",
-              maxTurns: Number(foundAi.config.maxTurns || 3),
-            });
-            setBuilderMode("flow");
-          }
-        })
-        .catch(() => undefined);
       return;
     }
 
@@ -361,6 +360,97 @@ export default function ReelStudio() {
     appliedQueryRef.current = true;
   }, [loading, rules]);
 
+  useEffect(() => {
+    if (!editingRuleId) {
+      setLeadEmailConfig(DEFAULT_STUDIO_LEAD_EMAIL_CONFIG);
+      setPreservedOtherSteps([]);
+      setAiStep(null);
+      setAiOpeningMessage(null);
+      setStepsHydrated(false);
+      return;
+    }
+
+    setStepsHydrated(false);
+    const controller = new AbortController();
+    fetch(`/api/rules/${encodeURIComponent(editingRuleId)}/steps`, {
+      signal: controller.signal,
+    })
+      .then(async (r) => {
+        if (!r.ok) {
+          throw new Error(`Failed to load automation steps (${r.status})`);
+        }
+        return r.json();
+      })
+      .then((data) => {
+        const rawSteps: Array<{
+          stepType: string;
+          config?: Record<string, unknown>;
+        }> = Array.isArray(data?.steps) ? data.steps : [];
+
+        setLeadEmailConfig(stepsToStudioLeadEmailConfig(rawSteps));
+
+        const aiIdx = rawSteps.findIndex((s) => s.stepType === "AI_AGENT");
+        const foundAi = aiIdx >= 0 ? rawSteps[aiIdx] : undefined;
+        const pairedAiMsgIdx =
+          aiIdx >= 0 && rawSteps[aiIdx + 1]?.stepType === "MESSAGE"
+            ? aiIdx + 1
+            : -1;
+
+        setPreservedOtherSteps(
+          rawSteps
+            .filter(
+              (s, idx) =>
+                s.stepType !== "WAIT_FOR_INPUT" &&
+                s.stepType !== "SEND_EMAIL" &&
+                idx !== aiIdx &&
+                idx !== pairedAiMsgIdx
+            )
+            .map((s) => ({
+              stepType: s.stepType,
+              config:
+                s.config && typeof s.config === "object" ? s.config : {},
+            }))
+        );
+
+        if (foundAi?.config) {
+          setAiOpeningMessage(
+            typeof foundAi.config.openingMessage === "string" &&
+              foundAi.config.openingMessage.trim()
+              ? foundAi.config.openingMessage
+              : null
+          );
+          setAiStep({
+            goalPrompt:
+              typeof foundAi.config.goalPrompt === "string" &&
+              foundAi.config.goalPrompt
+                ? foundAi.config.goalPrompt
+                : "Answer follower questions and ask for their email.",
+            collectField:
+              foundAi.config.collectField === "PHONE" ||
+              foundAi.config.collectField === "NONE"
+                ? foundAi.config.collectField
+                : "EMAIL",
+            maxTurns: Number(foundAi.config.maxTurns || 3),
+          });
+          setBuilderMode("flow");
+        } else {
+          setAiStep(null);
+          setAiOpeningMessage(null);
+        }
+
+        setStepsHydrated(true);
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setStepsHydrated(false);
+        setErrorBanner(
+          "Could not load existing Lead & Email steps. Reload before editing steps so existing sequence steps are preserved."
+        );
+      });
+
+    return () => controller.abort();
+  }, [editingRuleId]);
+
   const publicReplyText = replyLines
     .map((l) => l.trim())
     .filter(Boolean)
@@ -408,6 +498,9 @@ export default function ReelStudio() {
       const selectedMedia = media.find((m) => m.id === mediaId);
       const isLive = selectedMedia && getMediaKind(selectedMedia) === "LIVE";
       const validCards = carouselCards.filter((c) => c.title.trim());
+      const activeAcc = accounts.find((a) => a.id === selectedAccountId);
+      const effectiveRequireFollow =
+        activeAcc?.platform === "FACEBOOK" ? false : requireFollow;
 
       const payload = {
         name: name.trim() || "Untitled Automation",
@@ -433,14 +526,14 @@ export default function ReelStudio() {
         publicReplyEnabled:
           triggerType === "COMMENT" && !isLive && publicReplyEnabled,
         publicReplyText: publicReplyText || null,
-        requireFollow,
-        followPromptMessage: requireFollow
+        requireFollow: effectiveRequireFollow,
+        followPromptMessage: effectiveRequireFollow
           ? followPromptMessage.trim() || null
           : null,
-        followButtonLabel: requireFollow
+        followButtonLabel: effectiveRequireFollow
           ? followButtonLabel.trim() || null
           : null,
-        notFollowingMessage: requireFollow
+        notFollowingMessage: effectiveRequireFollow
           ? notFollowingMessage.trim() || null
           : null,
         followUpEnabled,
@@ -478,13 +571,19 @@ export default function ReelStudio() {
 
       const savedRuleId: string | undefined =
         editingRuleId || resJson?.rule?.id || resJson?.id;
-      if (savedRuleId && (aiStep !== null || editingRuleId)) {
-        const nextSteps = aiStep
+      const leadSteps = studioLeadEmailConfigToSteps(leadEmailConfig);
+      const shouldSaveSteps = editingRuleId
+        ? stepsHydrated
+        : leadSteps.length > 0 || aiStep !== null;
+
+      if (savedRuleId && shouldSaveSteps) {
+        const aiSteps = aiStep
           ? [
               {
                 stepType: "AI_AGENT",
                 config: {
                   openingMessage:
+                    aiOpeningMessage ||
                     "Got your message! Quick question before I send the link — how can I help, or what's the best email to send it to?",
                   goalPrompt: aiStep.goalPrompt,
                   collectField: aiStep.collectField,
@@ -507,11 +606,24 @@ export default function ReelStudio() {
               },
             ]
           : [];
-        await fetch(`/api/rules/${encodeURIComponent(savedRuleId)}/steps`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ steps: nextSteps }),
-        }).catch(() => undefined);
+        const stepsPayload = [...leadSteps, ...aiSteps, ...preservedOtherSteps];
+
+        const stepsRes = await fetch(
+          `/api/rules/${encodeURIComponent(savedRuleId)}/steps`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ steps: stepsPayload }),
+          }
+        );
+        if (!stepsRes.ok) {
+          const stepsErr = await stepsRes.json().catch(() => ({}));
+          throw new Error(
+            typeof stepsErr.error === "string"
+              ? `Rule saved, but failed to save Lead & Email steps: ${stepsErr.error}`
+              : "Rule saved, but failed to save Lead & Email steps. Please check your Lead & Email fields and retry."
+          );
+        }
       }
 
       invalidateCachedJson("/api/");
@@ -563,13 +675,30 @@ export default function ReelStudio() {
   };
 
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
+  const isFacebook = selectedAccount?.platform === "FACEBOOK";
   const selectedMedia = media.find((m) => m.id === mediaId);
   const editingRule = editingRuleId
     ? rules.find((r) => r.id === editingRuleId)
     : undefined;
   const sends = editingRule?.triggerCount ?? stats.sentCount;
   const clicks = editingRule?.clicks ?? stats.totalClicks ?? 0;
-  const ctrPercent = sends > 0 ? Math.round((clicks / sends) * 100) : 0;
+  const ctrDenominator = Math.max(editingRule?.triggerCount ?? 0, sends, clicks);
+  const ctrPercent =
+    ctrDenominator > 0
+      ? Math.min(100, Math.round((clicks / ctrDenominator) * 100))
+      : 0;
+
+  useEffect(() => {
+    if (!showFlowPreview && !showFlowLeadModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowFlowPreview(false);
+        setShowFlowLeadModal(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showFlowPreview, showFlowLeadModal]);
 
   const hasButtons =
     messageFormat === "TEXT" && Boolean(buttonTitle.trim() && buttonUrl.trim());
@@ -586,9 +715,15 @@ export default function ReelStudio() {
   });
 
   return (
-    <div className="flex min-h-[100dvh] flex-1 flex-col bg-transparent text-[var(--lg-text-primary)]">
+    <div
+      className={`flex flex-col bg-transparent text-[var(--lg-text-primary)] ${
+        builderMode === "flow"
+          ? "h-[calc(100dvh-152px)] max-h-[calc(100dvh-152px)] shrink-0 overflow-hidden md:h-[100dvh] md:max-h-[100dvh]"
+          : "min-h-[100dvh] flex-1 lg:h-[100dvh] lg:max-h-[100dvh] lg:flex-none lg:shrink-0 lg:overflow-hidden"
+      }`}
+    >
       {/* Liquid Glass Builder Top Bar */}
-      <header className="lg-clear-glass sticky top-0 z-10 flex min-h-[56px] flex-wrap items-center justify-between gap-2.5 border-x-0 border-t-0 px-3 py-2 sm:gap-3 sm:px-4">
+      <header className="lg-clear-glass sticky top-0 z-40 flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-2.5 border-x-0 border-t-0 px-3 py-2 sm:gap-3 sm:px-4">
         {/* Left: Breadcrumb Automations > Editable Title + LIVE/STOPPED badge */}
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-initial">
           <Link
@@ -624,6 +759,17 @@ export default function ReelStudio() {
           >
             {isActive ? "LIVE" : "STOPPED"}
           </span>
+          {selectedAccount && (
+            <span
+              className={`hidden shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase sm:inline-flex ${
+                isFacebook
+                  ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                  : "bg-[#FCE7F3] text-[#9D174D]"
+              }`}
+            >
+              {isFacebook ? "FB" : "IG"}
+            </span>
+          )}
         </div>
 
         {/* Center: Jelly Mode switcher (Quick | Flow) */}
@@ -670,6 +816,21 @@ export default function ReelStudio() {
                 className="lg-jelly-btn inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35 sm:h-9 sm:w-9"
               >
                 <Redo2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowFlowLeadModal(true)}
+                className="lg-jelly-btn inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)] sm:h-9 sm:min-h-0 sm:px-3.5"
+              >
+                <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Lead &amp; Email</span>
+                {(leadEmailConfig.collectLeadEnabled ||
+                  leadEmailConfig.sendEmailEnabled) && (
+                  <span
+                    aria-label="Lead or Email active"
+                    className="h-2 w-2 shrink-0 rounded-full bg-[#15803D]"
+                  />
+                )}
               </button>
               <button
                 type="button"
@@ -737,7 +898,8 @@ export default function ReelStudio() {
 
       {/* FLOW BUILDER MODE */}
       {builderMode === "flow" ? (
-        <FlowCanvasView
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <FlowCanvasView
           triggerType={triggerType}
           setTriggerType={setTriggerType}
           mediaId={mediaId}
@@ -787,15 +949,54 @@ export default function ReelStudio() {
           onHistoryChange={setHistoryState}
           aiStep={aiStep}
           setAiStep={setAiStep}
-        />
+          />
+        </div>
       ) : (
         /* 2-COLUMN QUICK AUTOMATION (ManyChat easy-builder) */
-        <div className="flex min-h-[calc(100dvh-56px)] flex-1 flex-col lg:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row lg:overflow-hidden">
           {/* LEFT SCROLLING CONVERSATIONAL COLUMN */}
           <form
             onSubmit={handleSaveRule}
-            className="no-scrollbar w-full shrink-0 space-y-6 overflow-y-auto border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-4 sm:p-5 lg:max-h-[calc(100dvh-56px)] lg:w-[372px] lg:border-b-0 lg:border-r xl:w-[416px]"
+            className="w-full shrink-0 space-y-5 border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-4 sm:p-5 lg:h-full lg:min-h-0 lg:w-[clamp(340px,31vw,436px)] lg:overflow-y-auto lg:overscroll-contain lg:border-b-0 lg:border-r"
           >
+            {accounts.length > 0 && (
+              <div className="space-y-1.5 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
+                    Channel Account
+                  </span>
+                  {selectedAccount && (
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                        isFacebook
+                          ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                          : "bg-[#FCE7F3] text-[#9D174D]"
+                      }`}
+                    >
+                      {isFacebook ? "FB" : "IG"}
+                    </span>
+                  )}
+                </div>
+                <JellySelect
+                  ariaLabel="Select channel account"
+                  value={selectedAccountId}
+                  onChange={(nextId) => {
+                    setSelectedAccountId(nextId);
+                    setMediaId("ALL");
+                    const nextAcc = accounts.find((a) => a.id === nextId);
+                    if (nextAcc?.platform === "FACEBOOK") {
+                      setRequireFollow(false);
+                    }
+                  }}
+                  triggerClassName="bg-[var(--lg-surface)] text-xs"
+                  options={accounts.map((acc) => ({
+                    value: acc.id,
+                    label: `[${acc.platform === "FACEBOOK" ? "FB" : "IG"}] @${acc.username}`,
+                  }))}
+                />
+              </div>
+            )}
+
             {/* Step 1: When someone... */}
             <section className="space-y-3">
               <h2 className="text-base font-bold tracking-tight">
@@ -1057,7 +1258,8 @@ export default function ReelStudio() {
                 <JellySwitch
                   size="sm"
                   labelPosition="left"
-                  checked={requireFollow}
+                  checked={isFacebook ? false : requireFollow}
+                  disabled={isFacebook}
                   onChange={setRequireFollow}
                   label={
                     <span className="inline-flex items-center gap-1.5">
@@ -1070,7 +1272,11 @@ export default function ReelStudio() {
                   }
                 />
 
-                {requireFollow ? (
+                {isFacebook ? (
+                  <p className="text-[11px] text-[var(--lg-text-muted)]">
+                    Follow-Gate is only supported on Instagram
+                  </p>
+                ) : requireFollow ? (
                   <div className="space-y-2 pt-1">
                     <textarea
                       aria-label="Opening Follow Gate DM"
@@ -1348,6 +1554,13 @@ export default function ReelStudio() {
                 )}
               </div>
 
+              {/* Lead Capture & Automated Email */}
+              <LeadEmailBuilderCard
+                value={leadEmailConfig}
+                onChange={setLeadEmailConfig}
+                accountUsername={selectedAccount?.username}
+              />
+
               {/* Folder organization tucked neatly */}
               <div className="pt-1">
                 <label
@@ -1368,8 +1581,8 @@ export default function ReelStudio() {
           </form>
 
           {/* RIGHT FULL CANVAS: Jelly Insights | Preview switcher */}
-          <div className="flex min-w-0 flex-1 flex-col bg-transparent">
-            <div className="flex items-center justify-between border-b border-[var(--lg-glass-border)] px-4 py-2.5 sm:px-6">
+          <div className="flex min-w-0 flex-1 flex-col bg-transparent lg:h-full lg:min-h-0 lg:overflow-hidden">
+            <div className="flex shrink-0 items-center justify-between border-b border-[var(--lg-glass-border)] bg-[var(--lg-canvas)]/90 px-4 py-2.5 backdrop-blur-sm sm:px-6">
               <JellyTabs<"insights" | "preview">
                 ariaLabel="Canvas view"
                 value={canvasTab}
@@ -1384,7 +1597,7 @@ export default function ReelStudio() {
             </div>
 
             {canvasTab === "insights" ? (
-              <div className="space-y-5 p-6">
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-6">
                 <h2 className="text-base font-bold">Key metrics</h2>
 
                 {sends === 0 && (
@@ -1413,10 +1626,11 @@ export default function ReelStudio() {
                 </div>
               </div>
             ) : (
-              <div className="bg-blueprint-grid flex flex-1 items-center justify-center bg-[#f5f5f5] p-3 sm:p-6 lg:p-8 xl:p-10">
+              <div className="bg-blueprint-grid flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#f5f5f5] px-3 py-4 sm:px-5 sm:py-5 lg:px-6 lg:py-4">
                 <PhoneSimulator
                   username={selectedAccount?.username || "your_account"}
                   triggerType={triggerType}
+                  mediaProductType={selectedMedia?.media_product_type}
                   mediaCaption={
                     selectedMedia?.caption ||
                     (triggerType === "DM"
@@ -1459,53 +1673,112 @@ export default function ReelStudio() {
           aria-modal="true"
           aria-label="Flow Preview"
           onClick={() => setShowFlowPreview(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="lg-glass-sheet relative flex max-h-[92svh] flex-col items-center gap-3 overflow-y-auto rounded-3xl px-5 py-6 text-[var(--lg-text-primary)] sm:px-8"
+            className="lg-glass-sheet relative flex h-[min(94svh,680px)] max-h-[94svh] w-full max-w-[380px] flex-col items-center gap-3 overflow-hidden rounded-3xl px-4 pb-5 pt-3.5 text-[var(--lg-text-primary)] sm:px-6"
           >
-            <button
-              type="button"
-              onClick={() => setShowFlowPreview(false)}
-              aria-label="Close preview"
-              className="lg-jelly-btn absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <PhoneSimulator
-              username={selectedAccount?.username || "your_account"}
-              triggerType={triggerType}
-              mediaCaption={
-                selectedMedia?.caption ||
-                (triggerType === "DM"
-                  ? "Incoming direct messages"
-                  : triggerType === "STORY_REPLY"
-                    ? "Replies to active Stories"
-                    : "All Posts & Reels")
-              }
-              mediaThumbnail={selectedMedia?.thumbnail_url || undefined}
-              matchMode={matchMode}
-              keywords={keywords}
-              dmMessage={dmMessage}
-              buttonTitle={buttonTitle}
-              buttonUrl={buttonUrl}
-              button2Title={button2Title}
-              button2Url={button2Url}
-              messageFormat={messageFormat}
-              carouselCards={carouselCards}
-              requireFollow={requireFollow}
-              followPromptMessage={followPromptMessage}
-              followButtonLabel={followButtonLabel}
-              followUpEnabled={followUpEnabled}
-              followUpDelayHours={followUpDelayHours}
-              followUpMessage={followUpMessage}
-              publicReplyEnabled={publicReplyEnabled}
-              publicReplyText={publicReplyText}
-              ctrPercent={ctrPercent}
-              canSimulateLive={Boolean(selectedAccountId && rules.length > 0)}
-              onSimulateComment={handleSimulateComment}
-            />
+            <div className="flex w-full shrink-0 items-center justify-between gap-4">
+              <span className="font-display text-sm font-semibold text-[var(--lg-text-primary)]">
+                Flow Preview
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowFlowPreview(false)}
+                aria-label="Close preview"
+                className="lg-jelly-btn flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-accent)]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+              <PhoneSimulator
+                username={selectedAccount?.username || "your_account"}
+                triggerType={triggerType}
+                mediaProductType={selectedMedia?.media_product_type}
+                mediaCaption={
+                  selectedMedia?.caption ||
+                  (triggerType === "DM"
+                    ? "Incoming direct messages"
+                    : triggerType === "STORY_REPLY"
+                      ? "Replies to active Stories"
+                      : "All Posts & Reels")
+                }
+                mediaThumbnail={selectedMedia?.thumbnail_url || undefined}
+                matchMode={matchMode}
+                keywords={keywords}
+                dmMessage={dmMessage}
+                buttonTitle={buttonTitle}
+                buttonUrl={buttonUrl}
+                button2Title={button2Title}
+                button2Url={button2Url}
+                messageFormat={messageFormat}
+                carouselCards={carouselCards}
+                requireFollow={requireFollow}
+                followPromptMessage={followPromptMessage}
+                followButtonLabel={followButtonLabel}
+                followUpEnabled={followUpEnabled}
+                followUpDelayHours={followUpDelayHours}
+                followUpMessage={followUpMessage}
+                publicReplyEnabled={publicReplyEnabled}
+                publicReplyText={publicReplyText}
+                ctrPercent={ctrPercent}
+                canSimulateLive={Boolean(selectedAccountId && rules.length > 0)}
+                onSimulateComment={handleSimulateComment}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showFlowLeadModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Lead Capture and Email Builder"
+          onClick={() => setShowFlowLeadModal(false)}
+          className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full max-h-[100dvh] w-full max-w-xl flex-col border-l border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] shadow-2xl"
+          >
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--lg-glass-border)] px-4 py-3 sm:px-5">
+              <div className="flex min-w-0 items-center gap-2">
+                <Mail
+                  className="h-4 w-4 shrink-0 text-[var(--lg-accent-text)]"
+                  aria-hidden="true"
+                />
+                <span className="truncate font-display text-sm font-semibold">
+                  Lead Capture &amp; Email
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFlowLeadModal(false)}
+                aria-label="Close Lead and Email settings"
+                className="lg-jelly-btn flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-accent)]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+              <LeadEmailBuilderCard
+                value={leadEmailConfig}
+                onChange={setLeadEmailConfig}
+                accountUsername={selectedAccount?.username}
+              />
+            </div>
+            <div className="flex shrink-0 items-center justify-end border-t border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 py-3 sm:px-5">
+              <button
+                type="button"
+                onClick={() => setShowFlowLeadModal(false)}
+                className="lg-prominent inline-flex min-h-[44px] items-center justify-center rounded-full px-5 text-xs font-semibold sm:min-h-[40px]"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}

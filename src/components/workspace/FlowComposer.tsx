@@ -26,6 +26,7 @@ interface FlowComposerProps {
   publicReplyText: string;
   setPublicReplyText: (v: string) => void;
   targetLabel: string;
+  platform?: "INSTAGRAM" | "FACEBOOK";
   saving: boolean;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -56,6 +57,7 @@ export default function FlowComposer({
   publicReplyText,
   setPublicReplyText,
   targetLabel,
+  platform,
   saving,
   onSubmit,
 }: FlowComposerProps) {
@@ -90,7 +92,18 @@ export default function FlowComposer({
             ),
           }))}
         />
-        <span className="truncate text-xs font-medium text-[var(--lg-text-muted)]">
+        <span className="inline-flex items-center gap-1.5 truncate text-xs font-medium text-[var(--lg-text-muted)]">
+          {platform && (
+            <span
+              className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                platform === "FACEBOOK"
+                  ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                  : "bg-[#FCE7F3] text-[#9D174D]"
+              }`}
+            >
+              {platform === "FACEBOOK" ? "FB" : "IG"}
+            </span>
+          )}
           Target:{" "}
           <strong className="text-[var(--lg-text-primary)]">{targetLabel}</strong>
         </span>

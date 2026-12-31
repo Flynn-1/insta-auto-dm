@@ -2,18 +2,33 @@
 
 import React, { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowLeft,
   Check,
   CheckCircle2,
+  ChevronRight,
   Copy,
   Instagram,
+  LayoutTemplate,
+  Loader2,
+  Mail,
+  Monitor,
   RefreshCw,
+  ScrollText,
   Search,
+  SlidersHorizontal,
+  Sparkles,
+  Tag,
+  Trash2,
+  Webhook,
 } from "lucide-react";
+import JellySelect from "@/components/ui/JellySelect";
 import JellySwitch from "@/components/ui/JellySwitch";
 import JellyTabs from "@/components/ui/JellyTabs";
 import AiAgentSettingsPanel from "./AiAgentSettingsPanel";
+import SmtpSettingsPanel from "./SmtpSettingsPanel";
 import {
   fetchCachedJson,
   invalidateCachedJson,
@@ -31,6 +46,7 @@ type SettingsTab =
   | "display"
   | "instagram"
   | "ai"
+  | "smtp"
   | "tags"
   | "api"
   | "templates";
@@ -49,12 +65,13 @@ const SETTINGS_GROUPS: Array<{
   },
   {
     heading: "Channels",
-    items: [{ id: "instagram", label: "Instagram", isInstagram: true }],
+    items: [{ id: "instagram", label: "IG & Facebook", isInstagram: true }],
   },
   {
     heading: "Automation",
     items: [
       { id: "ai", label: "AI Agent (BYOK)" },
+      { id: "smtp", label: "Email (SMTP)" },
       { id: "tags", label: "Tags" },
       { id: "api", label: "API & Webhooks" },
       { id: "templates", label: "Installed Templates" },
@@ -62,8 +79,22 @@ const SETTINGS_GROUPS: Array<{
   },
 ];
 
-export default function SetupView({ appUrl }: { appUrl: string }) {
+interface PendingFbPage {
+  pageId: string;
+  name: string;
+  username: string;
+  pictureUrl: string | null;
+  alreadyConnected: boolean;
+}
+
+export default function SetupView({
+  operatorAppUrl = null,
+}: {
+  operatorAppUrl?: string | null;
+}) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
+  const [mobileView, setMobileView] = useState<"menu" | "detail">("menu");
   const [accounts, setAccounts] = useState<IgAccount[]>(
     () => peekCachedJson<{ accounts?: IgAccount[] }>("/api/accounts")?.accounts || []
   );
@@ -80,6 +111,9 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
   const [logFilter, setLogFilter] = useState<"ALL" | "MODERATION">("ALL");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingFbPages, setPendingFbPages] = useState<PendingFbPage[]>([]);
+  const [selectedFbPageIds, setSelectedFbPageIds] = useState<string[]>([]);
+  const [fbPickerBusy, setFbPickerBusy] = useState(false);
   const [message, setMessage] = useState<{
     type: "ok" | "err";
     text: string;
@@ -91,10 +125,22 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
   const [defaultMode, setDefaultMode] = useState<"quick" | "flow">("quick");
   const [timeZone, setTimeZone] = useState("UTC");
 
-  const cleanUrl = appUrl.replace(/\/$/, "");
-  const oauthCallbackUrl = `${cleanUrl}/api/auth/instagram/callback`;
-  const webhookUrl = `${cleanUrl}/api/webhook`;
-  const cronCommand = `curl -s "${cleanUrl}/api/cron/process?secret=YOUR_CRON_SECRET"`;
+  const cleanOperatorUrl = operatorAppUrl
+    ? operatorAppUrl.replace(/\/$/, "")
+    : null;
+  const oauthCallbackUrl = cleanOperatorUrl
+    ? `${cleanOperatorUrl}/api/auth/instagram/callback`
+    : null;
+  const fbOauthCallbackUrl = cleanOperatorUrl
+    ? `${cleanOperatorUrl}/api/auth/facebook/callback`
+    : null;
+  const webhookUrl = cleanOperatorUrl ? `${cleanOperatorUrl}/api/webhook` : null;
+  const cronCommand = cleanOperatorUrl
+    ? `curl -s -H "Authorization: Bearer YOUR_CRON_SECRET" "${cleanOperatorUrl}/api/cron/process"`
+    : null;
+  const [shortenerHost, setShortenerHost] = useState(() =>
+    cleanOperatorUrl ? cleanOperatorUrl.replace(/^https?:\/\//, "") : ""
+  );
 
   const loadAll = useCallback(async (bust = false) => {
     try {
@@ -129,9 +175,17 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
   useEffect(() => {
     loadAll();
     try {
-      const tabParam = new URLSearchParams(window.location.search).get("tab");
-      if (
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab");
+      const fbSelect = params.get("fb_select") === "1";
+      const hasOauthStatus =
+        fbSelect || params.has("connected") || params.has("error");
+      if (hasOauthStatus) {
+        setActiveTab("instagram");
+        setMobileView("detail");
+      } else if (
         tabParam === "ai" ||
+        tabParam === "smtp" ||
         tabParam === "instagram" ||
         tabParam === "api" ||
         tabParam === "logs" ||
@@ -140,8 +194,12 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
         tabParam === "templates"
       ) {
         setActiveTab(tabParam);
+        setMobileView("detail");
       }
       setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+      if (!cleanOperatorUrl && window.location?.host) {
+        setShortenerHost(window.location.host);
+      }
       const savedModal = localStorage.getItem("autodm:showTemplatesModal");
       const savedHints = localStorage.getItem("autodm:showHints");
       const savedMode = localStorage.getItem("autodm:defaultMode");
@@ -153,7 +211,112 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
     } catch {
       // ignore storage errors
     }
-  }, [loadAll]);
+
+    fetch("/api/auth/facebook/pages")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.pages) && data.pages.length > 0) {
+          const pages: PendingFbPage[] = data.pages;
+          setPendingFbPages(pages);
+          const unconnected = pages
+            .filter((p) => !p.alreadyConnected)
+            .map((p) => p.pageId);
+          setSelectedFbPageIds(
+            unconnected.length > 0 ? unconnected : pages.map((p) => p.pageId)
+          );
+          setActiveTab("instagram");
+          setMobileView("detail");
+        }
+      })
+      .catch(() => undefined);
+  }, [cleanOperatorUrl, loadAll]);
+
+  const clearFbSelectParam = useCallback(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("fb_select")) {
+        params.delete("fb_select");
+        if (!params.has("tab")) params.set("tab", "instagram");
+        const qs = params.toString();
+        router.replace(qs ? `/dashboard/setup?${qs}` : "/dashboard/setup", {
+          scroll: false,
+        });
+      }
+    } catch {
+      // ignore URL errors
+    }
+  }, [router]);
+
+  const toggleFbPageSelection = (pageId: string) => {
+    setSelectedFbPageIds((prev) =>
+      prev.includes(pageId)
+        ? prev.filter((id) => id !== pageId)
+        : [...prev, pageId]
+    );
+  };
+
+  const handleConnectFbPages = async (selectAll: boolean) => {
+    if (!selectAll && selectedFbPageIds.length === 0) return;
+    setFbPickerBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/auth/facebook/pages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          selectAll ? { selectAll: true } : { pageIds: selectedFbPageIds }
+        ),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMessage({
+          type: "err",
+          text: data.error || "Failed to connect Facebook Pages.",
+        });
+        return;
+      }
+      const connectedCount = Array.isArray(data.connected)
+        ? data.connected.length
+        : typeof data.connected === "number"
+          ? data.connected
+          : selectAll
+            ? pendingFbPages.length
+            : selectedFbPageIds.length;
+      const skippedCount = Array.isArray(data.skipped)
+        ? data.skipped.length
+        : typeof data.skipped === "number"
+          ? data.skipped
+          : 0;
+      setPendingFbPages([]);
+      setSelectedFbPageIds([]);
+      clearFbSelectParam();
+      await loadAll(true);
+      const skippedNote =
+        skippedCount > 0
+          ? ` (${skippedCount} skipped — already linked elsewhere or unavailable.)`
+          : "";
+      setMessage({
+        type: "ok",
+        text: `Connected ${connectedCount} Facebook Page${connectedCount === 1 ? "" : "s"}.${skippedNote}`,
+      });
+    } finally {
+      setFbPickerBusy(false);
+    }
+  };
+
+  const handleCancelFbPicker = async () => {
+    setFbPickerBusy(true);
+    try {
+      await fetch("/api/auth/facebook/pages", { method: "DELETE" }).catch(
+        () => undefined
+      );
+      setPendingFbPages([]);
+      setSelectedFbPageIds([]);
+      clearFbSelectParam();
+    } finally {
+      setFbPickerBusy(false);
+    }
+  };
 
   const copyText = (key: string, value: string) => {
     navigator.clipboard?.writeText(value).catch(() => undefined);
@@ -206,9 +369,13 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
   };
 
   const handleRemoveAccount = async (acc: IgAccount) => {
+    const label =
+      acc.platform === "FACEBOOK"
+        ? acc.name || acc.username
+        : `@${acc.username}`;
     if (
       !window.confirm(
-        `Remove @${acc.username}? This deletes its attached automations and DM logs.`
+        `Disconnect ${label}? This removes its attached automations and DM logs.`
       )
     ) {
       return;
@@ -218,24 +385,19 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
     try {
       const res = await fetch(`/api/accounts/${acc.id}`, { method: "DELETE" });
       if (res.ok) {
-        setMessage({ type: "ok", text: `Removed @${acc.username}.` });
+        setMessage({ type: "ok", text: `Disconnected ${label}.` });
         await loadAll(true);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({
+          type: "err",
+          text: data.error || `Could not disconnect ${label}.`,
+        });
       }
     } finally {
       setBusyId(null);
     }
   };
-
-  const primaryAccount = accounts[0] || null;
-  const primaryDaysLeft = primaryAccount
-    ? Math.max(
-        0,
-        Math.round(
-          (new Date(primaryAccount.tokenExpiresAt).getTime() - Date.now()) /
-            86400000
-        )
-      )
-    : 0;
 
   const visibleLogs = useMemo(() => {
     if (logFilter === "MODERATION") {
@@ -250,43 +412,138 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
     return tagCounts.filter((t) => t.tag.toLowerCase().includes(q));
   }, [tagCounts, tagSearch]);
 
+  const outboundWebhookRules = useMemo(
+    () => rules.filter((r) => Boolean(r.outboundWebhookUrl)),
+    [rules]
+  );
+
+  const allSettingsOptions = useMemo(
+    () =>
+      SETTINGS_GROUPS.flatMap((group) =>
+        group.items.map((item) => ({ value: item.id, label: item.label }))
+      ),
+    []
+  );
+
+  const getMobileSectionMeta = (id: SettingsTab) => {
+    switch (id) {
+      case "general":
+        return {
+          icon: SlidersHorizontal,
+          subtitle: `${timeZone} · ${defaultMode === "quick" ? "Quick" : "Flow"}`,
+        };
+      case "logs":
+        return {
+          icon: ScrollText,
+          subtitle: `${logs.length} ${logs.length === 1 ? "event" : "events"}`,
+        };
+      case "display":
+        return {
+          icon: Monitor,
+          subtitle: "Templates & canvas notes",
+        };
+      case "instagram":
+        return {
+          icon: Instagram,
+          subtitle: `${accounts.length} connected`,
+        };
+      case "ai":
+        return {
+          icon: Sparkles,
+          subtitle: "Bring your own AI key",
+        };
+      case "smtp":
+        return {
+          icon: Mail,
+          subtitle: "BYOK SMTP",
+        };
+      case "tags":
+        return {
+          icon: Tag,
+          subtitle: `${tagCounts.length} ${tagCounts.length === 1 ? "tag" : "tags"}`,
+        };
+      case "api":
+        return {
+          icon: Webhook,
+          subtitle: `${outboundWebhookRules.length} active`,
+        };
+      case "templates":
+        return {
+          icon: LayoutTemplate,
+          subtitle: `${rules.length} installed`,
+        };
+    }
+  };
+
   return (
-    <div className="min-h-screen w-full flex-1 bg-transparent px-4 py-5 text-[var(--lg-text-primary)] sm:px-5 md:px-6 md:py-6 lg:px-7">
+    <div className="min-h-screen w-full flex-1 bg-transparent px-4 pt-5 pb-8 text-[var(--lg-text-primary)] sm:px-5 md:px-6 md:pt-6 lg:px-7 lg:pb-6">
       {/* Top bold Settings heading spanning cleanly above sidebar + content */}
       <h1 className="mb-6 font-display text-2xl font-bold tracking-tight">
         Settings
       </h1>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
-        {/* Mobile/tablet scrollable jelly tab switcher */}
-        <div className="no-scrollbar overflow-x-auto pb-1 lg:hidden">
-          <JellyTabs<SettingsTab>
-            ariaLabel="Settings sections"
-            value={activeTab}
-            onChange={setActiveTab}
-            size="sm"
-            variant="light"
-            className="flex-nowrap"
-            items={SETTINGS_GROUPS.flatMap((group) =>
-              group.items.map((item) => ({
-                value: item.id,
-                label: (
-                  <>
-                    {item.isInstagram && (
-                      <span
-                        aria-hidden="true"
-                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white"
+        {/* Mobile/tablet native grouped Settings menu */}
+        {mobileView === "menu" && (
+          <nav aria-label="Settings menu" className="space-y-5 lg:hidden">
+            {SETTINGS_GROUPS.map((group) => (
+              <div key={group.heading} className="space-y-2">
+                <p className="px-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                  {group.heading}
+                </p>
+                <div className="lg-squircle-inner lg-surface-card divide-y divide-[var(--lg-glass-border)] overflow-hidden">
+                  {group.items.map((item) => {
+                    const { icon: Icon, subtitle } = getMobileSectionMeta(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          startTransition(() => {
+                            setActiveTab(item.id);
+                            setMobileView("detail");
+                          });
+                          window.scrollTo({ top: 0, behavior: "instant" });
+                        }}
+                        className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition active:bg-[var(--lg-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--lg-text-primary)]"
                       >
-                        <Instagram className="h-2.5 w-2.5" />
-                      </span>
-                    )}
-                    <span>{item.label}</span>
-                  </>
-                ),
-              }))
-            )}
-          />
-        </div>
+                        <span className="flex min-w-0 items-center gap-3">
+                          {item.isInstagram ? (
+                            <span
+                              aria-hidden="true"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white"
+                            >
+                              <Instagram className="h-4 w-4" />
+                            </span>
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
+                            >
+                              <Icon className="h-4 w-4" />
+                            </span>
+                          )}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-bold text-[var(--lg-text-primary)]">
+                              {item.label}
+                            </span>
+                            <span className="block truncate text-xs text-[var(--lg-text-muted)]">
+                              {subtitle}
+                            </span>
+                          </span>
+                        </span>
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="h-4 w-4 shrink-0 text-[var(--lg-text-muted)]"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+        )}
 
         {/* Clean text-only left menu matching ManyChat rhythm with green active text */}
         <aside
@@ -331,7 +588,32 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
         </aside>
 
         {/* Right Content Area */}
-        <div className="min-w-0 flex-1 space-y-5">
+        <div
+          className={`min-w-0 flex-1 space-y-5 ${
+            mobileView === "menu" ? "hidden lg:block" : "block"
+          }`}
+        >
+          {/* Mobile/tablet detail top bar */}
+          <div className="flex min-w-0 items-center justify-between gap-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileView("menu")}
+              className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-text-primary)]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Settings</span>
+            </button>
+            <JellySelect
+              ariaLabel="Switch settings section"
+              value={activeTab}
+              onChange={(v) =>
+                startTransition(() => setActiveTab(v as SettingsTab))
+              }
+              options={allSettingsOptions}
+              className="min-w-0 max-w-[200px] flex-1"
+              triggerClassName="h-11 px-3 text-xs"
+            />
+          </div>
           {message && (
             <div
               role={message.type === "err" ? "alert" : "status"}
@@ -352,14 +634,130 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
             </div>
           )}
 
+          {pendingFbPages.length > 0 && (
+            <section
+              aria-label="Select Facebook Pages to connect"
+              className="lg-squircle-inner lg-surface-card space-y-4 border-2 border-[#1D4ED8]/35 p-5 sm:p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-[#EFF6FF] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#1D4ED8]">
+                      FB
+                    </span>
+                    <h2 className="text-base font-bold text-[var(--lg-text-primary)]">
+                      Select Facebook Pages to Connect
+                    </h2>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--lg-text-muted)]">
+                    Connect all Pages at once or check only the specific Pages
+                    you want to automate.
+                  </p>
+                </div>
+                <span className="rounded-full bg-[var(--lg-surface-2)] px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-[var(--lg-text-secondary)]">
+                  {selectedFbPageIds.length}/{pendingFbPages.length} selected
+                </span>
+              </div>
+
+              <ul className="divide-y divide-[var(--lg-glass-border)] rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60">
+                {pendingFbPages.map((page) => {
+                  const checked = selectedFbPageIds.includes(page.pageId);
+                  const checkboxId = `fb-page-${page.pageId}`;
+                  return (
+                    <li key={page.pageId}>
+                      <label
+                        htmlFor={checkboxId}
+                        className="flex min-h-[56px] cursor-pointer items-center gap-3 px-4 py-2.5 transition hover:bg-[var(--lg-surface)]/70"
+                      >
+                        <input
+                          id={checkboxId}
+                          type="checkbox"
+                          checked={checked}
+                          disabled={fbPickerBusy}
+                          onChange={() => toggleFbPageSelection(page.pageId)}
+                          style={{ accentColor: "#1D4ED8" }}
+                          className="h-4 w-4 shrink-0 rounded"
+                        />
+                        {page.pictureUrl ? (
+                          <img
+                            src={page.pictureUrl}
+                            alt=""
+                            className="h-9 w-9 shrink-0 rounded-full border border-[var(--lg-glass-border)] object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[#EFF6FF] text-xs font-bold uppercase text-[#1D4ED8]">
+                            {(page.name || page.username || "FB").slice(0, 2)}
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate text-sm font-semibold text-[var(--lg-text-primary)]">
+                              {page.name}
+                            </span>
+                            {page.alreadyConnected && (
+                              <span
+                                className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
+                                style={{
+                                  backgroundColor: "var(--lg-positive-bg)",
+                                  color: "var(--lg-positive-text)",
+                                }}
+                              >
+                                Already connected
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate font-mono text-[11px] text-[var(--lg-text-muted)]">
+                            @{page.username} · ID: {page.pageId}
+                          </p>
+                        </div>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={fbPickerBusy}
+                  onClick={() => handleConnectFbPages(true)}
+                  className="lg-prominent inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
+                >
+                  {fbPickerBusy && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  )}
+                  Connect All Pages
+                </button>
+                <button
+                  type="button"
+                  disabled={fbPickerBusy || selectedFbPageIds.length === 0}
+                  onClick={() => handleConnectFbPages(false)}
+                  className="lg-jelly-btn inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-45"
+                >
+                  Connect Selected ({selectedFbPageIds.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={fbPickerBusy}
+                  onClick={handleCancelFbPicker}
+                  className="lg-jelly-btn inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs font-semibold text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-45"
+                >
+                  Cancel
+                </button>
+              </div>
+            </section>
+          )}
+
           {/* GENERAL (Dual-mode glossy 3-column horizontal rows card) */}
           {activeTab === "general" && (
             <SettingsCard>
               <SettingsRow
                 label="Card URL Shortener"
                 control={
-                  <div className="flex h-10 w-full items-center justify-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 font-mono text-xs text-[var(--lg-text-primary)]">
-                    {cleanUrl.replace(/^https?:\/\//, "")}/r/...
+                  <div className="flex h-10 w-full min-w-0 items-center justify-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 font-mono text-xs text-[var(--lg-text-primary)]">
+                    <span className="truncate">
+                      {shortenerHost ? `${shortenerHost}/r/...` : "/r/..."}
+                    </span>
                   </div>
                 }
                 help="If link shortening is disabled, we won't be able to provide Click-Through Rate (CTR) data for your DM buttons."
@@ -368,8 +766,8 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
               <SettingsRow
                 label="Account Time Zone"
                 control={
-                  <div className="flex h-10 w-full items-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs text-[var(--lg-text-primary)]">
-                    {timeZone}
+                  <div className="flex h-10 w-full min-w-0 items-center rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs text-[var(--lg-text-primary)]">
+                    <span className="truncate">{timeZone}</span>
                   </div>
                 }
                 help="All data, analytics, and Follow-Up delay schedules are displayed according to this timezone."
@@ -402,85 +800,178 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
               />
 
               <SettingsRow
-                label="Instagram Channel"
+                label="Social Channels"
                 control={
                   <button
                     type="button"
                     onClick={() => setActiveTab("instagram")}
-                    className="lg-prominent inline-flex h-10 w-full items-center justify-center rounded-full px-4 text-xs font-semibold sm:w-auto"
+                    className="lg-prominent inline-flex min-h-[44px] w-full items-center justify-center rounded-full px-4 text-xs font-semibold sm:w-auto"
                   >
-                    Manage Instagram
+                    Manage Channels
                   </button>
                 }
-                help="Connect your Instagram Business or Creator account, refresh permissions, or disable webhooks."
+                help="Connect Instagram accounts and Facebook Pages, refresh permissions, pause, or disconnect any channel."
               />
             </SettingsCard>
           )}
 
-          {/* INSTAGRAM (Dual-mode account header card + 3-column rows card) */}
+          {/* INSTAGRAM & FACEBOOK CHANNELS */}
           {activeTab === "instagram" && (
             <div className="space-y-5">
-              <div className="flex items-center gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white"
-                >
-                  <Instagram className="h-4 w-4" />
-                </span>
-                <h2 className="text-xl font-bold">Instagram</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white"
+                  >
+                    <Instagram className="h-4 w-4" />
+                  </span>
+                  <h2 className="text-xl font-bold">Instagram &amp; Facebook</h2>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href="/api/auth/instagram"
+                    className="lg-prominent inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+                  >
+                    Connect Instagram
+                  </a>
+                  <a
+                    href="/api/auth/facebook"
+                    className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#1D4ED8]/30 bg-[#EFF6FF] px-4 text-xs font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
+                  >
+                    Connect Facebook Page
+                  </a>
+                </div>
               </div>
 
-              {/* Connected Account Header Card */}
-              <div className="lg-squircle-inner lg-surface-card flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-6">
-                {primaryAccount ? (
-                  <>
-                    <div className="flex items-center gap-3.5">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-sm font-bold uppercase text-[var(--lg-text-primary)]">
-                        {primaryAccount.username.slice(0, 2)}
-                      </span>
-                      <div>
-                        <p className="text-lg font-bold text-[var(--lg-text-primary)]">
-                          @{primaryAccount.username}
-                          {primaryAccount.igUserId.startsWith("demo_")
-                            ? " (Demo)"
-                            : ""}
-                        </p>
-                        <p className="text-xs text-[var(--lg-text-muted)]">
-                          {primaryAccount.isActive ? "Active" : "Disabled"} ·{" "}
-                          Token expires in {primaryDaysLeft}d ·{" "}
-                          {primaryAccount._count?.rules ?? 0} automations
-                        </p>
-                      </div>
-                    </div>
-                    <a
-                      href="/api/auth/instagram"
-                      className="lg-jelly-btn inline-flex h-10 items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
-                    >
-                      Connect Another
-                    </a>
-                  </>
+              {/* Connected Accounts & Pages List */}
+              <div className="lg-squircle-inner lg-surface-card overflow-hidden">
+                <div className="flex items-center justify-between border-b border-[var(--lg-glass-border)] px-5 py-3.5 sm:px-6">
+                  <h3 className="text-sm font-bold text-[var(--lg-text-primary)]">
+                    Connected Accounts &amp; Pages
+                  </h3>
+                  <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--lg-text-muted)]">
+                    {accounts.length} connected
+                  </span>
+                </div>
+
+                {accounts.length === 0 ? (
+                  <div className="px-5 py-8 text-center sm:px-6">
+                    <p className="text-sm font-semibold text-[var(--lg-text-primary)]">
+                      No Instagram account or Facebook Page connected
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--lg-text-muted)]">
+                      Use Connect Instagram or Connect Facebook Page above to
+                      link one or more channels via official Meta OAuth.
+                    </p>
+                  </div>
                 ) : (
-                  <>
-                    <div>
-                      <p className="text-sm font-semibold">
-                        No Instagram account connected
-                      </p>
-                      <p className="text-xs text-[var(--lg-text-muted)]">
-                        Connect your Instagram Business or Creator account via
-                        official Meta OAuth.
-                      </p>
-                    </div>
-                    <a
-                      href="/api/auth/instagram"
-                      className="lg-prominent inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
-                    >
-                      Connect Instagram
-                    </a>
-                  </>
+                  <ul className="divide-y divide-[var(--lg-glass-border)]">
+                    {accounts.map((acc) => {
+                      const isFb = acc.platform === "FACEBOOK";
+                      const daysLeft = Math.max(
+                        0,
+                        Math.round(
+                          (new Date(acc.tokenExpiresAt).getTime() - Date.now()) /
+                            86400000
+                        )
+                      );
+                      const isBusy = busyId === acc.id;
+                      return (
+                        <li
+                          key={acc.id}
+                          className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                            {acc.profilePictureUrl ? (
+                              <img
+                                src={acc.profilePictureUrl}
+                                alt=""
+                                className="h-11 w-11 shrink-0 rounded-full border border-[var(--lg-glass-border)] object-cover"
+                              />
+                            ) : (
+                              <span
+                                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] text-xs font-bold uppercase ${
+                                  isFb
+                                    ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                                    : "bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
+                                }`}
+                              >
+                                {acc.username.slice(0, 2)}
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                                    isFb
+                                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                                      : "bg-[#FCE7F3] text-[#9D174D]"
+                                  }`}
+                                >
+                                  {isFb ? "FB" : "IG"}
+                                </span>
+                                <p className="truncate text-sm font-bold text-[var(--lg-text-primary)]">
+                                  @{acc.username}
+                                  {acc.igUserId.startsWith("demo_")
+                                    ? " (Demo)"
+                                    : ""}
+                                </p>
+                                {isFb && acc.name && (
+                                  <span className="truncate text-xs text-[var(--lg-text-muted)]">
+                                    · {acc.name}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
+                                {acc.isActive ? "Active" : "Disabled"} ·{" "}
+                                {isFb
+                                  ? "Page token active"
+                                  : `Token expires in ${daysLeft}d`}{" "}
+                                · {acc._count?.rules ?? 0} automations
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRefreshPermissions(acc)}
+                              className="lg-jelly-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-50"
+                            >
+                              <RefreshCw
+                                className={`h-3.5 w-3.5 ${isBusy ? "animate-spin" : ""}`}
+                                aria-hidden="true"
+                              />
+                              Refresh
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleToggleAccount(acc)}
+                              className="lg-jelly-btn inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-50"
+                            >
+                              {acc.isActive ? "Disable" : "Enable"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRemoveAccount(acc)}
+                              className="lg-jelly-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-negative-bg)] px-3.5 text-xs font-semibold text-[var(--lg-negative-text)] transition hover:opacity-85 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Disconnect
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
               </div>
 
-              {/* 3-Column Instagram Settings Card */}
+              {/* 3-Column Channel Settings Card */}
               <SettingsCard>
                 <SettingsRow
                   label="Default Reply"
@@ -488,13 +979,13 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                     <div className="flex flex-wrap gap-2">
                       <Link
                         href="/dashboard/basic"
-                        className="lg-jelly-btn inline-flex h-9 flex-1 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+                        className="lg-jelly-btn inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                       >
                         Create New Reply
                       </Link>
                       <Link
                         href="/dashboard/automations"
-                        className="lg-jelly-btn inline-flex h-9 flex-1 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+                        className="lg-jelly-btn inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                       >
                         Select Existing
                       </Link>
@@ -508,12 +999,12 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                   control={
                     <Link
                       href="/dashboard/basic"
-                      className="lg-jelly-btn inline-flex h-9 w-full items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+                      className="lg-jelly-btn inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                     >
                       Edit
                     </Link>
                   }
-                  help="Up to 4 quick-tap FAQ buttons displayed inside Instagram Direct before a user types a message."
+                  help="Up to 4 quick-tap FAQ buttons displayed inside Direct / Messenger before a user types a message."
                 />
 
                 <SettingsRow
@@ -521,7 +1012,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                   control={
                     <Link
                       href="/dashboard/basic"
-                      className="lg-jelly-btn inline-flex h-9 w-full items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+                      className="lg-jelly-btn inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                     >
                       Edit
                     </Link>
@@ -534,67 +1025,13 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                   control={
                     <Link
                       href="/dashboard/basic"
-                      className="lg-jelly-btn inline-flex h-9 w-full items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+                      className="lg-jelly-btn inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                     >
                       Edit
                     </Link>
                   }
                   help="Manage unsubscribe keywords and automatic hiding of spam links/phrases on Posts and Reels."
                 />
-
-                {primaryAccount && (
-                  <>
-                    <SettingsRow
-                      label="Refresh Instagram Permissions"
-                      control={
-                        <button
-                          type="button"
-                          disabled={busyId === primaryAccount.id}
-                          onClick={() => handleRefreshPermissions(primaryAccount)}
-                          className="lg-prominent inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold disabled:opacity-50"
-                        >
-                          <RefreshCw
-                            className={`h-3.5 w-3.5 ${
-                              busyId === primaryAccount.id ? "animate-spin" : ""
-                            }`}
-                          />
-                          Refresh Permissions
-                        </button>
-                      }
-                      help="If content stops sending or permissions drift, refresh your Instagram connection token first."
-                    />
-
-                    <SettingsRow
-                      label="Disable Instagram Channel"
-                      control={
-                        <button
-                          type="button"
-                          disabled={busyId === primaryAccount.id}
-                          onClick={() => handleToggleAccount(primaryAccount)}
-                          className="lg-jelly-btn h-9 w-full rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-50"
-                        >
-                          {primaryAccount.isActive ? "Disable" : "Enable"}
-                        </button>
-                      }
-                      help="Temporarily pause webhooks and automations without deleting your rules or contacts."
-                    />
-
-                    <SettingsRow
-                      label="Remove Instagram Account"
-                      control={
-                        <button
-                          type="button"
-                          disabled={busyId === primaryAccount.id}
-                          onClick={() => handleRemoveAccount(primaryAccount)}
-                          className="lg-jelly-btn h-9 w-full rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-negative-bg)] px-3 text-xs font-semibold text-[var(--lg-negative-text)] transition hover:opacity-85 disabled:opacity-50"
-                        >
-                          Remove
-                        </button>
-                      }
-                      help="Completely remove this Instagram account along with its automations and DM logs."
-                    />
-                  </>
-                )}
               </SettingsCard>
 
               <div className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200">
@@ -605,8 +1042,8 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                   </p>
                   <p className="mt-1 leading-relaxed opacity-85">
                     Disconnect the previous tool and give this app conversation
-                    control in Meta Business Suite so Follow Gate button taps
-                    don&apos;t fail.
+                    control in Meta Business Suite so Follow Gate and Messenger
+                    button taps don&apos;t fail.
                   </p>
                 </div>
               </div>
@@ -690,7 +1127,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                       key={log.id}
                       className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1 break-words">
                         <span className="mr-2 rounded bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--lg-text-primary)]">
                           {log.eventType}
                         </span>
@@ -728,7 +1165,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                   <h2 className="text-base font-bold">Tags</h2>
                   <Link
                     href="/dashboard/contacts"
-                    className="lg-prominent inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold"
+                    className="lg-prominent inline-flex min-h-[44px] items-center rounded-full px-4 text-xs font-semibold"
                   >
                     Manage in Contacts
                   </Link>
@@ -747,12 +1184,12 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                     {filteredTags.map(({ tag, count }) => (
                       <li
                         key={tag}
-                        className="flex items-center justify-between px-5 py-3 text-xs"
+                        className="flex items-center justify-between gap-3 px-5 py-3 text-xs"
                       >
-                        <span className="font-medium text-[var(--lg-text-primary)]">
+                        <span className="min-w-0 truncate font-medium text-[var(--lg-text-primary)]">
                           {tag}
                         </span>
-                        <span className="font-mono text-[11px] tabular-nums text-[var(--lg-text-muted)]">
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--lg-text-muted)]">
                           {count} contact{count === 1 ? "" : "s"}
                         </span>
                       </li>
@@ -763,47 +1200,200 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
             </div>
           )}
 
-          {/* API & WEBHOOKS (3-column rows card) */}
+          {/* API & WEBHOOKS */}
           {activeTab === "api" && (
-            <SettingsCard>
-              <SettingsRow
-                label="Meta OAuth Redirect URI"
-                control={
-                  <CopyControl
-                    value={oauthCallbackUrl}
-                    copied={copiedKey === "oauth"}
-                    onCopy={() => copyText("oauth", oauthCallbackUrl)}
-                  />
-                }
-                help="Paste under Business Login for Instagram → Settings in developers.facebook.com."
-              />
-              <SettingsRow
-                label="Meta Webhook Callback URL"
-                control={
-                  <CopyControl
-                    value={webhookUrl}
-                    copied={copiedKey === "webhook"}
-                    onCopy={() => copyText("webhook", webhookUrl)}
-                  />
-                }
-                help="Subscribe to comments, live_comments, messages, and messaging_postbacks."
-              />
-              <SettingsRow
-                label="Hostinger Cron Job"
-                control={
-                  <CopyControl
-                    value={cronCommand}
-                    copied={copiedKey === "cron"}
-                    onCopy={() => copyText("cron", cronCommand)}
-                  />
-                }
-                help="Run every 1 minute in Hostinger hPanel to process queued DMs and 23h follow-ups."
-              />
-            </SettingsCard>
+            <div className="space-y-5">
+              <section
+                aria-label="Outbound Webhooks"
+                className="lg-squircle-inner lg-surface-card overflow-hidden"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--lg-glass-border)] px-5 py-4 sm:px-6">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-base font-bold text-[var(--lg-text-primary)]">
+                      Outbound Webhooks
+                    </h2>
+                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[var(--lg-text-muted)]">
+                      Send real-time{" "}
+                      <code className="rounded bg-[var(--lg-surface-2)] px-1 py-0.5 font-mono text-[11px] text-[var(--lg-text-primary)]">
+                        POST
+                      </code>{" "}
+                      JSON events (
+                      <code className="rounded bg-[var(--lg-surface-2)] px-1 py-0.5 font-mono text-[11px] text-[var(--lg-text-primary)]">
+                        rule.triggered
+                      </code>
+                      ,{" "}
+                      <code className="rounded bg-[var(--lg-surface-2)] px-1 py-0.5 font-mono text-[11px] text-[var(--lg-text-primary)]">
+                        flow.webhook
+                      </code>
+                      ) to Zapier, Make, n8n, or your CRM.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href="/dashboard/automations"
+                      className="lg-jelly-btn inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+                    >
+                      Manage Automations
+                    </Link>
+                    <Link
+                      href="/dashboard/studio"
+                      className="lg-prominent inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs font-semibold"
+                    >
+                      Open Studio
+                    </Link>
+                  </div>
+                </div>
+
+                {outboundWebhookRules.length === 0 ? (
+                  <div className="px-5 py-8 text-center sm:px-6">
+                    <p className="text-sm font-semibold text-[var(--lg-text-primary)]">
+                      No outbound webhooks configured yet
+                    </p>
+                    <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--lg-text-muted)]">
+                      Attach an Outbound Webhook URL inside any automation or
+                      Flow step to forward leads and trigger payloads to your
+                      external tools in real time.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-[var(--lg-glass-border)]">
+                    {outboundWebhookRules.map((r) => (
+                      <li
+                        key={r.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-6"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/dashboard/studio?edit=${encodeURIComponent(r.id)}`}
+                              className="inline-flex min-h-[44px] items-center truncate text-sm font-semibold text-[var(--lg-text-primary)] hover:text-[var(--lg-accent-text)]"
+                            >
+                              {r.name}
+                            </Link>
+                            <span
+                              className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
+                              style={
+                                r.isActive
+                                  ? {
+                                      backgroundColor: "var(--mc-live-bg)",
+                                      color: "var(--mc-live-text)",
+                                    }
+                                  : {
+                                      backgroundColor: "var(--mc-stopped-bg)",
+                                      color: "var(--mc-stopped-text)",
+                                    }
+                              }
+                            >
+                              {r.isActive ? "ACTIVE" : "PAUSED"}
+                            </span>
+                          </div>
+                          <p className="truncate font-mono text-[11px] text-[var(--lg-text-muted)]">
+                            {r.outboundWebhookUrl}
+                          </p>
+                        </div>
+                        <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--lg-text-secondary)]">
+                          {r.triggerCount}{" "}
+                          {r.triggerCount === 1 ? "trigger" : "triggers"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <SettingsCard>
+                <SettingsRow
+                  label="Webhook Signature Verification"
+                  control={
+                    <div className="flex min-h-[44px] min-w-0 max-w-full items-center overflow-x-auto rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--lg-text-primary)]">
+                      X-AutoDM-Signature: HMAC-SHA256(rawBody, secret)
+                    </div>
+                  }
+                  help="Requests signed with a webhook secret include an X-AutoDM-Signature header containing the hex-encoded HMAC-SHA256(rawBody, secret) digest so your endpoint can verify authenticity."
+                />
+              </SettingsCard>
+
+              {cleanOperatorUrl &&
+                oauthCallbackUrl &&
+                fbOauthCallbackUrl &&
+                webhookUrl &&
+                cronCommand && (
+                  <section
+                    aria-label="Platform Operator Setup (Admin Only)"
+                    className="lg-squircle-inner lg-surface-card overflow-hidden"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--lg-glass-border)] px-5 py-4 sm:px-6">
+                      <div>
+                        <h2 className="text-base font-bold text-[var(--lg-text-primary)]">
+                          Platform Operator Setup (Admin Only)
+                        </h2>
+                        <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
+                          Internal OAuth callbacks, webhook ingress, and
+                          background queue worker configuration.
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[var(--lg-text-secondary)]">
+                        Admin Only
+                      </span>
+                    </div>
+                    <div className="divide-y divide-[var(--lg-glass-border)]">
+                      <SettingsRow
+                        label="Instagram OAuth Redirect URI"
+                        control={
+                          <CopyControl
+                            value={oauthCallbackUrl}
+                            copied={copiedKey === "oauth"}
+                            onCopy={() => copyText("oauth", oauthCallbackUrl)}
+                          />
+                        }
+                        help="Paste under Business Login for Instagram → Settings in developers.facebook.com."
+                      />
+                      <SettingsRow
+                        label="Facebook OAuth Redirect URI"
+                        control={
+                          <CopyControl
+                            value={fbOauthCallbackUrl}
+                            copied={copiedKey === "fb-oauth"}
+                            onCopy={() =>
+                              copyText("fb-oauth", fbOauthCallbackUrl)
+                            }
+                          />
+                        }
+                        help="Paste under Facebook Login → Valid OAuth Redirect URIs in developers.facebook.com for Facebook Pages & Reels."
+                      />
+                      <SettingsRow
+                        label="Meta Webhook Callback URL"
+                        control={
+                          <CopyControl
+                            value={webhookUrl}
+                            copied={copiedKey === "webhook"}
+                            onCopy={() => copyText("webhook", webhookUrl)}
+                          />
+                        }
+                        help="Subscribe to Instagram comments/messages and Facebook Page feed/messages/messaging_postbacks."
+                      />
+                      <SettingsRow
+                        label="Queue Worker Cron Command"
+                        control={
+                          <CopyControl
+                            value={cronCommand}
+                            copied={copiedKey === "cron"}
+                            onCopy={() => copyText("cron", cronCommand)}
+                          />
+                        }
+                        help="Run every 1 minute from your server scheduler to process queued DMs and 23h follow-ups."
+                      />
+                    </div>
+                  </section>
+                )}
+            </div>
           )}
 
           {/* BYOK AI AGENT */}
           {activeTab === "ai" && <AiAgentSettingsPanel accounts={accounts} />}
+
+          {/* BYOK EMAIL (SMTP) */}
+          {activeTab === "smtp" && <SmtpSettingsPanel accounts={accounts} />}
 
           {/* INSTALLED TEMPLATES */}
           {activeTab === "templates" && (
@@ -812,7 +1402,7 @@ export default function SetupView({ appUrl }: { appUrl: string }) {
                 <h2 className="text-base font-bold">Installed Templates</h2>
                 <Link
                   href="/dashboard/automations"
-                  className="lg-jelly-btn inline-flex h-9 items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] hover:opacity-85"
+                  className="lg-jelly-btn inline-flex min-h-[44px] items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] hover:opacity-85"
                 >
                   Open My Automations
                 </Link>
@@ -933,15 +1523,15 @@ function CopyControl({
   onCopy: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-1.5">
-      <code className="min-w-0 flex-1 overflow-x-auto font-mono text-[11px] text-[var(--lg-text-primary)]">
+    <div className="flex min-w-0 max-w-full items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-1.5">
+      <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11px] text-[var(--lg-text-primary)]">
         {value}
       </code>
       <button
         type="button"
         onClick={onCopy}
         aria-label="Copy value"
-        className="lg-jelly-btn inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-[var(--lg-accent-text)] hover:bg-[var(--lg-surface)]"
+        className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--lg-accent-text)] hover:bg-[var(--lg-surface)]"
       >
         {copied ? (
           <>
