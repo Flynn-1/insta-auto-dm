@@ -284,3 +284,22 @@ model WebhookLog {
 
   @@index([createdAt])
 }
+
+model SystemEmailTemplate {
+  id            String   @id @default(cuid())
+  slug          String   @unique // verify-email | reset-password | welcome | marketing
+  name          String
+  subject       String
+  templateStyle String   @default("minimal-letter")
+  brandColor    String   @default("#0f0f0f")
+  headerTitle   String
+  body          String   @db.Text
+  ctaLabel      String   @default("")
+  ctaUrl        String   @default("")
+  footerText    String   @default("")
+  htmlBody      String?  @db.LongText
+  useRawHtml    Boolean  @default(false)
+  updatedBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}

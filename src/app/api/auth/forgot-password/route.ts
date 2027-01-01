@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import {
+  DEFAULT_SYSTEM_EMAIL_TEMPLATES,
+  renderSystemEmail,
+} from "@/lib/systemEmails";
+import type { EmailTemplateStyle } from "@/lib/emailTemplates";
 import { createPasswordResetToken } from "@/lib/auth";
 import {
   checkRateLimit,
@@ -91,18 +96,60 @@ export async function POST(request: NextRequest) {
           connectionTimeout: 10_000,
         });
 
-        const safeName = escapeHtml(user.name || "there");
+        let customRow: {
+          slug: string;
+          name: string;
+          subject: string;
+          templateStyle: string;
+          brandColor: string;
+          headerTitle: string;
+          body: string;
+          ctaLabel: string;
+          ctaUrl: string;
+          footerText: string;
+          htmlBody: string | null;
+          useRawHtml: boolean;
+        } | null = null;
+        try {
+          customRow = await prisma.systemEmailTemplate.findUnique({
+            where: { slug: "reset-password" },
+          });
+        } catch {
+          // Fallback to built-in template if table not pushed yet.
+        }
+
+        const def = DEFAULT_SYSTEM_EMAIL_TEMPLATES["reset-password"];
+        const rendered = renderSystemEmail(
+          customRow
+            ? {
+                slug: "reset-password",
+                name: customRow.name,
+                subject: customRow.subject,
+                templateStyle: customRow.templateStyle as EmailTemplateStyle,
+                brandColor: customRow.brandColor,
+                headerTitle: customRow.headerTitle,
+                body: customRow.body,
+                ctaLabel: customRow.ctaLabel,
+                ctaUrl: customRow.ctaUrl,
+                footerText: customRow.footerText,
+                htmlBody: customRow.htmlBody || "",
+                useRawHtml: customRow.useRawHtml,
+              }
+            : def,
+          {
+            name: user.name || "there",
+            email: user.email,
+            url: resetUrl,
+            year: String(new Date().getFullYear()),
+          }
+        );
+
         await transporter.sendMail({
           from,
           to: user.email,
-          subject: "Reset your cylrcDM Studio password",
-          text: `Hi ${user.name || "there"},\n\nUse the link below to reset your cylrcDM Studio password. This link expires in 15 minutes and can only be used once.\n\n${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.`,
-          html: `<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:28px;color:#0f0f0f;background:#ffffff;border:1px solid #e5e5e5;border-radius:16px;">
-            <h2 style="margin:0 0 12px;font-size:20px;">Reset your password</h2>
-            <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#444444;">Hi ${safeName}, click the button below to choose a new password for your cylrcDM Studio account. This link expires in <strong>15 minutes</strong> and can only be used once.</p>
-            <a href="${escapeHtml(resetUrl)}" style="display:inline-block;padding:12px 22px;background:#0f0f0f;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:600;font-size:14px;">Reset Password</a>
-            <p style="margin:20px 0 0;font-size:12px;color:#737373;">If you did not request a password reset, you can safely ignore this email.</p>
-          </div>`,
+          subject: rendered.subject,
+          text: rendered.text,
+          html: rendered.html,
         });
       } else {
         console.warn(
