@@ -5,7 +5,11 @@ import { prisma } from "@/lib/prisma";
 import { dispatchOutboundWebhook } from "@/lib/contacts";
 import { demoGetRuleSteps, isDemoUser } from "@/lib/demoStore";
 import { SECRET_MASK } from "@/lib/ownership";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rateLimit";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -33,9 +37,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const rl = checkRateLimit(`test-action:${user.id}`, 10, 10 * 60_000);
+  const ip = getClientIp(request);
+  const rl = checkRateLimit(`test-action:user:${user.id}`, 10, 10 * 60_000);
   if (!rl.allowed) {
     return rateLimitResponse(rl.retryAfterSec);
+  }
+  const ipRl = checkRateLimit(`test-action:ip:${ip}`, 20, 10 * 60_000);
+  if (!ipRl.allowed) {
+    return rateLimitResponse(ipRl.retryAfterSec);
   }
 
   let body: unknown;

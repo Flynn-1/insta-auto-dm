@@ -106,12 +106,12 @@ export default function HomeView({ firstName }: { firstName: string }) {
   return (
     <div className="space-y-7 text-[var(--lg-text-primary)]">
       {/* Greeting Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="heading-balance font-display text-3xl font-semibold tracking-[-0.025em]">
+      <div className="flex flex-wrap items-end justify-between gap-3 md:flex-nowrap md:items-center">
+        <div className="min-w-0 flex-1">
+          <h1 className="heading-balance font-display text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">
             Hello, {firstName}!
           </h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[var(--lg-text-muted)]">
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--lg-text-muted)] sm:text-sm">
             <span className="inline-flex items-center gap-1.5">
               <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
               {accounts.length} connected channel{accounts.length === 1 ? "" : "s"}
@@ -129,7 +129,7 @@ export default function HomeView({ firstName }: { firstName: string }) {
         <button
           type="button"
           onClick={() => setTemplatesOpen(true)}
-          className="lg-prominent inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full px-5 font-mono text-xs font-bold uppercase tracking-[0.04em]"
+          className="lg-prominent inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 font-mono text-xs font-bold uppercase tracking-[0.04em] md:min-h-[40px] xl:px-5"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           New Automation

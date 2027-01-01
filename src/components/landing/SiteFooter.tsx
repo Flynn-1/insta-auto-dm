@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Instagram, Play, Youtube } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
+import FooterBrandMotion from "@/components/landing/FooterBrandMotion";
 
 const FOOTER_COLUMNS = [
   {
@@ -26,7 +27,7 @@ const FOOTER_COLUMNS = [
       { label: "How to start", href: "/docs/setup" },
       { label: "29 DM examples", href: "/templates" },
       { label: "Savings calculator", href: "/pricing#calculator" },
-      { label: "ManyChat vs AutoDM", href: "/compare/manychat-alternative" },
+      { label: "ManyChat vs cylrcDM", href: "/compare/manychat-alternative" },
       { label: "What's new", href: "/changelog" },
     ],
   },
@@ -98,7 +99,7 @@ export default function SiteFooter() {
             >
               <BrandLogo size={36} className="rounded-full" />
               <span className="font-display text-2xl font-bold tracking-tight">
-                AutoDM
+                cylrcDM
               </span>
             </Link>
 
@@ -209,11 +210,11 @@ export default function SiteFooter() {
                       if (subscribed) setSubscribed(false);
                     }}
                     placeholder="Enter your email"
-                    className="h-12 min-w-0 flex-1 rounded-full border border-white/20 bg-black/50 px-5 text-base text-white placeholder:text-white/45 focus:border-[#fff100] focus:outline-none sm:text-sm"
+                    className="h-12 w-full min-w-0 shrink-0 rounded-full border border-white/20 bg-black/50 px-5 text-base text-white placeholder:text-white/45 focus:border-[#fff100] focus:outline-none sm:w-auto sm:flex-1 sm:text-sm"
                   />
                   <button
                     type="submit"
-                    className="kinetic-cta h-12 shrink-0 rounded-full bg-white px-6 font-mono text-xs font-bold uppercase tracking-[0.04em] text-[#0f0f0f] hover:bg-[#79ff72]"
+                    className="kinetic-cta h-12 shrink-0 whitespace-nowrap rounded-full bg-white px-6 font-mono text-xs font-bold uppercase tracking-[0.04em] text-[#0f0f0f] hover:bg-[#79ff72]"
                   >
                     Join Free
                   </button>
@@ -230,8 +231,10 @@ export default function SiteFooter() {
               </form>
             </div>
 
+            <FooterBrandMotion />
+
             <p className="mt-6 self-end font-mono text-xs uppercase tracking-[0.05em] text-white/55">
-              &copy; {year}, AutoDM Studio. Official Meta Partner API.
+              &copy; {year}, cylrcDM Studio. Official Meta Partner API.
             </p>
           </div>
         </div>

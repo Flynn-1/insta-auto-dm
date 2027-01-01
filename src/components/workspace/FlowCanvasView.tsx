@@ -757,7 +757,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("autodm:showHints");
+      const saved = localStorage.getItem("u_2e6d");
       if (saved !== null) setShowNotes(saved === "true");
     } catch {
       // ignore storage errors
@@ -2741,7 +2741,7 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                   selectedNode.actionPreset === "NONE") && (
                   <p className="rounded-lg border border-white/10 bg-[#1a1a1a] px-2.5 py-2 text-[11px] leading-relaxed text-white/60">
                     Updates tags, custom fields, and Live Chat handoff inside
-                    AutoDM Contacts only.
+                    cylrcDM Contacts only.
                   </p>
                 )}
                 {selectedNode.actionPreset === "GOOGLE_SHEETS" && (

@@ -363,7 +363,7 @@ export default function LeadEmailBuilderCard({
   const previewSubject = useMemo(
     () =>
       previewInterpolate(
-        value.subject.trim() || "Your message from AutoDM Studio",
+        value.subject.trim() || "Your message from cylrcDM Studio",
         sampleVars,
         false
       ),
@@ -1031,7 +1031,7 @@ export default function LeadEmailBuilderCard({
                       maxLength={300}
                       value={value.footerText}
                       onChange={(e) => patch({ footerText: e.target.value })}
-                      placeholder="Sent via AutoDM Studio"
+                      placeholder="Sent via cylrcDM Studio"
                       className={inputClass}
                     />
                   </div>

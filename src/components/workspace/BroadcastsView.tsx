@@ -309,8 +309,8 @@ export default function BroadcastsView() {
   return (
     <div className="w-full space-y-6 text-[var(--lg-text-primary)]">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 md:flex-nowrap">
+        <div className="min-w-0 flex-1">
           <nav
             aria-label="Breadcrumb"
             className="mb-1 flex items-center gap-2 text-xs text-[var(--lg-text-muted)]"
@@ -329,9 +329,9 @@ export default function BroadcastsView() {
           <h1 className="font-display text-2xl font-bold tracking-tight sm:text-[28px]">
             DM Broadcasts
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-[var(--lg-text-muted)]">
+          <p className="mt-1 max-w-2xl text-xs text-[var(--lg-text-muted)] sm:text-sm">
             Send paced announcements to opted-in contacts. Messages are staggered
-            every {PACING_SECONDS} seconds via your Hostinger cron queue (max{" "}
+            every {PACING_SECONDS} seconds via the automated delivery queue (max{" "}
             {cap} recipients per batch).
           </p>
         </div>
@@ -340,7 +340,7 @@ export default function BroadcastsView() {
           type="button"
           onClick={loadPreview}
           disabled={loadingPreview || !accountId}
-          className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-4 font-mono text-xs font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100] disabled:opacity-50"
+          className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-4 font-mono text-xs font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100] disabled:opacity-50 md:min-h-[40px]"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${loadingPreview ? "animate-spin" : ""}`}
@@ -394,7 +394,7 @@ export default function BroadcastsView() {
           </p>
           <Link
             href="/dashboard/setup"
-            className="lg-prominent mt-1 inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-sm font-semibold"
+            className="lg-prominent mt-1 inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-semibold"
           >
             Open Settings
           </Link>
@@ -725,8 +725,7 @@ export default function BroadcastsView() {
                   className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-white px-3.5 text-sm text-[#0f0f0f] focus:border-[#0f0f0f] focus:outline-none"
                 />
                 <p className="text-xs text-[var(--lg-text-muted)]">
-                  Leave blank to start queueing immediately on the next cron
-                  tick.
+                  Leave blank to start queueing immediately.
                 </p>
               </div>
 
@@ -980,7 +979,7 @@ export default function BroadcastsView() {
                 type="button"
                 disabled={sending}
                 onClick={() => setConfirmOpen(false)}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#0f0f0f]/15 bg-white px-5 text-sm font-semibold text-[#0f0f0f] hover:bg-[#FAF8F5] disabled:opacity-50"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-5 text-sm font-semibold text-[#0f0f0f] hover:bg-[#FAF8F5] disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -988,7 +987,7 @@ export default function BroadcastsView() {
                 type="button"
                 disabled={sending}
                 onClick={handleConfirmSend}
-                className="lg-prominent inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold disabled:opacity-60"
+                className="lg-prominent inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-semibold disabled:opacity-60"
               >
                 {sending ? (
                   <>

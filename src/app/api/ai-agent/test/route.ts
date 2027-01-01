@@ -14,6 +14,11 @@ import {
 } from "@/lib/aiAgent";
 import { listDemoInboxThreads } from "@/lib/inbox";
 import { demoGetStoredAiConfig, isDemoUser } from "@/lib/demoStore";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +44,16 @@ export async function POST(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ip = getClientIp(request);
+  const userRl = checkRateLimit(`ai-agent-test:user:${user.id}`, 15, 10 * 60_000);
+  if (!userRl.allowed) {
+    return rateLimitResponse(userRl.retryAfterSec);
+  }
+  const ipRl = checkRateLimit(`ai-agent-test:ip:${ip}`, 25, 10 * 60_000);
+  if (!ipRl.allowed) {
+    return rateLimitResponse(ipRl.retryAfterSec);
   }
 
   const body = await request.json().catch(() => ({}));

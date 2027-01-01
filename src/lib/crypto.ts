@@ -13,12 +13,12 @@ function isEvenHex(value: string): boolean {
 }
 
 function getKey(): Buffer {
-  const raw = process.env.TOKEN_ENCRYPTION_KEY || "";
+  const raw = process.env.ENC_K1 || process.env.TOKEN_ENCRYPTION_KEY || "";
   if (/^[0-9a-fA-F]{64}$/.test(raw)) {
     return Buffer.from(raw, "hex");
   }
   if (process.env.NODE_ENV === "production") {
-    throw new Error("TOKEN_ENCRYPTION_KEY must be a 64-character hex string in production");
+    throw new Error("ENC_K1 must be a 64-character hex string in production");
   }
   // Fallback deterministic 32-byte key derived from env string (never use default in production)
   return crypto
@@ -102,8 +102,8 @@ export function verifyMetaSignature(
   signatureHeader: string | null
 ): boolean {
   const secrets = [
-    process.env.INSTAGRAM_APP_SECRET,
-    process.env.FACEBOOK_APP_SECRET,
+    process.env.IG_S1 || process.env.INSTAGRAM_APP_SECRET,
+    process.env.FB_S1 || process.env.FACEBOOK_APP_SECRET,
   ]
     .map((s) => s?.trim())
     .filter((s): s is string => Boolean(s));

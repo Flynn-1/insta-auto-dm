@@ -1,13 +1,17 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  BarChart3,
   Bot,
   Check,
   Flame,
   Globe,
   Mail,
   Megaphone,
+  MessageSquare,
+  Shield,
   ShieldCheck,
+  Users,
   Webhook,
   Workflow,
   X,
@@ -20,6 +24,7 @@ import SeeItInActionStage from "@/components/marketing/SeeItInActionStage";
 import ReelChatOverlayCard, {
   type CreatorVerticalCardData,
 } from "@/components/marketing/ReelChatOverlayCard";
+import { PAID_PLANS_ENABLED } from "@/lib/billingConfig";
 import { getFeaturedScenarios } from "@/lib/featuredScenarios";
 import {
   DEFAULT_DESCRIPTION,
@@ -66,7 +71,7 @@ const VERTICAL_PROOF_CARDS: CreatorVerticalCardData[] = [
   {
     vertical: "Agencies & Brands",
     handle: "Up to 15 Client Accounts",
-    metricBadge: "$24 / mo Flat",
+    metricBadge: PAID_PLANS_ENABLED ? "$24 / mo Flat" : "$0 / mo Forever",
     headline: "Run winning DM campaigns across your entire client roster at one flat price.",
     commentTrigger: "Comment DROP for VIP early access",
     dmPreview: "VIP25 unlocked · Tap to shop →",
@@ -179,16 +184,52 @@ const PLATFORM_CAPABILITIES = [
   },
   {
     icon: ShieldCheck,
-    badge: "Hardened",
+    badge: "Security",
     badgeBg: "#f5f5f5",
-    title: "Health Alerts & Enterprise Security",
+    title: "Health Alerts & Account Security",
     description:
-      "Get proactive token-expiry and failure alerts via Slack, Discord, or SMTP. Protected with AES-256-GCM encrypted credentials, rate-limited auth, SSRF-safe outbound requests, and strict multi-tenant isolation.",
+      "Proactive token-expiry and delivery-failure alerts via Slack, Discord, or email. Protected with encrypted credentials, rate-limited endpoints, in-portal password change, and strict per-workspace isolation.",
     href: "/security",
+  },
+  {
+    icon: MessageSquare,
+    badge: "Inbox",
+    badgeBg: "#96dae2",
+    title: "Live Chat Inbox & Takeover",
+    description:
+      "Manage Instagram Direct and Messenger threads in one place with live 24h window status, 1-click Bot Pause/Resume takeover, editable canned replies, contact notes, and inline AI Draft.",
+    href: "/features/live-chat-inbox",
+  },
+  {
+    icon: Users,
+    badge: "CRM",
+    badgeBg: "#98e891",
+    title: "Contacts CRM & Tags",
+    description:
+      "Automatically build a searchable audience directory with captured emails, phone numbers, tags, and custom fields — organized by Instagram and Facebook channel.",
+    href: "/features/contacts-and-ctr-analytics",
+  },
+  {
+    icon: BarChart3,
+    badge: "Insights",
+    badgeBg: "#fff100",
+    title: "CTR & Revenue Analytics",
+    description:
+      "Every DM button link supports built-in short-link tracking, live click-through rates, rule performance breakdowns, and conversion attribution so you see what actually drives sales.",
+    href: "/features/contacts-and-ctr-analytics",
+  },
+  {
+    icon: Shield,
+    badge: "Always-On",
+    badgeBg: "#d2b6de",
+    title: "Basic Automations & Moderation",
+    description:
+      "Configure global Default Replies, quick-tap Conversation Starters, Story Mention thank-you DMs, unsubscribe/opt-out keywords, and automatic hiding of spam comments on Posts and Reels.",
+    href: "/login",
   },
 ];
 
-const PRICING_TIERS = [
+const PAID_PRICING_TIERS = [
   {
     name: "Free",
     price: "$0",
@@ -233,22 +274,54 @@ const PRICING_TIERS = [
   },
 ];
 
-const FAQS: FaqEntry[] = [
+const FREE_INCLUDED_GROUPS = [
   {
-    q: "Will using AutoDM get my Instagram account locked or shadowbanned?",
-    a: "Not at all! AutoDM connects exclusively through official Meta-approved Instagram permissions — zero password sharing, zero shady bots, and 100% compliant with Instagram's messaging rules.",
+    title: "Automation & Triggers",
+    items: [
+      "Instagram Creator/Business & Facebook Pages",
+      "Reels, Posts, Stories, Live & Click-to-DM triggers",
+      "Hybrid Quick + Visual Flow Builder with A–F split tests",
+      "29 ready-to-launch templates & retroactive backfill",
+    ],
   },
   {
-    q: "What are the main ways creators use AutoDM?",
-    a: "Creators, coaches, eCommerce shops, and agencies use AutoDM to send links from Reel comments, grow followers before unlocking freebies, drop VIP coupons from Story replies, collect emails in chat, and run giveaways 24/7.",
+    title: "AI, Leads & Email",
+    items: [
+      "AI Co-Pilot, Voice DNA & Buying-Intent Radar (BYOK)",
+      "Real-time MX-verified Email, Phone & Custom Fields",
+      "BYOK SMTP delivery with reusable HTML templates",
+      "Google Sheets, Klaviyo & signed outbound webhooks",
+    ],
+  },
+  {
+    title: "Inbox, Growth & Safety",
+    items: [
+      "Live Chat Inbox with 1-click Bot Pause takeover",
+      "Unlimited Contacts CRM, tags & CTR analytics",
+      "Paced DM Broadcasts & downloadable QR referral links",
+      "Default replies, spam auto-hide & health alerts",
+    ],
+  },
+];
+
+const FAQS: FaqEntry[] = [
+  {
+    q: "Will using cylrcDM get my Instagram account locked or shadowbanned?",
+    a: "Not at all! cylrcDM connects exclusively through official Meta-approved Instagram permissions — zero password sharing, zero shady bots, and 100% compliant with Instagram's messaging rules.",
+  },
+  {
+    q: "What are the main ways creators use cylrcDM?",
+    a: "Creators, coaches, eCommerce shops, and agencies use cylrcDM to send links from Reel comments, grow followers before unlocking freebies, drop VIP coupons from Story replies, collect emails in chat, and run giveaways 24/7.",
   },
   {
     q: "Will automated messages sound like a robot, or can they match my voice?",
     a: "It's 100% your voice! Write casual slang, emojis, jokes, and rotating comment replies so every conversation feels just like you typed it personally.",
   },
   {
-    q: "How is AutoDM different from ManyChat?",
-    a: "ManyChat charges based on how many people are in your contact list — so one viral Reel can jump your monthly bill past $145/mo. AutoDM gives you unlimited contacts for a flat $9/mo.",
+    q: "How is cylrcDM different from ManyChat?",
+    a: PAID_PLANS_ENABLED
+      ? "ManyChat charges based on how many people are in your contact list — so one viral Reel can jump your monthly bill past $145/mo. cylrcDM gives you unlimited contacts for a flat $9/mo."
+      : "ManyChat charges based on how many people are in your contact list — so one viral Reel can jump your monthly bill past $145/mo. cylrcDM is 100% free with unlimited contacts and every feature unlocked.",
   },
   {
     q: "Do I need to know how to code to set up automations?",
@@ -259,8 +332,8 @@ const FAQS: FaqEntry[] = [
     a: "Never! Your ad rules, keyword automations, and active flows always run first. AI Co-Pilot only handles unmatched DMs, Story replies, Story mentions, and Live/post comments using your own encrypted API key (OpenAI, Gemini, Claude, Groq, or OpenRouter). It matches your Voice DNA, adds adaptive human typing delays (30–45s in active chats, 1–2 min on cold openers), never discloses it's an AI, and blocks prompt injection automatically.",
   },
   {
-    q: "Which channels, email tools, and CRMs does AutoDM connect with?",
-    a: "AutoDM supports both Instagram Creator/Business accounts and Facebook Pages, real-time MX-verified lead capture (Email, Name, Phone, or Custom Fields), BYOK SMTP email delivery with reusable HTML templates, Google Sheets webhooks, Klaviyo Profile Sync, and signed outbound webhooks for Zapier, Make, and n8n.",
+    q: "Which channels, email tools, and CRMs does cylrcDM connect with?",
+    a: "cylrcDM supports both Instagram Creator/Business accounts and Facebook Pages, real-time MX-verified lead capture (Email, Name, Phone, or Custom Fields), BYOK SMTP email delivery with reusable HTML templates, Google Sheets webhooks, Klaviyo Profile Sync, and signed outbound webhooks for Zapier, Make, and n8n.",
   },
 ];
 
@@ -278,7 +351,7 @@ export default function LandingPage() {
     buildSoftwareAppNode(),
     buildWebPageNode({
       path: "/",
-      name: "AutoDM Studio — Instagram DM Automation Made Easy",
+      name: "cylrcDM Studio — Instagram DM Automation Made Easy",
       description: DEFAULT_DESCRIPTION,
       hasFaq: true,
     }),
@@ -385,7 +458,7 @@ export default function LandingPage() {
             <div>
               <div className="text-center">
                 <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#666666]">
-                  Before AutoDM:
+                  Before cylrcDM:
                 </span>
                 <h3 className="heading-balance mt-3 font-display text-[clamp(2rem,3.4vw,3rem)] font-bold leading-[1.04] tracking-[-0.03em]">
                   All work
@@ -422,7 +495,7 @@ export default function LandingPage() {
             <div>
               <div className="text-center">
                 <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#98e891]">
-                  After AutoDM:
+                  After cylrcDM:
                 </span>
                 <h3 className="heading-balance mt-3 font-display text-[clamp(2rem,3.4vw,3rem)] font-bold leading-[1.04] tracking-[-0.03em] text-white">
                   Less grind and
@@ -510,7 +583,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 6b. Everything Inside AutoDM Studio (All Shipped Features) */}
+      {/* 6b. Everything Inside cylrcDM Studio (All Shipped Features) */}
       <section
         id="features-overview"
         aria-labelledby="features-overview-heading"
@@ -519,7 +592,7 @@ export default function LandingPage() {
         <div className="mc-fluid">
           <div className="mx-auto max-w-3xl text-center">
             <span className="inline-flex rounded-full border border-white/15 bg-white/10 px-3.5 py-1 font-mono text-xs font-bold uppercase tracking-wider text-[#fff100]">
-              Everything Inside AutoDM Studio
+              Everything Inside cylrcDM Studio
             </span>
             <h2
               id="features-overview-heading"
@@ -570,28 +643,111 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 7. Flat-Rate Pricing Preview */}
-      <section
-        id="pricing"
-        className="cv-auto mc-fluid py-20 md:py-24"
-      >
+      {/* 7. Pricing / Free Forever Section (flip NEXT_PUBLIC_PAID_PLANS_ENABLED="true" to restore paid tiers) */}
+      {PAID_PLANS_ENABLED ? (
+        <section id="pricing" className="cv-auto mc-fluid py-20 md:py-24">
+          <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-2xl">
+              <span className="inline-flex rounded-full bg-[#fff100] px-3.5 py-1 font-mono text-xs font-bold uppercase text-[#0f0f0f]">
+                Zero Viral Contact Tax
+              </span>
+              <h2 className="heading-balance mt-3 font-display text-[clamp(2rem,3.8vw,3.2rem)] font-bold leading-[1.06] tracking-[-0.035em] text-[#0f0f0f]">
+                Plans that stay flat when you blow up.
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-4 font-mono text-xs font-bold uppercase">
+              <Link
+                href="/pricing#calculator"
+                className="inline-flex min-h-[44px] items-center gap-1 text-[#0f0f0f] underline decoration-2 underline-offset-4 hover:opacity-70"
+              >
+                <span>Savings Calculator</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/compare/manychat-alternative"
+                className="inline-flex min-h-[44px] items-center gap-1 text-[#0f0f0f] underline decoration-2 underline-offset-4 hover:opacity-70"
+              >
+                <span>Compare vs ManyChat</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {PAID_PRICING_TIERS.map((tier, idx) => (
+              <div
+                key={tier.name}
+                className={`flex flex-col justify-between rounded-[28px] p-6 sm:p-7 ${
+                  idx === 2 ? "sm:col-span-2 lg:col-span-1" : ""
+                } ${
+                  tier.featured
+                    ? "border-2 border-[#0f0f0f] bg-[#fff100]/20 shadow-[0_18px_40px_rgba(15,15,15,0.08)]"
+                    : "border border-[#0f0f0f]/12 bg-[#f5f5f5]"
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-2xl font-bold text-[#0f0f0f]">
+                      {tier.name}
+                    </h3>
+                    {tier.featured && (
+                      <span className="rounded-full bg-[#0f0f0f] px-3 py-1 font-mono text-[10px] font-bold uppercase text-[#fff100]">
+                        Most Popular
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-4 flex items-baseline gap-1.5">
+                    <span className="font-display text-4xl font-bold tabular-nums text-[#0f0f0f]">
+                      {tier.price}
+                    </span>
+                    <span className="font-mono text-xs uppercase text-[#525252]">
+                      {tier.cadence}
+                    </span>
+                  </p>
+                  <p className="mt-2.5 text-sm leading-relaxed text-[#333333]">
+                    {tier.note}
+                  </p>
+                  <ul className="mt-6 space-y-3 border-t border-[#0f0f0f]/12 pt-5">
+                    {tier.features.map((feat) => (
+                      <li
+                        key={feat}
+                        className="flex items-start gap-2.5 text-sm font-medium text-[#0f0f0f]"
+                      >
+                        <Check
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[#007257]"
+                          aria-hidden="true"
+                        />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <KineticCtaButton
+                  href="/login"
+                  label={tier.cta}
+                  variant={tier.featured ? "obsidian" : "secondary"}
+                  className="mt-8 w-full"
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <section
+          id="pricing"
+          className="cv-auto mc-fluid py-20 md:py-24"
+        >
         <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
             <span className="inline-flex rounded-full bg-[#fff100] px-3.5 py-1 font-mono text-xs font-bold uppercase text-[#0f0f0f]">
-              Zero Viral Contact Tax
+              100% Free Forever
             </span>
             <h2 className="heading-balance mt-3 font-display text-[clamp(2rem,3.8vw,3.2rem)] font-bold leading-[1.06] tracking-[-0.035em] text-[#0f0f0f]">
-              Plans that stay flat when you blow up.
+              Every feature unlocked. Zero paywalls.
             </h2>
           </div>
           <div className="flex flex-wrap gap-4 font-mono text-xs font-bold uppercase">
-            <Link
-              href="/pricing#calculator"
-              className="inline-flex min-h-[44px] items-center gap-1 text-[#0f0f0f] underline decoration-2 underline-offset-4 hover:opacity-70"
-            >
-              <span>Savings Calculator</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
             <Link
               href="/compare/manychat-alternative"
               className="inline-flex min-h-[44px] items-center gap-1 text-[#0f0f0f] underline decoration-2 underline-offset-4 hover:opacity-70"
@@ -602,42 +758,41 @@ export default function LandingPage() {
           </div>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {PRICING_TIERS.map((tier, idx) => (
-            <div
-              key={tier.name}
-              className={`flex flex-col justify-between rounded-[28px] p-6 sm:p-7 ${
-                idx === 2 ? "sm:col-span-2 lg:col-span-1" : ""
-              } ${
-                tier.featured
-                  ? "border-2 border-[#0f0f0f] bg-[#fff100]/20 shadow-[0_18px_40px_rgba(15,15,15,0.08)]"
-                  : "border border-[#0f0f0f]/12 bg-[#f5f5f5]"
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-2xl font-bold text-[#0f0f0f]">
-                    {tier.name}
-                  </h3>
-                  {tier.featured && (
-                    <span className="rounded-full bg-[#0f0f0f] px-3 py-1 font-mono text-[10px] font-bold uppercase text-[#fff100]">
-                      Most Popular
-                    </span>
-                  )}
-                </div>
-                <p className="mt-4 flex items-baseline gap-1.5">
-                  <span className="font-display text-4xl font-bold tabular-nums text-[#0f0f0f]">
-                    {tier.price}
-                  </span>
-                  <span className="font-mono text-xs uppercase text-[#525252]">
-                    {tier.cadence}
-                  </span>
-                </p>
-                <p className="mt-2.5 text-sm leading-relaxed text-[#333333]">
-                  {tier.note}
-                </p>
-                <ul className="mt-6 space-y-3 border-t border-[#0f0f0f]/12 pt-5">
-                  {tier.features.map((feat) => (
+        <div className="rounded-[28px] border-2 border-[#0f0f0f] bg-[#fff100]/20 p-6 shadow-[0_18px_40px_rgba(15,15,15,0.08)] sm:p-8 lg:p-10">
+          <div className="flex flex-col gap-6 border-b border-[#0f0f0f]/15 pb-7 md:flex-row md:items-end md:justify-between">
+            <div>
+              <span className="rounded-full bg-[#0f0f0f] px-3 py-1 font-mono text-[10px] font-bold uppercase text-[#fff100]">
+                Free for everyone
+              </span>
+              <p className="mt-4 flex items-baseline gap-2">
+                <span className="font-display text-5xl font-bold tabular-nums text-[#0f0f0f] sm:text-6xl">
+                  $0
+                </span>
+                <span className="font-mono text-xs font-semibold uppercase text-[#525252]">
+                  / forever · no credit card
+                </span>
+              </p>
+              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-[#333333]">
+                Every signed-in account gets full access to all automation, AI,
+                inbox, email, and analytics features with unlimited contacts.
+              </p>
+            </div>
+            <KineticCtaButton
+              href="/login"
+              label="Start Free Now"
+              variant="obsidian"
+              className="w-full shrink-0 md:w-auto"
+            />
+          </div>
+
+          <div className="mt-7 grid gap-6 md:grid-cols-3">
+            {FREE_INCLUDED_GROUPS.map((group) => (
+              <div key={group.title}>
+                <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-[#0f0f0f]">
+                  {group.title}
+                </h3>
+                <ul className="mt-3.5 space-y-2.5">
+                  {group.items.map((feat) => (
                     <li
                       key={feat}
                       className="flex items-start gap-2.5 text-sm font-medium text-[#0f0f0f]"
@@ -651,17 +806,11 @@ export default function LandingPage() {
                   ))}
                 </ul>
               </div>
-
-              <KineticCtaButton
-                href="/login"
-                label={tier.cta}
-                variant={tier.featured ? "obsidian" : "secondary"}
-                className="mt-8 w-full"
-              />
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </section>
+        </section>
+      )}
 
       {/* 8. Pitch-Black Obsidian FAQ Section (Manychat Section #11) */}
       <section id="faq" className="cv-auto mc-obsidian-section py-20 md:py-28">

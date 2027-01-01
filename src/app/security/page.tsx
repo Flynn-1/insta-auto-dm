@@ -40,13 +40,13 @@ const SECURITY_PILLARS = [
 ];
 
 export const metadata = buildPageMetadata({
-  title: "Privacy & Security at AutoDM Studio",
+  title: "Privacy & Security at cylrcDM Studio",
   description:
-    "Protection of creator accounts and customer data is our top priority. Learn how AutoDM keeps your Instagram account 100% compliant and safe.",
+    "Protection of creator accounts and customer data is our top priority. Learn how cylrcDM keeps your Instagram account 100% compliant and safe.",
   path: "/security",
   keywords: [
     "Is Instagram DM automation safe",
-    "AutoDM security",
+    "cylrcDM security",
     "Meta approved Instagram automation",
   ],
 });
@@ -58,9 +58,9 @@ export default function SecurityPage() {
     buildWebSiteNode(),
     buildWebPageNode({
       path,
-      name: "Privacy & Security at AutoDM Studio",
+      name: "Privacy & Security at cylrcDM Studio",
       description:
-        "How AutoDM protects your Instagram account and audience data.",
+        "How cylrcDM protects your Instagram account and audience data.",
     }),
     buildBreadcrumbNode(path, [
       { name: "Home", path: "/" },
@@ -76,7 +76,7 @@ export default function SecurityPage() {
             Trust &amp; Safety
           </span>
           <h1 className="heading-balance mt-5 font-display text-[clamp(2.3rem,5vw,4rem)] font-bold leading-[1.02] tracking-[-0.035em] text-[#0f0f0f]">
-            Privacy &amp; Security at AutoDM.
+            Privacy &amp; Security at cylrcDM.
           </h1>
           <p className="mt-4 max-w-[58ch] text-base leading-relaxed text-[#333333] sm:text-lg">
             Protecting your Instagram account and audience relationships is our #1 priority. Every automation runs 100% inside Meta&apos;s official rules.

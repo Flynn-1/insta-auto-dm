@@ -26,7 +26,11 @@ import {
 import { validateSafeHttpsUrlAsync } from "@/lib/contacts";
 import { demoGetStoredAiConfig, isDemoUser } from "@/lib/demoStore";
 import { requireOwnedAccount } from "@/lib/ownership";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rateLimit";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -269,9 +273,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const rl = checkRateLimit(`ai-copilot:${user.id}`, 15, 10 * 60_000);
+  const ip = getClientIp(request);
+  const rl = checkRateLimit(`ai-copilot:user:${user.id}`, 15, 10 * 60_000);
   if (!rl.allowed) {
     return rateLimitResponse(rl.retryAfterSec);
+  }
+  const ipRl = checkRateLimit(`ai-copilot:ip:${ip}`, 25, 10 * 60_000);
+  if (!ipRl.allowed) {
+    return rateLimitResponse(ipRl.retryAfterSec);
   }
 
   let body: unknown;
@@ -308,7 +317,7 @@ export async function POST(request: NextRequest) {
         method: "GET",
         redirect: "manual",
         headers: {
-          "User-Agent": "AutoDM-KnowledgeImporter/1.0",
+          "User-Agent": "cylrcDM-KnowledgeImporter/1.0",
           Accept: "text/html,text/plain",
         },
         signal: AbortSignal.timeout(8000),

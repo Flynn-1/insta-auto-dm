@@ -7,6 +7,11 @@ import { isDemoUser } from "@/lib/demoStore";
 import { demoQueryContacts, isWithin24HourWindow, parseTagsJson } from "@/lib/contacts";
 import { httpUrlSchema, requireOwnedAccount } from "@/lib/ownership";
 import { interpolateMessage } from "@/lib/automation";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -330,6 +335,16 @@ export async function POST(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ip = getClientIp(request);
+  const userRl = checkRateLimit(`broadcast:user:${user.id}`, 5, 10 * 60_000);
+  if (!userRl.allowed) {
+    return rateLimitResponse(userRl.retryAfterSec);
+  }
+  const ipRl = checkRateLimit(`broadcast:ip:${ip}`, 10, 10 * 60_000);
+  if (!ipRl.allowed) {
+    return rateLimitResponse(ipRl.retryAfterSec);
   }
 
   let body: unknown;

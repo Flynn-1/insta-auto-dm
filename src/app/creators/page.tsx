@@ -61,7 +61,7 @@ const CREATOR_CARDS: CreatorVerticalCardData[] = [
 
 const CREATOR_FAQS: FaqEntry[] = [
   {
-    q: "Do I need 10,000 followers to use AutoDM?",
+    q: "Do I need 10,000 followers to use cylrcDM?",
     a: "Not at all! Any free Instagram Creator or Business account — whether you have 100 followers or 1,000,000 — can connect and automate DMs right away.",
   },
   {
@@ -95,7 +95,7 @@ export default function CreatorsPage() {
     buildSoftwareAppNode(),
     buildWebPageNode({
       path,
-      name: "AutoDM for Creators — Effortless Engagement, Big Results",
+      name: "cylrcDM for Creators — Effortless Engagement, Big Results",
       description:
         "Instagram Comment-to-DM, Follow to DM, and Story automation built for creators.",
       hasFaq: true,

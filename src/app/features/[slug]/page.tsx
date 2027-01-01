@@ -202,7 +202,7 @@ export function HubPageView({
         <div className="grid gap-6 md:grid-cols-2">
           <div className="rounded-[28px] bg-[#f5f5f5] p-7 text-[#0f0f0f]">
             <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#666666]">
-              Before AutoDM
+              Before cylrcDM
             </p>
             <ul className="mt-5 divide-y divide-[#0f0f0f]/12 border-y border-[#0f0f0f]/12">
               {page.beforeItems.map((item) => (
@@ -219,7 +219,7 @@ export function HubPageView({
 
           <div className="rounded-[28px] bg-[#007257] p-7 text-white">
             <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#98e891]">
-              After AutoDM
+              After cylrcDM
             </p>
             <ul className="mt-5 divide-y divide-white/20 border-y border-white/20">
               {page.afterItems.map((item) => (

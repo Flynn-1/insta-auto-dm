@@ -28,10 +28,11 @@ export interface SocialCommentItem {
 }
 
 export function getInstagramOAuthUrl(state?: string): string {
-  const appId = process.env.INSTAGRAM_APP_ID;
+  const appId = process.env.IG_K1 || process.env.INSTAGRAM_APP_ID;
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
   if (!appId) {
-    throw new Error("INSTAGRAM_APP_ID is not configured in .env");
+    console.error("OAuth config error: IG_K1 is not configured");
+    throw new Error("Instagram connection is temporarily unavailable. Please try again later.");
   }
 
   const redirectUri = `${appUrl}/api/auth/instagram/callback`;
@@ -62,12 +63,13 @@ export async function exchangeCodeForLongLivedToken(code: string): Promise<{
   expiresIn: number;
   igUserId: string;
 }> {
-  const appId = process.env.INSTAGRAM_APP_ID;
-  const appSecret = process.env.INSTAGRAM_APP_SECRET;
+  const appId = process.env.IG_K1 || process.env.INSTAGRAM_APP_ID;
+  const appSecret = process.env.IG_S1 || process.env.INSTAGRAM_APP_SECRET;
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
 
   if (!appId || !appSecret) {
-    throw new Error("INSTAGRAM_APP_ID or INSTAGRAM_APP_SECRET is missing");
+    console.error("OAuth config error: IG_K1 or IG_S1 is missing");
+    throw new Error("Instagram connection is temporarily unavailable. Please try again later.");
   }
 
   // Step 1: Exchange auth code for short-lived token

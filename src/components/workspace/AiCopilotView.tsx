@@ -264,27 +264,27 @@ export default function AiCopilotView() {
   return (
     <div className="mx-auto w-full max-w-[1220px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
+      <div className="flex flex-wrap items-start justify-between gap-3 lg:flex-nowrap lg:items-center lg:gap-4">
+        <div className="min-w-0 flex-1 space-y-1">
           <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
             Automation · BYOK Creator Clone
           </p>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--lg-text-primary)] sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--lg-text-primary)]">
             AI Co-Pilot &amp; Voice DNA
           </h1>
-          <p className="max-w-2xl text-xs leading-relaxed text-[var(--lg-text-muted)]">
+          <p className="max-w-xl text-xs leading-relaxed text-[var(--lg-text-muted)]">
             Reply automatically to DMs, Story replies, Story mentions, and Live
             comments in your exact voice — with built-in Buying-Intent Radar.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-nowrap">
           {accounts.length > 0 && (
             <JellySelect
               ariaLabel="Select channel account"
               value={accountId}
               onChange={setAccountId}
-              className="min-w-[190px]"
+              className="min-w-[160px] xl:min-w-[185px]"
               options={accounts.map((a) => ({
                 value: a.id,
                 label: `${a.platform === "FACEBOOK" ? "FB" : "IG"} · @${a.username}`,
@@ -293,7 +293,7 @@ export default function AiCopilotView() {
           )}
           <Link
             href="/dashboard/setup?tab=ai"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 font-mono text-[11px] font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 font-mono text-[11px] font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 lg:min-h-[38px]"
           >
             <span
               className={`h-2 w-2 rounded-full ${hasByokKey ? "bg-emerald-500" : "bg-amber-500"}`}
@@ -415,7 +415,7 @@ export default function AiCopilotView() {
                 </h2>
               </div>
               <span className="rounded-full bg-[#fff100] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#0f0f0f]">
-                AutoDM Exclusive
+                cylrcDM Exclusive
               </span>
             </div>
 

@@ -11,8 +11,9 @@ import { isDemoUser } from "@/lib/demoStore";
 
 export async function GET(request: NextRequest) {
   const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+    process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin
   ).replace(/\/$/, "");
+  const isSecure = appUrl.startsWith("https://");
 
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
@@ -21,13 +22,13 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     return NextResponse.redirect(
-      `${appUrl}/dashboard?error=${encodeURIComponent(error)}`
+      `${appUrl}/dashboard/setup?tab=instagram&error=${encodeURIComponent(error)}`
     );
   }
 
   if (!code) {
     return NextResponse.redirect(
-      `${appUrl}/dashboard?error=${encodeURIComponent("Missing OAuth code from Instagram")}`
+      `${appUrl}/dashboard/setup?tab=instagram&error=${encodeURIComponent("Missing OAuth code from Instagram")}`
     );
   }
 
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
     store.set(OAUTH_STATE_COOKIE_NAME, "", {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isSecure,
       path: "/",
       maxAge: 0,
     });
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
       !verifyOAuthStateToken(state, user.id)
     ) {
       return NextResponse.redirect(
-        `${appUrl}/dashboard?error=${encodeURIComponent("Invalid OAuth state")}`
+        `${appUrl}/dashboard/setup?tab=instagram&error=${encodeURIComponent("Invalid OAuth state")}`
       );
     }
 
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
 
     if (existing?.userId && existing.userId !== user.id) {
       return NextResponse.redirect(
-        `${appUrl}/dashboard?error=${encodeURIComponent("Instagram account is already connected to another workspace")}`
+        `${appUrl}/dashboard/setup?tab=instagram&error=${encodeURIComponent("Instagram account is already connected to another workspace")}`
       );
     }
 
@@ -101,13 +102,13 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.redirect(
-      `${appUrl}/dashboard?connected=${encodeURIComponent(profile.username)}`
+      `${appUrl}/dashboard/setup?tab=instagram&connected=${encodeURIComponent(profile.username)}`
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : "OAuth callback failed";
     console.error("Instagram OAuth callback error:", err);
     return NextResponse.redirect(
-      `${appUrl}/dashboard?error=${encodeURIComponent(msg)}`
+      `${appUrl}/dashboard/setup?tab=instagram&error=${encodeURIComponent(msg)}`
     );
   }
 }

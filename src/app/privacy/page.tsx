@@ -11,7 +11,7 @@ import {
 export const metadata = buildPageMetadata({
   title: "Privacy Policy",
   description:
-    "AutoDM Studio Privacy Policy explaining how account details, Instagram permissions, and audience contact data are protected.",
+    "cylrcDM Studio Privacy Policy explaining how account details, Instagram permissions, and audience contact data are protected.",
   path: "/privacy",
 });
 
@@ -22,9 +22,9 @@ export default function PrivacyPolicyPage() {
     buildWebSiteNode(),
     buildWebPageNode({
       path,
-      name: "AutoDM Studio Privacy Policy",
+      name: "cylrcDM Studio Privacy Policy",
       description:
-        "How AutoDM Studio collects, protects, and deletes account and Instagram messaging data.",
+        "How cylrcDM Studio collects, protects, and deletes account and Instagram messaging data.",
     }),
     buildBreadcrumbNode(path, [
       { name: "Home", path: "/" },
@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
               1. Information We Collect
             </h2>
             <p>
-              When you create an AutoDM Studio account and connect an Instagram Creator or Business profile, we store your name, email address, connected Instagram profile identifier and handle, encrypted authorization token, and the automation rules and contact interactions needed to deliver your messages.
+              When you create an cylrcDM Studio account and connect an Instagram Creator or Business profile, we store your name, email address, connected Instagram profile identifier and handle, encrypted authorization token, and the automation rules and contact interactions needed to deliver your messages.
             </p>
           </section>
 
@@ -57,7 +57,7 @@ export default function PrivacyPolicyPage() {
               2. How Instagram Data Is Used
             </h2>
             <p>
-              AutoDM Studio uses official Meta-approved Instagram permissions strictly to detect comment, Story, Live, and Direct Message triggers you configure, verify follower status when enabled, and send your automated replies. We never sell, rent, or share your data or your followers&apos; data with advertisers or third parties.
+              cylrcDM Studio uses official Meta-approved Instagram permissions strictly to detect comment, Story, Live, and Direct Message triggers you configure, verify follower status when enabled, and send your automated replies. We never sell, rent, or share your data or your followers&apos; data with advertisers or third parties.
             </p>
           </section>
 

@@ -1,4 +1,5 @@
 import MarketingShell from "@/components/marketing/MarketingShell";
+import { PAID_PLANS_ENABLED } from "@/lib/billingConfig";
 import TemplatesBrowser from "@/components/marketing/TemplatesBrowser";
 import {
   buildBreadcrumbNode,
@@ -13,7 +14,9 @@ import {
 const TEMPLATE_HUB_FAQS: FaqEntry[] = [
   {
     q: "Are all 29 Instagram templates included for free?",
-    a: "Yes! Every template is unlocked across Free ($0), Pro ($9/mo), and Agency ($24/mo) — customize the words, emojis, and links before publishing.",
+    a: PAID_PLANS_ENABLED
+      ? "Yes! Every template is unlocked across Free ($0), Pro ($9/mo), and Agency ($24/mo) — customize the words, emojis, and links before publishing."
+      : "Yes! Every template is 100% free and unlocked for everyone — customize the words, emojis, and links before publishing.",
   },
   {
     q: "What is the difference between Quick Setup and Flow Builder templates?",

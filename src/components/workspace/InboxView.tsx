@@ -521,7 +521,7 @@ export default function InboxView() {
       {/* 1. LEFT CONVERSATION THREAD LIST */}
       <aside
         aria-label="Conversation list"
-        className={`flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-r border-[var(--lg-glass-border)] bg-white md:w-[320px] lg:w-[352px] ${
+        className={`flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-r border-[var(--lg-glass-border)] bg-white md:w-[270px] lg:w-[290px] xl:w-[310px] 2xl:w-[340px] ${
           mobileThreadOpen ? "hidden md:flex" : "flex"
         }`}
       >
@@ -716,8 +716,8 @@ export default function InboxView() {
         {activeThread ? (
           <>
             {/* Conversation Top Bar */}
-            <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--lg-glass-border)] bg-white px-3.5 py-2.5 sm:px-5">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--lg-glass-border)] bg-white px-3.5 py-2 md:flex-nowrap sm:px-5">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setMobileThreadOpen(false)}
@@ -761,7 +761,7 @@ export default function InboxView() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 <JellySwitch
                   size="sm"
                   checked={!activeThread.botPaused}
@@ -776,7 +776,7 @@ export default function InboxView() {
                     );
                   }}
                   label={
-                    <span className="hidden font-mono text-[11px] uppercase sm:inline">
+                    <span className="hidden whitespace-nowrap font-mono text-[11px] uppercase lg:inline">
                       {activeThread.botPaused ? "Bot Paused" : "Bot Active"}
                     </span>
                   }
@@ -793,7 +793,7 @@ export default function InboxView() {
                       next ? "Marked conversation Done." : "Reopened chat."
                     );
                   }}
-                  className={`lg-jelly-btn inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 font-mono text-[11px] font-bold uppercase transition-colors ${
+                  className={`lg-jelly-btn inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 font-mono text-[11px] font-bold uppercase transition-colors ${
                     activeThread.resolved
                       ? "border border-[#0f0f0f]/15 bg-[#f5f5f5] text-[#0f0f0f] hover:bg-[#fff100]"
                       : "bg-[#79ff72] text-[#0f0f0f] hover:bg-[#5ef256]"
@@ -816,7 +816,7 @@ export default function InboxView() {
                   type="button"
                   onClick={() => setDetailsOpen((v) => !v)}
                   aria-label="Toggle contact details"
-                  className="lg-jelly-btn flex h-9 w-9 items-center justify-center rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] text-[#0f0f0f] xl:hidden"
+                  className="lg-jelly-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] text-[#0f0f0f] 2xl:hidden"
                 >
                   {detailsOpen ? (
                     <PanelRightClose className="h-4 w-4" aria-hidden="true" />
@@ -1119,7 +1119,7 @@ export default function InboxView() {
                         aria-label="Edit canned replies"
                         title="Edit canned replies"
                         onClick={handleOpenCannedEditor}
-                        className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#0f0f0f]/15 bg-white px-3 font-mono text-[10px] font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f0f0f]"
+                        className="lg-jelly-btn inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-3 font-mono text-[10px] font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f0f0f]"
                       >
                         <Pencil className="h-3 w-3" aria-hidden="true" />
                         <span className="hidden sm:inline">Edit</span>
@@ -1223,7 +1223,7 @@ export default function InboxView() {
                                 setCannedDraft([...QUICK_REPLIES]);
                                 setCannedError(null);
                               }}
-                              className="lg-jelly-btn inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-semibold text-[#525252] hover:bg-[#f5f5f5] hover:text-[#0f0f0f]"
+                              className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold text-[#525252] hover:bg-[#f5f5f5] hover:text-[#0f0f0f]"
                             >
                               Reset Defaults
                             </button>
@@ -1231,7 +1231,7 @@ export default function InboxView() {
                               type="button"
                               disabled={cannedSaving}
                               onClick={() => void handleSaveCannedReplies()}
-                              className="lg-prominent inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 font-mono text-[11px] font-bold uppercase disabled:opacity-50"
+                              className="lg-prominent inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 font-mono text-[11px] font-bold uppercase disabled:opacity-50"
                             >
                               {cannedSaving && (
                                 <Loader2
@@ -1249,7 +1249,7 @@ export default function InboxView() {
 
                   <div className="flex items-end gap-2">
                     <textarea
-                      rows={2}
+                      rows={1}
                       maxLength={1000}
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
@@ -1263,12 +1263,12 @@ export default function InboxView() {
                         activeThread.username || activeThread.igUserId
                       }... (Enter to send)`}
                       aria-label="Reply in Instagram Direct"
-                      className="min-h-[46px] flex-1 resize-none rounded-2xl border border-[#0f0f0f]/15 bg-[#f5f5f5] px-4 py-2.5 text-base text-[#0f0f0f] placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none sm:text-sm"
+                      className="min-h-[42px] flex-1 resize-none rounded-2xl border border-[#0f0f0f]/15 bg-[#f5f5f5] px-4 py-2.5 text-base text-[#0f0f0f] placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none sm:text-sm"
                     />
                     <button
                       type="submit"
                       disabled={sending || !replyText.trim()}
-                      className="lg-prominent inline-flex min-h-[46px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-5 font-mono text-xs font-bold uppercase tracking-[0.04em] disabled:opacity-50"
+                      className="lg-prominent inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 font-mono text-xs font-bold uppercase tracking-[0.04em] disabled:opacity-50"
                     >
                       {sending ? (
                         <Loader2
@@ -1348,14 +1348,14 @@ export default function InboxView() {
         )}
       </section>
 
-      {/* 3. RIGHT CONTACT CRM INSPECTOR (Docked on xl+, Slide-Over on < xl) */}
+      {/* 3. RIGHT CONTACT CRM INSPECTOR (Docked on 2xl+, Slide-Over on < 2xl) */}
       {activeThread && (
         <aside
           aria-label="Contact details"
-          className={`min-h-0 w-[300px] shrink-0 flex-col overflow-hidden border-l border-[var(--lg-glass-border)] bg-white ${
+          className={`min-h-0 w-[280px] shrink-0 flex-col overflow-hidden border-l border-[var(--lg-glass-border)] bg-white 2xl:w-[300px] ${
             detailsOpen
-              ? "fixed inset-y-0 right-0 z-40 flex shadow-2xl xl:static xl:shadow-none"
-              : "hidden xl:flex"
+              ? "fixed inset-y-0 right-0 z-40 flex shadow-2xl 2xl:static 2xl:shadow-none"
+              : "hidden 2xl:flex"
           }`}
         >
           <div className="flex items-center justify-between border-b border-[var(--lg-glass-border)] px-4 py-3.5">
@@ -1366,7 +1366,7 @@ export default function InboxView() {
               type="button"
               onClick={() => setDetailsOpen(false)}
               aria-label="Close contact details"
-              className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#f5f5f5] xl:hidden"
+              className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#f5f5f5] 2xl:hidden"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

@@ -6,9 +6,11 @@ import {
   ChevronLeft,
   Image as ImageIcon,
   Link2,
+  Mic,
   Phone,
   Send,
   Smile,
+  Sticker,
   Video,
 } from "lucide-react";
 import type { CarouselCardItem } from "@/components/workspace/types";
@@ -272,39 +274,49 @@ export default function InstagramDmPhonePreview({
       {onSendMessage ? (
         <form
           onSubmit={handleFormSubmit}
-          className="mx-3.5 mb-3 mt-1 flex shrink-0 items-center gap-2.5 rounded-full bg-[#1c1c1e] px-3 py-2 sm:mx-4 sm:mb-3.5"
+          className="mx-3.5 mb-3 mt-1 flex min-h-[42px] shrink-0 items-center gap-2.5 rounded-full border border-white/10 bg-[#222327] py-1.5 pl-3 pr-1.5 sm:mx-4 sm:mb-3.5"
         >
-          <button
-            type="submit"
-            aria-label="Send message"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0084ff] text-white"
-          >
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          <Smile
+            className="h-[18px] w-[18px] shrink-0 text-white/90"
+            aria-hidden="true"
+          />
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Message..."
             aria-label="Test Instagram DM message"
-            className="min-w-0 flex-1 bg-transparent text-xs text-white placeholder:text-white/45 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-xs text-white placeholder:text-white/50 focus:outline-none"
           />
-          <Smile
-            className="h-4 w-4 shrink-0 text-white/60"
-            aria-hidden="true"
-          />
+          {draft.trim() ? (
+            <button
+              type="submit"
+              aria-label="Send message"
+              className="flex h-7 w-10 shrink-0 items-center justify-center rounded-full bg-[#4a5df9] text-white transition hover:bg-[#3f52ec] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4a5df9] focus-visible:ring-offset-1 focus-visible:ring-offset-[#222327]"
+            >
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="flex shrink-0 items-center gap-2.5 pr-1.5 text-white/90">
+              <Mic className="h-4 w-4" aria-hidden="true" />
+              <ImageIcon className="h-4 w-4" aria-hidden="true" />
+              <Sticker className="h-4 w-4" aria-hidden="true" />
+            </div>
+          )}
         </form>
       ) : (
         <div
           aria-hidden="true"
-          className="mx-3.5 mb-3 mt-1 flex shrink-0 items-center gap-2.5 rounded-full bg-[#1c1c1e] px-3 py-2 sm:mx-4 sm:mb-3.5"
+          className="mx-3.5 mb-3 mt-1 flex min-h-[42px] shrink-0 items-center gap-2.5 rounded-full border border-white/10 bg-[#222327] px-3 py-2 sm:mx-4 sm:mb-3.5"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0084ff] text-white">
-            <Send className="h-3.5 w-3.5" />
-          </span>
-          <span className="min-w-0 flex-1 text-xs text-white/45">
+          <Smile className="h-[18px] w-[18px] shrink-0 text-white/90" />
+          <span className="min-w-0 flex-1 text-xs text-white/50">
             Message...
           </span>
-          <Smile className="h-4 w-4 shrink-0 text-white/60" />
+          <div className="flex shrink-0 items-center gap-2.5 text-white/90">
+            <Mic className="h-4 w-4" />
+            <ImageIcon className="h-4 w-4" />
+            <Sticker className="h-4 w-4" />
+          </div>
         </div>
       )}
     </div>

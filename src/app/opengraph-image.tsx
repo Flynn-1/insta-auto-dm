@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
+import { PAID_PLANS_ENABLED } from "@/lib/billingConfig";
 
-export const alt = "AutoDM Studio — Social Smarter, Not Harder";
+export const alt = "cylrcDM Studio — Social Smarter, Not Harder";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -54,7 +55,7 @@ export default function OpenGraphImage() {
                 letterSpacing: "-0.03em",
               }}
             >
-              AutoDM
+              cylrcDM
             </span>
           </div>
 
@@ -110,7 +111,13 @@ export default function OpenGraphImage() {
             { label: "Comment-to-DM", bg: "#fff100", fg: "#0f0f0f" },
             { label: "Follow to DM", bg: "#fa0cf7", fg: "#0f0f0f" },
             { label: "29 Templates", bg: "#27272a", fg: "#ffffff" },
-            { label: "Flat $9/mo · Unlimited Contacts", bg: "#27272a", fg: "#ffffff" },
+            {
+              label: PAID_PLANS_ENABLED
+                ? "Flat $9/mo · Unlimited Contacts"
+                : "100% Free · Unlimited Contacts",
+              bg: "#27272a",
+              fg: "#ffffff",
+            },
           ].map((pill) => (
             <div
               key={pill.label}

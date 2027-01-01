@@ -21,6 +21,17 @@ export default async function SetupPage() {
 
   return (
     <SetupView
+      currentUser={
+        user
+          ? {
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              role: user.role,
+              isDemo: isDemoUser(user),
+            }
+          : null
+      }
       operatorAppUrl={
         showOperatorInfra
           ? process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"

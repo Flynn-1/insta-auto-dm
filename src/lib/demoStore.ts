@@ -511,7 +511,7 @@ function createSeedState(): DemoState {
             ctaLabel: "Download Creator Kit",
             ctaUrl: "https://cylrc.com/kit",
             footerText:
-              "Sent via AutoDM Studio · Reply to this email if you have any questions.",
+              "Sent via cylrcDM Studio · Reply to this email if you have any questions.",
             fallbackDmMessage:
               "Here is your direct link to the 2026 Creator Kit: https://cylrc.com/kit",
           },

@@ -38,7 +38,7 @@ const ADDABLE_STEP_TYPES: Array<{
 }> = [
   { type: "MESSAGE", label: "Send message", hint: "Follow-up DM with optional button" },
   { type: "QUICK_REPLY", label: "Quick replies", hint: "Up to 13 tappable options" },
-  { type: "DELAY", label: "Wait / delay", hint: "Pause before next step (Cron)" },
+  { type: "DELAY", label: "Wait / delay", hint: "Pause before next step" },
   { type: "WAIT_FOR_INPUT", label: "Ask for input", hint: "Capture email, phone, or text" },
   { type: "FOLLOW_UP_NUDGE", label: "Follow-up nudge", hint: "Only sends if link unclicked" },
   { type: "WEBHOOK", label: "Webhook call", hint: "POST lead data to external URL" },
@@ -604,6 +604,8 @@ export default function AutomationBuilder({
                           <img
                             src={m.thumbnail_url || m.media_url}
                             alt=""
+                            loading="lazy"
+                            decoding="async"
                             className="h-10 w-10 object-cover"
                           />
                         ) : (
@@ -1028,7 +1030,7 @@ export default function AutomationBuilder({
               </h3>
             </div>
             <p className="text-xs text-muted">
-              POST trigger and lead metadata to your CRM, Zapier, or Make endpoint with an optional HMAC-SHA256 signature (<code className="font-mono-code">X-AutoDM-Signature</code>).
+              POST trigger and lead metadata to your CRM, Zapier, or Make endpoint with an optional HMAC-SHA256 signature (<code className="font-mono-code">X-cylrcDM-Signature</code>).
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>

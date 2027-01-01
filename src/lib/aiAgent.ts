@@ -522,7 +522,7 @@ export async function callByokProvider(
       endpoint = validated.url;
       headers["HTTP-Referer"] =
         process.env.NEXT_PUBLIC_APP_URL || "https://autodm.studio";
-      headers["X-Title"] = "AutoDM Studio";
+      headers["X-Title"] = "cylrcDM Studio";
     }
 
     headers["Authorization"] = `Bearer ${params.apiKey.trim()}`;

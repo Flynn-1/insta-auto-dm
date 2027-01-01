@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata = buildPageMetadata({
   title: "Log In or Get Started Free",
   description:
-    "Sign in to AutoDM Studio or create your free account to automate Instagram comments, Story replies, and Follow to DM flows.",
+    "Sign in to cylrcDM Studio or create your free account to automate Instagram comments, Story replies, and Follow to DM flows.",
   path: "/login",
   noIndex: true,
 });
@@ -58,8 +58,8 @@ export default async function LoginPage() {
             href="/"
             className="inline-flex min-h-[44px] items-center gap-2 rounded-full pr-2 text-[#0f0f0f]"
           >
-            <BrandLogo size={28} className="rounded-full" />
-            <span className="font-display text-base font-bold">AutoDM</span>
+            <BrandLogo size={28} priority className="rounded-full" />
+            <span className="font-display text-base font-bold">cylrcDM</span>
           </Link>
           <Link
             href="/"
@@ -84,9 +84,9 @@ export default async function LoginPage() {
             href="/"
             className="inline-flex min-h-[44px] items-center gap-2.5 text-white transition hover:opacity-90"
           >
-            <BrandLogo size={36} className="rounded-full" />
+            <BrandLogo size={36} priority className="rounded-full" />
             <span className="font-display text-xl font-bold tracking-tight">
-              AutoDM
+              cylrcDM
             </span>
           </Link>
           <Link

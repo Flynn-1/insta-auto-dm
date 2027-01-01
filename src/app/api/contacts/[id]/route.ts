@@ -18,7 +18,7 @@ const updateContactSchema = z.object({
   email: z.string().email().max(254).optional().or(z.literal("")).nullable(),
   phone: z.string().max(40).optional().nullable(),
   tags: z.array(z.string().max(40)).max(50).optional(),
-  customFields: z.record(z.unknown()).optional(),
+  customFields: z.record(z.string(), z.unknown()).optional(),
 });
 
 function normalizeNullable(value: string | null | undefined) {

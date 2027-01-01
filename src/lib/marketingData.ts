@@ -40,7 +40,7 @@ export const FEATURE_PAGES: HubPageContent[] = [
       "Send links in Instagram comments automatically",
     ],
     h1: "Turn comments into conversations that sell.",
-    lead: "Every time someone comments your keyword on a Reel or post, AutoDM posts a natural public reply to boost your reach and drops your link straight into their inbox.",
+    lead: "Every time someone comments your keyword on a Reel or post, cylrcDM posts a natural public reply to boost your reach and drops your link straight into their inbox.",
     metrics: [
       { value: "Under 1s", label: "Instant reply while excitement is high" },
       { value: "3x–5x", label: "More clicks than sending people to link-in-bio" },
@@ -91,7 +91,7 @@ export const FEATURE_PAGES: HubPageContent[] = [
     faqs: [
       {
         q: "Will Comment-to-DM get my Instagram account flagged?",
-        a: "Never! AutoDM uses 100% official Meta-approved Instagram permissions — zero password sharing, zero shady bots, and full compliance with Instagram rules.",
+        a: "Never! cylrcDM uses 100% official Meta-approved Instagram permissions — zero password sharing, zero shady bots, and full compliance with Instagram rules.",
       },
       {
         q: "What if someone misspells my keyword in the comments?",
@@ -103,7 +103,7 @@ export const FEATURE_PAGES: HubPageContent[] = [
       },
       {
         q: "Do I pay more if a Reel gets 50,000 comments?",
-        a: "Nope. Unlike tools that hike your price as contacts grow, AutoDM stays flat at $9/mo.",
+        a: "Nope. Unlike tools that hike your price as contacts grow, cylrcDM stays flat at $9/mo.",
       },
     ],
   },
@@ -176,7 +176,7 @@ export const FEATURE_PAGES: HubPageContent[] = [
       },
       {
         q: "What if someone taps 'I'm following' without actually following?",
-        a: "AutoDM checks live — if they haven't tapped Follow yet, it sends a friendly nudge asking them to follow first and try again.",
+        a: "cylrcDM checks live — if they haven't tapped Follow yet, it sends a friendly nudge asking them to follow first and try again.",
       },
       {
         q: "Can I customize the Follow prompt message?",
@@ -331,7 +331,7 @@ export const FEATURE_PAGES: HubPageContent[] = [
     faqs: [
       {
         q: "Will people who already clicked my link get annoyed by a follow-up?",
-        a: "Never! AutoDM knows who already tapped your button and only nudges people who haven't clicked yet.",
+        a: "Never! cylrcDM knows who already tapped your button and only nudges people who haven't clicked yet.",
       },
       {
         q: "Why does the follow-up send at 23 hours?",
@@ -386,7 +386,7 @@ export const FEATURE_PAGES: HubPageContent[] = [
       {
         title: "Reply personally with smart bot pause",
         detail:
-          "Send a personal DM or saved quick reply — AutoDM pauses bot triggers for that contact so it never interrupts you.",
+          "Send a personal DM or saved quick reply — cylrcDM pauses bot triggers for that contact so it never interrupts you.",
       },
     ],
     beforeItems: [
@@ -408,7 +408,7 @@ export const FEATURE_PAGES: HubPageContent[] = [
     faqs: [
       {
         q: "Will my automations interrupt me while I'm chatting with someone live?",
-        a: "No! Whenever you send a manual reply in Live Chat (or flip the Bot Paused switch), AutoDM pauses automated triggers for that person while keeping automations running for everyone else.",
+        a: "No! Whenever you send a manual reply in Live Chat (or flip the Bot Paused switch), cylrcDM pauses automated triggers for that person while keeping automations running for everyone else.",
       },
       {
         q: "Why do some conversations show a 24-hour window timer?",
@@ -492,7 +492,7 @@ export const SOLUTION_PAGES: HubPageContent[] = [
       },
       {
         q: "Are there spam risks?",
-        a: "Zero risk. AutoDM uses official Meta-approved Instagram messaging with built-in safety pacing.",
+        a: "Zero risk. cylrcDM uses official Meta-approved Instagram messaging with built-in safety pacing.",
       },
     ],
   },
@@ -655,7 +655,7 @@ export const SOLUTION_PAGES: HubPageContent[] = [
       "Unlimited contacts Instagram DM tool",
     ],
     h1: "You went viral. Your monthly bill shouldn't.",
-    lead: "Contact-based tools charge you for every person who ever commented on a past Reel. One viral hit with 25,000 commenters can jump a $15 plan past $145/mo overnight. AutoDM stays $9/mo flat.",
+    lead: "Contact-based tools charge you for every person who ever commented on a past Reel. One viral hit with 25,000 commenters can jump a $15 plan past $145/mo overnight. cylrcDM stays $9/mo flat.",
     metrics: [
       { value: "$0", label: "Per-contact & per-DM overage charges forever" },
       { value: "$9 / mo", label: "Flat Pro plan with unlimited contacts" },
@@ -666,7 +666,7 @@ export const SOLUTION_PAGES: HubPageContent[] = [
       followerHandle: "48,200 Reel Commenters",
       followerMessage: "61,400 automated DMs sent this month",
       dmReply:
-        "Contact-metered bill: ~$265/mo. Your AutoDM Pro bill: $9/mo flat.",
+        "Contact-metered bill: ~$265/mo. Your cylrcDM Pro bill: $9/mo flat.",
       ctaButton: "Calculate Your Savings",
       publicNote: "Celebrate going viral — never fear it",
     },

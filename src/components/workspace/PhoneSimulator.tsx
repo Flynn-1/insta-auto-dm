@@ -14,6 +14,7 @@ import {
   Link2,
   Loader2,
   MessageCircle,
+  Mic,
   MoreHorizontal,
   Phone,
   Play,
@@ -22,6 +23,7 @@ import {
   Send,
   Smile,
   Sparkles,
+  Sticker,
   Video,
 } from "lucide-react";
 import JellyTabs from "@/components/ui/JellyTabs";
@@ -388,21 +390,23 @@ export default function PhoneSimulator({
                 </div>
               </div>
 
-              {/* Bottom black IG nav bar */}
-              <div className="flex shrink-0 items-center justify-around border-t border-white/10 bg-black py-2">
-                <Home className="h-4 w-4 text-white/70" aria-hidden="true" />
-                <Search className="h-4 w-4 text-white/70" aria-hidden="true" />
-                <Film
-                  className="h-4 w-4 fill-white/25 stroke-[2.25] text-white"
-                  aria-hidden="true"
-                />
-                <Send className="h-4 w-4 text-white/70" aria-hidden="true" />
-                <span
-                  aria-hidden="true"
-                  className="flex h-4 w-4 items-center justify-center rounded-full border border-white/75 bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-[7px] font-bold uppercase text-white"
-                >
-                  {username.slice(0, 1)}
-                </span>
+              {/* Bottom dark IG nav bar (floating capsule) */}
+              <div className="shrink-0 bg-black px-3 pb-2 pt-1">
+                <div className="flex items-center justify-around rounded-full border border-white/10 bg-[#1a1a1d] py-1.5">
+                  <Home className="h-4 w-4 text-white/65" aria-hidden="true" />
+                  <Film
+                    className="h-4 w-4 fill-white/20 stroke-[2.25] text-white"
+                    aria-hidden="true"
+                  />
+                  <Send className="h-4 w-4 text-white/65" aria-hidden="true" />
+                  <Search className="h-4 w-4 text-white/65" aria-hidden="true" />
+                  <span
+                    aria-hidden="true"
+                    className="flex h-4 w-4 items-center justify-center rounded-full border border-white/65 bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-[7px] font-bold uppercase text-white"
+                  >
+                    {username.slice(0, 1)}
+                  </span>
+                </div>
               </div>
             </div>
           ) : (
@@ -1305,19 +1309,34 @@ export default function PhoneSimulator({
             {/* IG DM input bar */}
             <form
               onSubmit={handleSubmit}
-              className="m-2 flex shrink-0 items-center gap-2 rounded-full bg-[#1c1c1e] px-2.5 py-1.5 sm:m-2.5"
+              className="m-2 flex min-h-[38px] shrink-0 items-center gap-2 rounded-full border border-white/10 bg-[#222327] py-1 pl-2.5 pr-1.5 sm:m-2.5"
             >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0084ff] text-white">
-                <Send className="h-3 w-3" aria-hidden="true" />
-              </span>
+              <Smile
+                className="h-[18px] w-[18px] shrink-0 text-white/90"
+                aria-hidden="true"
+              />
               <input
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Message..."
                 aria-label="Test DM input"
-                className="min-w-0 flex-1 bg-transparent text-[11px] text-white placeholder:text-white/45 focus:outline-none"
+                className="min-w-0 flex-1 bg-transparent text-[11px] text-white placeholder:text-white/50 focus:outline-none"
               />
-              <Smile className="h-4 w-4 shrink-0 text-white/60" aria-hidden="true" />
+              {draft.trim() ? (
+                <button
+                  type="submit"
+                  aria-label="Send message"
+                  className="flex h-7 w-10 shrink-0 items-center justify-center rounded-full bg-[#4a5df9] text-white transition hover:bg-[#3f52ec] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4a5df9] focus-visible:ring-offset-1 focus-visible:ring-offset-[#222327]"
+                >
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ) : (
+                <div className="flex shrink-0 items-center gap-2.5 pr-1.5 text-white/90">
+                  <Mic className="h-4 w-4" aria-hidden="true" />
+                  <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                  <Sticker className="h-4 w-4" aria-hidden="true" />
+                </div>
+              )}
             </form>
           </div>
         )}

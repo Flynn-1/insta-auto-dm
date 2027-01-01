@@ -42,11 +42,11 @@ const RELEASES = [
 ];
 
 export const metadata = buildPageMetadata({
-  title: "Product Updates — What's New in AutoDM",
+  title: "Product Updates — What's New in cylrcDM",
   description:
-    "Stay updated on the latest product enhancements, templates, and Instagram growth features in AutoDM.",
+    "Stay updated on the latest product enhancements, templates, and Instagram growth features in cylrcDM.",
   path: "/changelog",
-  keywords: ["AutoDM product updates", "AutoDM changelog"],
+  keywords: ["cylrcDM product updates", "cylrcDM changelog"],
 });
 
 export default function ChangelogPage() {
@@ -56,7 +56,7 @@ export default function ChangelogPage() {
     buildWebSiteNode(),
     buildWebPageNode({
       path,
-      name: "Product Updates | AutoDM Studio",
+      name: "Product Updates | cylrcDM Studio",
       description: "Stay updated on our latest product enhancements and improvements.",
       type: "CollectionPage",
     }),
@@ -74,7 +74,7 @@ export default function ChangelogPage() {
             Product Updates
           </span>
           <h1 className="heading-balance mt-5 font-display text-[clamp(2.3rem,4.8vw,3.8rem)] font-bold leading-[1.03] tracking-[-0.035em] text-[#0f0f0f]">
-            What&apos;s new in AutoDM
+            What&apos;s new in cylrcDM
           </h1>
           <p className="mt-3 text-base text-[#444444]">
             Fresh templates, faster workflows, and smarter ways to turn followers into fans.

@@ -86,6 +86,7 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${bricolage.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
     >
       <body className="min-h-[100dvh] bg-[var(--lg-canvas)] font-sans text-[var(--lg-text-primary)] antialiased">
         {children}

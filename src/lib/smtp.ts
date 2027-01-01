@@ -416,13 +416,13 @@ export async function verifyAndSendTestEmail(opts: {
     ? emailSchema.safeParse(opts.replyTo.trim())
     : null;
 
-  const subject = "AutoDM Studio — SMTP Connection Verified";
+  const subject = "cylrcDM Studio — SMTP Connection Verified";
   const html = renderBrandedEmailHtml({
     headerTitle: "SMTP Connection Verified",
     brandColor: "#1D4ED8",
     subject,
-    body: `Your BYOK SMTP server (${opts.host.trim()}:${opts.port}) is connected and ready to deliver automated lead magnet emails from AutoDM Studio.\n\nFor best inbox placement, ensure SPF, DKIM, and DMARC records are configured on your sending domain.`,
-    footerText: "Test email sent from AutoDM Studio Settings → Email (SMTP)",
+    body: `Your BYOK SMTP server (${opts.host.trim()}:${opts.port}) is connected and ready to deliver automated lead magnet emails from cylrcDM Studio.\n\nFor best inbox placement, ensure SPF, DKIM, and DMARC records are configured on your sending domain.`,
+    footerText: "Test email sent from cylrcDM Studio Settings → Email (SMTP)",
   });
   const text = stripHtmlToText(html);
 
@@ -436,7 +436,7 @@ export async function verifyAndSendTestEmail(opts: {
   try {
     await transporter.verify();
     const info = await transporter.sendMail({
-      from: buildFromHeader(opts.fromName || "AutoDM Studio", parsedFrom.data),
+      from: buildFromHeader(opts.fromName || "cylrcDM Studio", parsedFrom.data),
       to: parsedTo.data,
       ...(parsedReplyTo?.success ? { replyTo: parsedReplyTo.data } : {}),
       subject,

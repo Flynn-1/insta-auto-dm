@@ -257,20 +257,20 @@ export default function AutomationsView() {
   return (
     <div className="space-y-5 text-[var(--lg-text-primary)]">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 md:flex-nowrap">
+        <div className="min-w-0 flex-1">
           <h1 className="heading-balance font-display text-2xl font-semibold tracking-[-0.025em]">
             My Automations
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => {
               let showModal = true;
               try {
-                if (localStorage.getItem("autodm:showTemplatesModal") === "false") {
+                if (localStorage.getItem("u_4c7b") === "false") {
                   showModal = false;
                 }
               } catch {
@@ -279,7 +279,7 @@ export default function AutomationsView() {
               if (showModal) setTemplatesOpen(true);
               else router.push("/dashboard/studio");
             }}
-            className="lg-prominent inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full px-5 font-mono text-xs font-bold uppercase tracking-[0.04em]"
+            className="lg-prominent inline-flex min-h-[42px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 font-mono text-xs font-bold uppercase tracking-[0.04em] md:min-h-[40px] xl:px-5"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             New Automation
@@ -781,8 +781,8 @@ export default function AutomationsView() {
                   </div>
                   <p className="text-xs leading-relaxed text-[var(--lg-text-muted)]">
                     Matching comments not already queued will be staggered as safe
-                    pending DM jobs (capped at 100 per run) so Hostinger Cron sends
-                    them without spam flags.
+                    pending DM jobs (capped at 100 per run) so they are sent
+                    safely without spam flags.
                     {backfillPreview.demo ? " (Demo preview data.)" : ""}
                   </p>
                 </div>

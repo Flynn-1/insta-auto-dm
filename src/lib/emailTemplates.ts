@@ -54,7 +54,7 @@ export const EMAIL_TEMPLATE_PRESETS: EmailTemplatePreset[] = [
       "Hey {name},\n\nThanks for dropping a comment! Here's the exact link I promised so you can dive right in.\n\nReply directly to this email if you have any questions.",
     defaultCtaLabel: "Access Your Resource",
     defaultCtaUrl: "https://cylrc.com/guide",
-    defaultFooterText: "Sent via AutoDM Studio · Reply anytime if you need help.",
+    defaultFooterText: "Sent via cylrcDM Studio · Reply anytime if you need help.",
   },
   {
     id: "editorial-newsletter",
@@ -68,7 +68,7 @@ export const EMAIL_TEMPLATE_PRESETS: EmailTemplatePreset[] = [
       "Hi {name},\n\nI put together the full breakdown from my latest Reel so you can bookmark it and apply it step by step.\n\nInside, you'll find the exact templates, prompts, and checklists I use every week.",
     defaultCtaLabel: "Read the Full Issue",
     defaultCtaUrl: "https://cylrc.com/dispatch",
-    defaultFooterText: "Warmly,\nSent from AutoDM Studio",
+    defaultFooterText: "Warmly,\nSent from cylrcDM Studio",
   },
   {
     id: "offer-hero",
@@ -82,7 +82,7 @@ export const EMAIL_TEMPLATE_PRESETS: EmailTemplatePreset[] = [
       "Hey {name} — you're in!\n\nBecause you commented on the Reel, you unlocked early access plus 25% off before doors close this week.\n\nUse code CREATOR25 at checkout.",
     defaultCtaLabel: "Claim Early Access",
     defaultCtaUrl: "https://cylrc.com/offer",
-    defaultFooterText: "Limited-time invite · Sent via AutoDM Studio",
+    defaultFooterText: "Limited-time invite · Sent via cylrcDM Studio",
   },
   {
     id: "vip-booking",
@@ -96,7 +96,7 @@ export const EMAIL_TEMPLATE_PRESETS: EmailTemplatePreset[] = [
       "Hi {name},\n\nThanks for reaching out on Instagram. I've reserved a few 1-on-1 slots this week so we can map out your strategy together.\n\nPick the time that works best for your timezone below.",
     defaultCtaLabel: "Book Your Calendar Slot",
     defaultCtaUrl: "https://cylrc.com/book",
-    defaultFooterText: "VIP Concierge · Sent via AutoDM Studio",
+    defaultFooterText: "VIP Concierge · Sent via cylrcDM Studio",
   },
 ];
 
@@ -327,7 +327,7 @@ export function renderEmailTemplateHtml(
     : "";
   const safeFooter = opts.footerText?.trim()
     ? escapeHtml(opts.footerText.trim()).replace(/\r?\n/g, "<br />")
-    : "Sent via AutoDM Studio";
+    : "Sent via cylrcDM Studio";
 
   if (style === "editorial-newsletter") {
     const paragraphs = formatParagraphs(

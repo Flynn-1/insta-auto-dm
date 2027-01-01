@@ -371,7 +371,7 @@ export default function ReelStudio() {
 
     if (!mode) {
       try {
-        const pref = localStorage.getItem("autodm:defaultMode");
+        const pref = localStorage.getItem("u_9a1f");
         if (pref === "flow" || pref === "quick") setBuilderMode(pref);
       } catch {
         // ignore storage errors
@@ -870,25 +870,27 @@ export default function ReelStudio() {
       }`}
     >
       {/* Liquid Glass Builder Top Bar */}
-      <header className="lg-clear-glass sticky top-0 z-40 flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-2.5 border-x-0 border-t-0 px-3 py-2 sm:gap-3 sm:px-4">
+      <header className="lg-clear-glass sticky top-0 z-40 flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-2 border-x-0 border-t-0 px-3 py-2 md:flex-nowrap md:gap-3 lg:px-4">
         {/* Left: Breadcrumb Automations > Editable Title + LIVE/STOPPED badge */}
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-initial">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
           <Link
             href="/dashboard/automations"
-            className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] sm:min-h-[38px]"
+            aria-label="Back to Automations"
+            title="Automations"
+            className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] sm:min-h-[36px] 2xl:px-2.5"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Automations</span>
+            <span className="hidden 2xl:inline">Automations</span>
           </Link>
-          <span className="text-xs text-[var(--lg-text-muted)]" aria-hidden="true">
+          <span className="shrink-0 text-xs text-[var(--lg-text-muted)]" aria-hidden="true">
             ›
           </span>
           <input
             aria-label="Automation name"
+            title={name}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            size={Math.max(10, Math.min(28, name.length + 2))}
-            className="min-w-0 max-w-[160px] rounded-lg bg-transparent px-1.5 py-1 text-base font-semibold text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)] focus:bg-[var(--lg-surface-2)] focus:outline-none sm:max-w-[260px] sm:text-sm"
+            className="min-w-0 max-w-[220px] shrink truncate rounded-lg bg-transparent px-1.5 py-1 text-base font-semibold text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)] focus:bg-[var(--lg-surface-2)] focus:outline-none sm:text-sm"
           />
           <span
             className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tracking-wide"
@@ -908,7 +910,7 @@ export default function ReelStudio() {
           </span>
           {selectedAccount && (
             <span
-              className={`hidden shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase sm:inline-flex ${
+              className={`hidden shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase xl:inline-flex ${
                 isFacebook
                   ? "bg-[#EFF6FF] text-[#1D4ED8]"
                   : "bg-[#FCE7F3] text-[#9D174D]"
@@ -920,7 +922,7 @@ export default function ReelStudio() {
         </div>
 
         {/* Center: Unified Jelly Mode Switcher (confirms before switching saved automations) */}
-        <div className="order-3 flex w-full items-center justify-center sm:order-2 sm:w-auto">
+        <div className="order-3 flex w-full shrink-0 items-center justify-center md:order-2 md:w-auto">
           {loading || (Boolean(editingRuleId) && !stepsHydrated && !stepsLoadFailed) ? (
             <div
               aria-hidden="true"
@@ -954,7 +956,7 @@ export default function ReelStudio() {
               size="sm"
               variant="light"
               fullWidth
-              className="sm:inline-flex sm:w-auto"
+              className="md:inline-flex md:w-auto"
               items={[
                 { value: "quick", label: "Quick Automation" },
                 { value: "flow", label: "Flow Builder" },
@@ -964,10 +966,10 @@ export default function ReelStudio() {
         </div>
 
         {/* Right: Saved status + Preview (Flow mode) + Stop/Start + Set Live CTA */}
-        <div className="order-2 flex items-center gap-1.5 sm:order-3 sm:gap-2">
+        <div className="order-2 flex shrink-0 items-center gap-1 sm:gap-1.5 md:order-3 xl:gap-2">
           {builderMode === "flow" && (
             <>
-              <span className="hidden items-center gap-1 text-[11px] font-medium text-[var(--lg-text-muted)] md:inline-flex">
+              <span className="hidden items-center gap-1 whitespace-nowrap text-[11px] font-medium text-[var(--lg-text-muted)] 2xl:inline-flex">
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 {editingRuleId ? "Saved" : "Draft"}
               </span>
@@ -977,7 +979,7 @@ export default function ReelStudio() {
                 onClick={() => flowHandleRef.current?.undo()}
                 aria-label="Undo"
                 title="Undo (Ctrl+Z)"
-                className="lg-jelly-btn inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35 sm:h-9 sm:w-9"
+                className="lg-jelly-btn inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35 sm:h-8 sm:w-8 xl:h-9 xl:w-9"
               >
                 <Undo2 className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -987,17 +989,19 @@ export default function ReelStudio() {
                 onClick={() => flowHandleRef.current?.redo()}
                 aria-label="Redo"
                 title="Redo (Ctrl+Shift+Z)"
-                className="lg-jelly-btn inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35 sm:h-9 sm:w-9"
+                className="lg-jelly-btn inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-35 sm:h-8 sm:w-8 xl:h-9 xl:w-9"
               >
                 <Redo2 className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setShowFlowLeadModal(true)}
-                className="lg-jelly-btn inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)] sm:h-9 sm:min-h-0 sm:px-3.5"
+                aria-label="Lead & Email"
+                title="Lead & Email"
+                className="lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)] sm:h-9 sm:min-h-0 xl:px-3.5"
               >
                 <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Lead &amp; Email</span>
+                <span className="hidden xl:inline">Lead &amp; Email</span>
                 {(leadEmailConfig.collectLeadEnabled ||
                   leadEmailConfig.sendEmailEnabled) && (
                   <span
@@ -1009,7 +1013,7 @@ export default function ReelStudio() {
               <button
                 type="button"
                 onClick={() => setShowFlowPreview(true)}
-                className="lg-jelly-btn inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)] sm:h-9 sm:min-h-0"
+                className="lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:bg-[var(--lg-surface-2)] sm:h-9 sm:min-h-0 xl:px-3.5"
               >
                 Preview
               </button>
@@ -1019,7 +1023,7 @@ export default function ReelStudio() {
             <button
               type="button"
               onClick={handleToggleActive}
-              className="lg-jelly-btn inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold transition hover:opacity-85 sm:h-9 sm:min-h-0"
+              className="lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-2.5 text-xs font-semibold transition hover:opacity-85 sm:h-9 sm:min-h-0 xl:px-3.5"
               style={
                 isActive
                   ? { color: "var(--lg-negative-text)" }
@@ -1033,7 +1037,7 @@ export default function ReelStudio() {
             type="button"
             disabled={savingRule}
             onClick={() => handleSaveRule()}
-            className="lg-prominent inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-semibold disabled:opacity-60 sm:h-9 sm:min-h-0"
+            className="lg-prominent inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold disabled:opacity-60 sm:h-9 sm:min-h-0 xl:px-4"
           >
             {savingRule && (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -2247,7 +2251,7 @@ export default function ReelStudio() {
               <button
                 type="button"
                 onClick={() => setShowFlowLeadModal(false)}
-                className="lg-prominent inline-flex min-h-[44px] items-center justify-center rounded-full px-5 text-xs font-semibold sm:min-h-[40px]"
+                className="lg-prominent inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-5 text-xs font-semibold sm:min-h-[40px]"
               >
                 Done
               </button>
@@ -2284,14 +2288,14 @@ export default function ReelStudio() {
                   <button
                     type="button"
                     onClick={() => setPendingModeSwitch(null)}
-                    className="min-h-[40px] rounded-full border border-[var(--lg-glass-border)] px-4 text-xs font-semibold"
+                    className="min-h-[40px] shrink-0 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] px-4 text-xs font-semibold"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={confirmSwitchToFlow}
-                    className="lg-prominent min-h-[40px] rounded-full px-5 text-xs font-semibold"
+                    className="lg-prominent min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-5 text-xs font-semibold"
                   >
                     Convert to Flow Builder
                   </button>
@@ -2312,7 +2316,7 @@ export default function ReelStudio() {
                   <button
                     type="button"
                     onClick={() => setPendingModeSwitch(null)}
-                    className="lg-prominent min-h-[40px] rounded-full px-5 text-xs font-semibold"
+                    className="lg-prominent min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-5 text-xs font-semibold"
                   >
                     Got it
                   </button>
@@ -2332,14 +2336,14 @@ export default function ReelStudio() {
                   <button
                     type="button"
                     onClick={() => setPendingModeSwitch(null)}
-                    className="min-h-[40px] rounded-full border border-[var(--lg-glass-border)] px-4 text-xs font-semibold"
+                    className="min-h-[40px] shrink-0 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] px-4 text-xs font-semibold"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={confirmSwitchToQuick}
-                    className="lg-prominent min-h-[40px] rounded-full px-5 text-xs font-semibold"
+                    className="lg-prominent min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-5 text-xs font-semibold"
                   >
                     Switch to Quick
                   </button>

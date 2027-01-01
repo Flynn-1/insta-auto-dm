@@ -12,7 +12,7 @@ export default function BrandLogo({
   return (
     <img
       src="/logo.png"
-      alt="AutoDM Studio logo"
+      alt="cylrcDM Studio logo"
       width={size}
       height={size}
       loading={priority ? "eager" : "lazy"}

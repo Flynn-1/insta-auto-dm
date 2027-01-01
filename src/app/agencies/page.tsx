@@ -1,4 +1,5 @@
 import { BarChart3, FolderKanban, ShieldCheck, Users } from "lucide-react";
+import { PAID_PLANS_ENABLED } from "@/lib/billingConfig";
 import MarketingShell from "@/components/marketing/MarketingShell";
 import KineticCtaButton from "@/components/marketing/KineticCtaButton";
 import {
@@ -14,9 +15,12 @@ import {
 
 const AGENCY_PILLARS = [
   {
-    title: "Up to 15 Client Accounts for $24/mo",
-    detail:
-      "Stop paying separate $45–$145/mo bills for every single client. Manage up to 15 Instagram client accounts under one flat $24/mo Agency plan.",
+    title: PAID_PLANS_ENABLED
+      ? "Up to 15 Client Accounts for $24/mo"
+      : "Multiple Client Accounts, Free",
+    detail: PAID_PLANS_ENABLED
+      ? "Stop paying separate $45–$145/mo bills for every single client. Manage up to 15 Instagram client accounts under one flat $24/mo Agency plan."
+      : "Stop paying separate $45–$145/mo bills for every single client. Manage client Instagram and Facebook accounts from one free workspace.",
     badge: "#fff100",
     icon: Users,
   },
@@ -50,7 +54,9 @@ const AGENCY_FAQS: FaqEntry[] = [
   },
   {
     q: "What happens if a client's Reel goes viral with 100,000 comments?",
-    a: "Your $24/mo Agency price stays completely flat — zero contact-tier upgrades or surprise overage charges.",
+    a: PAID_PLANS_ENABLED
+      ? "Your $24/mo Agency price stays completely flat — zero contact-tier upgrades or surprise overage charges."
+      : "It stays completely free — zero contact-tier upgrades or surprise overage charges.",
   },
   {
     q: "Do we need technical skills to build client campaigns?",
@@ -60,8 +66,9 @@ const AGENCY_FAQS: FaqEntry[] = [
 
 export const metadata = buildPageMetadata({
   title: "Instagram DM Automation for Agencies & Social Media Teams",
-  description:
-    "Grow client revenue and reduce your grind. Manage up to 15 client Instagram accounts for a flat $24/mo with unlimited contacts.",
+  description: PAID_PLANS_ENABLED
+    ? "Grow client revenue and reduce your grind. Manage up to 15 client Instagram accounts for a flat $24/mo with unlimited contacts."
+    : "Grow client revenue and reduce your grind. Manage client Instagram and Facebook accounts free with unlimited contacts.",
   path: "/agencies",
   keywords: [
     "Instagram DM automation for agencies",
@@ -79,9 +86,10 @@ export default function AgenciesPage() {
     buildSoftwareAppNode(),
     buildWebPageNode({
       path,
-      name: "AutoDM for Agencies — Grow Client Revenue, Reduce Your Grind",
-      description:
-        "Multi-client Instagram DM automation, click reporting, and flat $24/mo agency pricing.",
+      name: "cylrcDM for Agencies — Grow Client Revenue, Reduce Your Grind",
+      description: PAID_PLANS_ENABLED
+        ? "Multi-client Instagram DM automation, click reporting, and flat $24/mo agency pricing."
+        : "Multi-client Instagram DM automation, click reporting, and free unlimited contacts.",
       hasFaq: true,
     }),
     buildBreadcrumbNode(path, [
@@ -102,7 +110,9 @@ export default function AgenciesPage() {
             Grow your revenue. Reduce your grind.
           </h1>
           <p className="mx-auto mt-4 max-w-[54ch] text-base leading-relaxed text-[#1f1f1f] sm:text-lg">
-            Automate lead capture, sales links, and giveaways across up to 15 client Instagram accounts for one flat $24/mo.
+            {PAID_PLANS_ENABLED
+              ? "Automate lead capture, sales links, and giveaways across up to 15 client Instagram accounts for one flat $24/mo."
+              : "Automate lead capture, sales links, and giveaways across your client Instagram and Facebook accounts — 100% free."}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3.5">
             <KineticCtaButton

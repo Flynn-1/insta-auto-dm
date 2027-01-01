@@ -15,7 +15,7 @@ const HOW_TO_STEPS = [
   {
     step: "01",
     badge: "#fff100",
-    title: "Create your free AutoDM account",
+    title: "Create your free cylrcDM account",
     detail:
       "Sign up in seconds with your email — zero credit card required and no technical skills needed.",
   },
@@ -58,7 +58,7 @@ const SETUP_FAQS: FaqEntry[] = [
 ];
 
 export const metadata = buildPageMetadata({
-  title: "How to Use AutoDM — Go Live on Instagram in 3 Minutes",
+  title: "How to Use cylrcDM — Go Live on Instagram in 3 Minutes",
   description:
     "Learn how to connect your Instagram account, pick a template, and launch Comment-to-DM and Follow to DM automations in minutes.",
   path: "/docs/setup",
@@ -87,7 +87,7 @@ export default function HowToStartPage() {
     buildWebSiteNode(),
     buildWebPageNode({
       path,
-      name: "How to Use AutoDM | Quick-Start Resources",
+      name: "How to Use cylrcDM | Quick-Start Resources",
       description:
         "Step-by-step guide to launching your first Instagram DM automation in 3 minutes.",
       hasFaq: true,

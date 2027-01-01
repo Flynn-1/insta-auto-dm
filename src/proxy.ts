@@ -1,0 +1,90 @@
+import { NextRequest, NextResponse } from "next/server";
+
+const MARKETING_HOST = (process.env.MARKETING_HOST || "").trim().toLowerCase();
+const APP_HOST = (process.env.APP_HOST || "").trim().toLowerCase();
+const ADMIN_HOST = (process.env.ADMIN_HOST || "").trim().toLowerCase();
+
+const APP_PREFIXES = ["/dashboard", "/login", "/reset-password", "/r/"];
+
+function isAppPath(pathname: string): boolean {
+  return APP_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix)
+  );
+}
+
+export function proxy(request: NextRequest) {
+  // Skip subdomain routing when host env vars aren't configured (e.g. local dev).
+  if (!MARKETING_HOST && !APP_HOST && !ADMIN_HOST) {
+    return NextResponse.next();
+  }
+
+  const rawHost =
+    request.headers.get("x-forwarded-host") ||
+    request.headers.get("host") ||
+    "";
+  const host = rawHost.split(",")[0].trim().toLowerCase().split(":")[0];
+  const { pathname, search } = request.nextUrl;
+
+  if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/api/") ||
+    pathname === "/favicon.ico" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml"
+  ) {
+    return NextResponse.next();
+  }
+
+  // Block /admin from non-admin domains.
+  if (
+    ADMIN_HOST &&
+    host !== ADMIN_HOST &&
+    (pathname === "/admin" || pathname.startsWith("/admin/"))
+  ) {
+    return new NextResponse("Not Found", { status: 404 });
+  }
+
+  // Admin host: rewrite root and subpaths into /admin/*
+  if (ADMIN_HOST && host === ADMIN_HOST) {
+    if (pathname === "/login" || pathname === "/reset-password") {
+      return NextResponse.next();
+    }
+    if (pathname === "/") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin";
+      return NextResponse.rewrite(url);
+    }
+    if (!pathname.startsWith("/admin")) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/admin${pathname}`;
+      return NextResponse.rewrite(url);
+    }
+    return NextResponse.next();
+  }
+
+  // Marketing host: send app paths to APP_HOST.
+  if (MARKETING_HOST && APP_HOST && host === MARKETING_HOST) {
+    if (isAppPath(pathname)) {
+      return NextResponse.redirect(
+        `https://${APP_HOST}${pathname}${search}`,
+        307
+      );
+    }
+    return NextResponse.next();
+  }
+
+  // App host: redirect bare root to /dashboard.
+  if (APP_HOST && host === APP_HOST && pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/dashboard";
+    return NextResponse.redirect(url, 307);
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?)$).*)"],
+};

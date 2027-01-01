@@ -40,7 +40,7 @@ export default function ViralCostCalculator() {
         </div>
 
         <JellyTabs<"pro" | "agency">
-          ariaLabel="Select AutoDM plan"
+          ariaLabel="Select cylrcDM plan"
           size="sm"
           variant="editorial"
           value={planMode}
@@ -91,7 +91,7 @@ export default function ViralCostCalculator() {
 
         <div className="rounded-[24px] bg-[#0f0f0f] p-6 text-white">
           <p className="font-mono text-xs font-bold uppercase text-[#fff100]">
-            AutoDM {planMode === "agency" ? "Agency" : "Pro"}
+            cylrcDM {planMode === "agency" ? "Agency" : "Pro"}
           </p>
           <p className="mt-2 font-display text-4xl font-bold tabular-nums text-white">
             ${autoDmMonthly}

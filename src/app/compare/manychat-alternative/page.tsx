@@ -1,4 +1,5 @@
 import MarketingShell from "@/components/marketing/MarketingShell";
+import { PAID_PLANS_ENABLED } from "@/lib/billingConfig";
 import KineticCtaButton from "@/components/marketing/KineticCtaButton";
 import ViralCostCalculator from "@/components/marketing/ViralCostCalculator";
 import {
@@ -15,12 +16,14 @@ import {
 const COMPARE_ROWS = [
   {
     dimension: "Monthly pricing",
-    autodm: "Flat $9/mo — Unlimited Contacts",
+    autodm: PAID_PLANS_ENABLED
+      ? "Flat $9/mo — Unlimited Contacts"
+      : "100% Free — Unlimited Contacts",
     manychat: "Scales by Active Contacts ($15 → $435+/mo)",
   },
   {
     dimension: "What happens when a Reel goes viral?",
-    autodm: "Price stays $9/mo flat",
+    autodm: PAID_PLANS_ENABLED ? "Price stays $9/mo flat" : "Still $0 forever",
     manychat: "Auto-upgrades your contact billing tier",
   },
   {
@@ -35,7 +38,7 @@ const COMPARE_ROWS = [
   },
   {
     dimension: "Follow to DM (ask to follow first)",
-    autodm: "Included on Pro ($9/mo)",
+    autodm: PAID_PLANS_ENABLED ? "Included on Pro ($9/mo)" : "Included free",
     manychat: "Included",
   },
   {
@@ -50,35 +53,40 @@ const COMPARE_ROWS = [
   },
   {
     dimension: "Agency plan for 15 client accounts",
-    autodm: "$24/mo total flat",
+    autodm: PAID_PLANS_ENABLED ? "$24/mo total flat" : "$0 free forever",
     manychat: "Separate subscription per client workspace",
   },
 ];
 
 const COMPARE_FAQS: FaqEntry[] = [
   {
-    q: "Why do Instagram creators switch from ManyChat to AutoDM?",
-    a: "Creators love Comment-to-DM, Follow to DM, and Story automations — not surprise $145/mo bills because past Reel commenters piled up in a contact list. AutoDM is laser-focused on Instagram at a flat $9/mo.",
+    q: "Why do Instagram creators switch from ManyChat to cylrcDM?",
+    a: PAID_PLANS_ENABLED
+      ? "Creators love Comment-to-DM, Follow to DM, and Story automations — not surprise $145/mo bills because past Reel commenters piled up in a contact list. cylrcDM is laser-focused on Instagram at a flat $9/mo."
+      : "Creators love Comment-to-DM, Follow to DM, and Story automations — not surprise $145/mo bills because past Reel commenters piled up in a contact list. cylrcDM is 100% free with unlimited contacts.",
   },
   {
     q: "How fast can I switch?",
     a: "Under 3 minutes! Connect your Instagram account, pick one of our 29 ready-made templates, and go live immediately.",
   },
   {
-    q: "Does AutoDM include all the popular Instagram templates?",
+    q: "Does cylrcDM include all the popular Instagram templates?",
     a: "Yes — all 29 templates including Auto-DM Links, Follow First Freebies, Story VIP Coupons, Product Carousels, Quizzes, and Giveaways.",
   },
 ];
 
 export const metadata = buildPageMetadata({
-  title: "Best ManyChat Alternative for Instagram — Flat $9/mo Unlimited Contacts",
-  description:
-    "Compare AutoDM vs ManyChat for Instagram Comment-to-DM, Follow to DM, and Story automation. Unlimited contacts for a flat $9/mo with zero viral overages.",
+  title: PAID_PLANS_ENABLED
+    ? "Best ManyChat Alternative for Instagram — Flat $9/mo Unlimited Contacts"
+    : "Best Free ManyChat Alternative for Instagram — Unlimited Contacts",
+  description: PAID_PLANS_ENABLED
+    ? "Compare cylrcDM vs ManyChat for Instagram Comment-to-DM, Follow to DM, and Story automation. Unlimited contacts for a flat $9/mo with zero viral overages."
+    : "Compare cylrcDM vs ManyChat for Instagram Comment-to-DM, Follow to DM, and Story automation. 100% free with unlimited contacts and zero viral overages.",
   path: "/compare/manychat-alternative",
   keywords: [
     "ManyChat alternative",
     "Cheaper alternative to ManyChat for Instagram",
-    "ManyChat vs AutoDM",
+    "ManyChat vs cylrcDM",
     "Unlimited contacts Instagram DM automation",
   ],
 });
@@ -91,7 +99,7 @@ export default function ManychatAlternativePage() {
     buildSoftwareAppNode(),
     buildWebPageNode({
       path,
-      name: "AutoDM vs ManyChat — Flat-Rate Instagram Automation Comparison",
+      name: "cylrcDM vs ManyChat — Flat-Rate Instagram Automation Comparison",
       description:
         "Compare Instagram DM features, templates, and unlimited-contact flat pricing.",
       hasFaq: true,
@@ -134,14 +142,14 @@ export default function ManychatAlternativePage() {
 
       <section className="mc-fluid py-16 md:py-22">
         <h2 className="font-display text-3xl font-bold tracking-tight text-[#0f0f0f]">
-          How AutoDM stacks up
+          How cylrcDM stacks up
         </h2>
         <div className="mt-6 overflow-x-auto rounded-[28px] border border-[#0f0f0f]/12 bg-[#f5f5f5]">
           <table className="w-full min-w-[620px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[#0f0f0f]/12 bg-white font-mono text-xs uppercase text-[#525252]">
                 <th className="p-4 font-bold">What Matters</th>
-                <th className="p-4 font-bold text-[#007257]">AutoDM</th>
+                <th className="p-4 font-bold text-[#007257]">cylrcDM</th>
                 <th className="p-4 font-bold">ManyChat</th>
               </tr>
             </thead>

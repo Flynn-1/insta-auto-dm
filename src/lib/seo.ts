@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const SITE_NAME = "AutoDM Studio";
+export const SITE_NAME = "cylrcDM Studio";
 export const SITE_TAGLINE = "Instagram DM Automation Made Easy";
 export const DEFAULT_DESCRIPTION =
   "Automate two-way, interactive conversations in Instagram Direct Messages, Reel comments, and Stories to grow your followers, leads, and sales on autopilot.";

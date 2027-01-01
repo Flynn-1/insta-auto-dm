@@ -1,19 +1,30 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getFacebookOAuthUrl } from "@/lib/facebook";
-import { getCurrentUser, createOAuthStateToken } from "@/lib/auth";
+import {
+  getCurrentUser,
+  createOAuthStateToken,
+  FB_OAUTH_STATE_COOKIE_NAME,
+} from "@/lib/auth";
 import { isDemoUser } from "@/lib/demoStore";
 
-const FB_OAUTH_STATE_COOKIE_NAME = "autodm_fb_oauth_state";
-
-export async function GET() {
+export async function GET(request: NextRequest) {
   const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+    process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin
   ).replace(/\/$/, "");
+  const isSecure = appUrl.startsWith("https://");
+
   try {
     const user = await getCurrentUser();
-    if (!user || isDemoUser(user)) {
+    if (!user) {
       return NextResponse.redirect(`${appUrl}/login`);
+    }
+    if (isDemoUser(user)) {
+      return NextResponse.redirect(
+        `${appUrl}/dashboard/setup?tab=facebook&error=${encodeURIComponent(
+          "Demo workspace cannot connect live Facebook Pages. Create or sign in with a real account to connect."
+        )}`
+      );
     }
 
     const state = createOAuthStateToken(user.id);
@@ -21,7 +32,7 @@ export async function GET() {
     store.set(FB_OAUTH_STATE_COOKIE_NAME, state, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isSecure,
       path: "/",
       maxAge: 600,
     });
@@ -31,7 +42,7 @@ export async function GET() {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Facebook OAuth config error";
     return NextResponse.redirect(
-      `${appUrl}/dashboard/setup?error=${encodeURIComponent(msg)}`
+      `${appUrl}/dashboard/setup?tab=facebook&error=${encodeURIComponent(msg)}`
     );
   }
 }

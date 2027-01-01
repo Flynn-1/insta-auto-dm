@@ -11,7 +11,7 @@ import {
 export const metadata = buildPageMetadata({
   title: "User Data Deletion Instructions",
   description:
-    "How to disconnect your Instagram account and permanently delete all account permissions, automations, contacts, and message history from AutoDM Studio.",
+    "How to disconnect your Instagram account and permanently delete all account permissions, automations, contacts, and message history from cylrcDM Studio.",
   path: "/data-deletion",
 });
 
@@ -22,7 +22,7 @@ export default function DataDeletionPage() {
     buildWebSiteNode(),
     buildWebPageNode({
       path,
-      name: "User Data Deletion Instructions — AutoDM Studio",
+      name: "User Data Deletion Instructions — cylrcDM Studio",
       description:
         "Step-by-step instructions to remove connected Instagram permissions and user data.",
     }),
@@ -42,13 +42,13 @@ export default function DataDeletionPage() {
           User Data Deletion Instructions
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#333333]">
-          You can permanently remove all connected Instagram permissions, automations, contacts, and activity logs from AutoDM Studio at any time using either option below:
+          You can permanently remove all connected Instagram permissions, automations, contacts, and activity logs from cylrcDM Studio at any time using either option below:
         </p>
 
         <ol className="mt-8 space-y-5 text-sm leading-relaxed text-[#333333]">
           <li className="rounded-[24px] border border-[#0f0f0f]/12 bg-[#f5f5f5] p-6">
             <h2 className="font-display text-lg font-bold text-[#0f0f0f]">
-              Option 1: One-Click Removal Inside AutoDM Studio
+              Option 1: One-Click Removal Inside cylrcDM Studio
             </h2>
             <p className="mt-2">
               Log in at{" "}
@@ -67,7 +67,7 @@ export default function DataDeletionPage() {
             <p className="mt-2">
               Open the Instagram app → <strong>Settings and activity</strong> →{" "}
               <strong>Website permissions</strong> → <strong>Apps and websites</strong> → choose{" "}
-              <strong>AutoDM Studio</strong> and tap <strong>Remove</strong>.
+              <strong>cylrcDM Studio</strong> and tap <strong>Remove</strong>.
             </p>
           </li>
         </ol>

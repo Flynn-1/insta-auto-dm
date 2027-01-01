@@ -9,6 +9,11 @@ import {
   verifyAndSendTestEmail,
 } from "@/lib/smtp";
 import { demoGetStoredSmtpConfig, isDemoUser } from "@/lib/demoStore";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +42,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const ip = getClientIp(request);
+  const userRl = checkRateLimit(`smtp-test:user:${user.id}`, 10, 10 * 60_000);
+  if (!userRl.allowed) {
+    return rateLimitResponse(userRl.retryAfterSec);
+  }
+  const ipRl = checkRateLimit(`smtp-test:ip:${ip}`, 20, 10 * 60_000);
+  if (!ipRl.allowed) {
+    return rateLimitResponse(ipRl.retryAfterSec);
+  }
+
   const body = await request.json().catch(() => ({}));
   const parsed = testSchema.safeParse(body);
   if (!parsed.success) {
@@ -63,7 +78,7 @@ export async function POST(request: NextRequest) {
   const host = d.host?.trim() || stored?.host || "";
   const port = d.port ?? stored?.port ?? 465;
   const username = d.username?.trim() || stored?.username || "";
-  const fromName = d.fromName?.trim() ?? stored?.fromName ?? "AutoDM Studio";
+  const fromName = d.fromName?.trim() ?? stored?.fromName ?? "cylrcDM Studio";
   const fromEmail = d.fromEmail?.trim() || stored?.fromEmail || username;
   const replyTo = d.replyTo !== undefined ? d.replyTo : stored?.replyTo ?? null;
 

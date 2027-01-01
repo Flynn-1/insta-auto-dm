@@ -23,7 +23,7 @@ const createContactSchema = z.object({
   phone: z.string().max(40).optional().nullable(),
   addTags: z.array(z.string().max(40)).max(50).optional(),
   tags: z.array(z.string().max(40)).max(50).optional(),
-  customFields: z.record(z.unknown()).optional(),
+  customFields: z.record(z.string(), z.unknown()).optional(),
 });
 
 export async function GET(request: NextRequest) {

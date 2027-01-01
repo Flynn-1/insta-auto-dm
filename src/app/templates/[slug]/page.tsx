@@ -41,7 +41,7 @@ function buildTemplateFaqs(tpl: AutomationTemplate): FaqEntry[] {
         tpl.howItWorks ||
         `Whenever someone engages via ${tpl.triggerBucket.replace("_", " ").toLowerCase()} with ${
           tpl.matchMode === "ANY" ? "any reply" : `your keywords (${tpl.keywords})`
-        }, AutoDM sends your customized Instagram DM conversation immediately.`,
+        }, cylrcDM sends your customized Instagram DM conversation immediately.`,
     },
     {
       q: "Is this automation 100% safe for my Instagram account?",
@@ -68,7 +68,7 @@ export async function generateMetadata({
     description: `${tpl.description}. ${
       tpl.businessValue
         ? tpl.businessValue.slice(0, 110)
-        : "Customize and launch in 60 seconds with AutoDM."
+        : "Customize and launch in 60 seconds with cylrcDM."
     }`,
     path: `/templates/${tpl.id}`,
     keywords: [

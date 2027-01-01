@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { prisma } from "./prisma";
 import { DEMO_USER, DEMO_USER_ID, isDemoModeEnabled } from "./demoStore";
 
-export const SESSION_COOKIE_NAME = "autodm_session";
+export const SESSION_COOKIE_NAME =
+  process.env.COOKIE_SESSION_NAME?.trim() || "c_8f4a2b9e";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 const SCRYPT_VERSION = "v2";
@@ -118,9 +119,9 @@ export interface AuthUser {
 }
 
 function getSessionSecret(): string {
-  const secret = process.env.SESSION_SECRET?.trim();
+  const secret = (process.env.SIG_K1 || process.env.SESSION_SECRET)?.trim();
   if (process.env.NODE_ENV === "production" && !secret) {
-    throw new Error("SESSION_SECRET must be set in production");
+    throw new Error("SIG_K1 must be set in production");
   }
   return secret || "dev-session-secret";
 }
@@ -236,7 +237,10 @@ export function verifySessionToken(token: string): SessionPayload | null {
   }
 }
 
-export const OAUTH_STATE_COOKIE_NAME = "autodm_ig_oauth_state";
+export const OAUTH_STATE_COOKIE_NAME =
+  process.env.COOKIE_IG_STATE_NAME?.trim() || "c_1d7e5a03";
+export const FB_OAUTH_STATE_COOKIE_NAME =
+  process.env.COOKIE_FB_STATE_NAME?.trim() || "c_6b2c9f41";
 
 export function createOAuthStateToken(userId: string): string {
   const payload = {

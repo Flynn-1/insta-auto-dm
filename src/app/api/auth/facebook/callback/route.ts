@@ -7,15 +7,18 @@ import {
   savePendingFbPages,
 } from "@/lib/fbPendingPages";
 import { timingSafeStringEqual } from "@/lib/crypto";
-import { getCurrentUser, verifyOAuthStateToken } from "@/lib/auth";
+import {
+  getCurrentUser,
+  verifyOAuthStateToken,
+  FB_OAUTH_STATE_COOKIE_NAME,
+} from "@/lib/auth";
 import { isDemoUser } from "@/lib/demoStore";
-
-const FB_OAUTH_STATE_COOKIE_NAME = "autodm_fb_oauth_state";
 
 export async function GET(request: NextRequest) {
   const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+    process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin
   ).replace(/\/$/, "");
+  const isSecure = appUrl.startsWith("https://");
 
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
@@ -25,13 +28,13 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     return NextResponse.redirect(
-      `${appUrl}/dashboard/setup?error=${encodeURIComponent(error)}`
+      `${appUrl}/dashboard/setup?tab=facebook&error=${encodeURIComponent(error)}`
     );
   }
 
   if (!code) {
     return NextResponse.redirect(
-      `${appUrl}/dashboard/setup?error=${encodeURIComponent("Missing OAuth code from Facebook")}`
+      `${appUrl}/dashboard/setup?tab=facebook&error=${encodeURIComponent("Missing OAuth code from Facebook")}`
     );
   }
 
@@ -47,7 +50,7 @@ export async function GET(request: NextRequest) {
     store.set(FB_OAUTH_STATE_COOKIE_NAME, "", {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isSecure,
       path: "/",
       maxAge: 0,
     });
@@ -59,7 +62,7 @@ export async function GET(request: NextRequest) {
       !verifyOAuthStateToken(state, user.id)
     ) {
       return NextResponse.redirect(
-        `${appUrl}/dashboard/setup?error=${encodeURIComponent("Invalid Facebook OAuth state")}`
+        `${appUrl}/dashboard/setup?tab=facebook&error=${encodeURIComponent("Invalid Facebook OAuth state")}`
       );
     }
 
@@ -70,18 +73,18 @@ export async function GET(request: NextRequest) {
     store.set(FB_PENDING_COOKIE_NAME, pendingKey, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isSecure,
       path: "/",
       maxAge: 600,
     });
 
-    return NextResponse.redirect(`${appUrl}/dashboard/setup?fb_select=1`);
+    return NextResponse.redirect(`${appUrl}/dashboard/setup?tab=facebook&fb_select=1`);
   } catch (err) {
     const msg =
       err instanceof Error ? err.message : "Facebook OAuth callback failed";
     console.error("Facebook OAuth callback error:", err);
     return NextResponse.redirect(
-      `${appUrl}/dashboard/setup?error=${encodeURIComponent(msg)}`
+      `${appUrl}/dashboard/setup?tab=facebook&error=${encodeURIComponent(msg)}`
     );
   }
 }

@@ -31,7 +31,7 @@ const CHAPTERS: ScrollyChapter[] = [
     eyebrow: "01 · COMMENT TO DM",
     title: "Turn comments into conversations that sell",
     description:
-      "Every time someone drops your keyword on a Reel or post, AutoDM replies publicly in the comments and slides your exact link straight into their inbox.",
+      "Every time someone drops your keyword on a Reel or post, cylrcDM replies publicly in the comments and slides your exact link straight into their inbox.",
     metric: "3x–5x more clicks than 'link in bio'",
     href: "/features/comment-to-dm",
     ctaLabel: "Explore Comment-to-DM",

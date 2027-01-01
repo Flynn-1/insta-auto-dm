@@ -214,24 +214,24 @@ export default function BasicAutomationsView() {
       onSubmit={handleSaveAll}
       className="space-y-6 text-[var(--lg-text-primary)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="heading-balance font-display text-3xl font-semibold tracking-[-0.025em]">
+      <div className="flex flex-wrap items-center justify-between gap-3 md:flex-nowrap">
+        <div className="min-w-0 flex-1">
+          <h1 className="heading-balance font-display text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">
             Basic Automations
           </h1>
-          <p className="mt-1 text-sm text-[var(--lg-text-secondary)]">
+          <p className="mt-1 text-xs text-[var(--lg-text-secondary)] sm:text-sm">
             Global always-on Instagram replies for new chats, Story mentions,
             fallbacks, and opt-out safety.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 md:flex-nowrap">
           {accounts.length > 0 && (
             <JellySelect
               ariaLabel="Select Instagram account"
               value={selectedAccountId}
               onChange={(id) => loadData(id)}
-              className="min-w-[180px]"
+              className="min-w-[160px] xl:min-w-[180px]"
               options={accounts.map((acc) => ({
                 value: acc.id,
                 label: `@${acc.username}`,
@@ -241,7 +241,7 @@ export default function BasicAutomationsView() {
           <button
             type="submit"
             disabled={saving || !selectedAccountId}
-            className="lg-prominent inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full px-5 font-mono text-xs font-bold uppercase tracking-[0.04em] disabled:opacity-60"
+            className="lg-prominent inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 font-mono text-xs font-bold uppercase tracking-[0.04em] disabled:opacity-60 md:min-h-[40px] xl:px-5"
           >
             {saving ? (
               <>

@@ -1,15 +1,26 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getInstagramOAuthUrl } from "@/lib/instagram";
 import { getCurrentUser, createOAuthStateToken, OAUTH_STATE_COOKIE_NAME } from "@/lib/auth";
 import { isDemoUser } from "@/lib/demoStore";
 
-export async function GET() {
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+export async function GET(request: NextRequest) {
+  const appUrl = (
+    process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin
+  ).replace(/\/$/, "");
+  const isSecure = appUrl.startsWith("https://");
+
   try {
     const user = await getCurrentUser();
-    if (!user || isDemoUser(user)) {
+    if (!user) {
       return NextResponse.redirect(`${appUrl}/login`);
+    }
+    if (isDemoUser(user)) {
+      return NextResponse.redirect(
+        `${appUrl}/dashboard/setup?tab=instagram&error=${encodeURIComponent(
+          "Demo workspace cannot connect live Instagram accounts. Create or sign in with a real account to connect."
+        )}`
+      );
     }
 
     const state = createOAuthStateToken(user.id);
@@ -17,7 +28,7 @@ export async function GET() {
     store.set(OAUTH_STATE_COOKIE_NAME, state, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isSecure,
       path: "/",
       maxAge: 600,
     });
@@ -27,7 +38,7 @@ export async function GET() {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "OAuth config error";
     return NextResponse.redirect(
-      `${appUrl}/dashboard?error=${encodeURIComponent(msg)}`
+      `${appUrl}/dashboard/setup?tab=instagram&error=${encodeURIComponent(msg)}`
     );
   }
 }

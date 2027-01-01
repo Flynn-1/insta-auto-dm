@@ -16,7 +16,7 @@ import { sendByokSmtpEmail } from "@/lib/smtp";
 export const dynamic = "force-dynamic";
 
 function isAuthorized(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
+  const secret = process.env.CRON_K1 || process.env.CRON_SECRET;
   if (!secret) return process.env.NODE_ENV !== "production";
   const headerToken = request.headers.get("x-cron-secret");
   const authHeader = request.headers.get("authorization");
@@ -182,11 +182,11 @@ async function deliverHealthAlert(params: {
         accountId,
         to: alerts.alertEmail,
         emailMode: "TEMPLATE",
-        subject: `[AutoDM Alert] ${title} (@${username})`,
+        subject: `[cylrcDM Alert] ${title} (@${username})`,
         headerTitle: title,
         brandColor: "#B91C1C",
         body: `${message}\n\nAccount: @${username}\nEvent: ${event}\nTime: ${new Date().toISOString()}`,
-        footerText: "Automated health alert from AutoDM Studio",
+        footerText: "Automated health alert from cylrcDM Studio",
       });
       if (emailRes.ok) delivered = true;
       else console.error(`Health alert email failed for @${username}:`, emailRes.error);
@@ -207,7 +207,7 @@ async function deliverHealthAlert(params: {
             redirect: "manual",
             headers: {
               "Content-Type": "application/json",
-              "User-Agent": "AutoDM-Studio-HealthAlert/1.0",
+              "User-Agent": "cylrcDM-Studio-HealthAlert/1.0",
             },
             body: JSON.stringify({
               event,

@@ -58,7 +58,7 @@ const PRODUCT_ITEMS = [
 const SOLUTION_PERSONAS = [
   { href: "/creators", label: "For Creators & Coaches" },
   { href: "/agencies", label: "For Agencies & Brands" },
-  { href: "/compare/manychat-alternative", label: "Why Switch to AutoDM" },
+  { href: "/compare/manychat-alternative", label: "Why Switch to cylrcDM" },
 ];
 
 const SOLUTION_PROBLEMS = [
@@ -152,7 +152,7 @@ export default function SiteNavbar({
         >
           <BrandLogo size={30} priority className="rounded-full sm:h-8 sm:w-8" />
           <span className="truncate font-display text-base font-bold tracking-tight sm:text-lg">
-            AutoDM
+            cylrcDM
           </span>
         </Link>
 
@@ -213,7 +213,7 @@ export default function SiteNavbar({
           )}
           <Link
             href={signedIn ? "/dashboard" : "/login"}
-            className="kinetic-cta inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#0f0f0f] px-4 font-mono text-[11px] font-bold uppercase tracking-[0.04em] text-white hover:bg-[#fa0cf7] hover:text-[#0f0f0f] lg:px-6 lg:text-xs"
+            className="kinetic-cta inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-[#0f0f0f] px-4 font-mono text-[11px] font-bold uppercase tracking-[0.04em] text-white hover:bg-[#fa0cf7] hover:text-[#0f0f0f] lg:px-6 lg:text-xs"
           >
             <span className="kinetic-roll-mask">
               <span className="kinetic-roll-primary">
@@ -230,7 +230,7 @@ export default function SiteNavbar({
         <div className="flex shrink-0 items-center gap-1.5 md:hidden">
           <Link
             href={signedIn ? "/dashboard" : "/login"}
-            className="kinetic-cta inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#0f0f0f] px-4 font-mono text-[11px] font-bold uppercase tracking-[0.03em] text-white hover:bg-[#fa0cf7] hover:text-[#0f0f0f]"
+            className="kinetic-cta inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-[#0f0f0f] px-4 font-mono text-[11px] font-bold uppercase tracking-[0.03em] text-white hover:bg-[#fa0cf7] hover:text-[#0f0f0f]"
           >
             {signedIn ? "Studio" : "Start"}
           </Link>

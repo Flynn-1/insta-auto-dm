@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = buildPageMetadata({
   title: "Reset Password",
-  description: "Choose a new password for your AutoDM Studio account.",
+  description: "Choose a new password for your cylrcDM Studio account.",
   path: "/reset-password",
   noIndex: true,
 });
@@ -31,8 +31,8 @@ export default async function ResetPasswordPage({
           href="/"
           className="inline-flex min-h-[44px] items-center gap-2 text-[#0f0f0f]"
         >
-          <BrandLogo size={28} className="rounded-full" />
-          <span className="font-display text-base font-bold">AutoDM</span>
+          <BrandLogo size={28} priority className="rounded-full" />
+          <span className="font-display text-base font-bold">cylrcDM</span>
         </Link>
         <Link
           href="/login"

@@ -192,7 +192,7 @@ export default function LandingHeroDemo() {
               <button
                 type="submit"
                 aria-label="Send test comment"
-                className="kinetic-cta inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#fff100] px-4 font-mono text-xs font-bold uppercase text-[#0f0f0f] hover:bg-[#f2e200] sm:h-12 sm:gap-2 sm:px-5"
+                className="kinetic-cta inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#fff100] px-4 font-mono text-xs font-bold uppercase text-[#0f0f0f] hover:bg-[#f2e200] sm:h-12 sm:gap-2 sm:px-5"
               >
                 <span>Send</span>
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />

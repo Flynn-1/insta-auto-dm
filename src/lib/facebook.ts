@@ -23,12 +23,16 @@ function getFacebookAppConfig(): {
   appUrl: string;
 } {
   const appId = (
+    process.env.FB_K1 ||
     process.env.FACEBOOK_APP_ID ||
+    process.env.IG_K1 ||
     process.env.INSTAGRAM_APP_ID ||
     ""
   ).trim();
   const appSecret = (
+    process.env.FB_S1 ||
     process.env.FACEBOOK_APP_SECRET ||
+    process.env.IG_S1 ||
     process.env.INSTAGRAM_APP_SECRET ||
     ""
   ).trim();
@@ -42,9 +46,8 @@ function getFacebookAppConfig(): {
 export function getFacebookOAuthUrl(state: string): string {
   const { appId, appUrl } = getFacebookAppConfig();
   if (!appId) {
-    throw new Error(
-      "FACEBOOK_APP_ID (or INSTAGRAM_APP_ID) is not configured in .env"
-    );
+    console.error("OAuth config error: FB_K1 (or IG_K1) is not configured");
+    throw new Error("Facebook Page connection is temporarily unavailable. Please try again later.");
   }
 
   const redirectUri = `${appUrl}/api/auth/facebook/callback`;
@@ -71,9 +74,8 @@ export async function exchangeFacebookCodeForPages(
 ): Promise<FbPageCandidate[]> {
   const { appId, appSecret, appUrl } = getFacebookAppConfig();
   if (!appId || !appSecret) {
-    throw new Error(
-      "FACEBOOK_APP_ID / FACEBOOK_APP_SECRET (or INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET) is missing"
-    );
+    console.error("OAuth config error: FB_K1 / FB_S1 is missing");
+    throw new Error("Facebook Page connection is temporarily unavailable. Please try again later.");
   }
 
   const redirectUri = `${appUrl}/api/auth/facebook/callback`;

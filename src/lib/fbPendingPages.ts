@@ -1,6 +1,7 @@
 import type { FbPageCandidate } from "./facebook";
 
-export const FB_PENDING_COOKIE_NAME = "autodm_fb_pending_pages";
+export const FB_PENDING_COOKIE_NAME =
+  process.env.COOKIE_FB_PENDING_NAME?.trim() || "c_3e8d4a72";
 
 const PENDING_TTL_MS = 10 * 60 * 1000;
 

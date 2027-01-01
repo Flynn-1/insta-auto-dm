@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
         const secure =
           process.env.SMTP_SECURE === "true" || port === 465;
         const from =
-          process.env.SMTP_FROM?.trim() || `AutoDM Studio <${smtpUser}>`;
+          process.env.SMTP_FROM?.trim() || `cylrcDM Studio <${smtpUser}>`;
 
         const transporter = nodemailer.createTransport({
           host,
@@ -95,11 +95,11 @@ export async function POST(request: NextRequest) {
         await transporter.sendMail({
           from,
           to: user.email,
-          subject: "Reset your AutoDM Studio password",
-          text: `Hi ${user.name || "there"},\n\nUse the link below to reset your AutoDM Studio password. This link expires in 15 minutes and can only be used once.\n\n${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.`,
+          subject: "Reset your cylrcDM Studio password",
+          text: `Hi ${user.name || "there"},\n\nUse the link below to reset your cylrcDM Studio password. This link expires in 15 minutes and can only be used once.\n\n${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.`,
           html: `<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:28px;color:#0f0f0f;background:#ffffff;border:1px solid #e5e5e5;border-radius:16px;">
             <h2 style="margin:0 0 12px;font-size:20px;">Reset your password</h2>
-            <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#444444;">Hi ${safeName}, click the button below to choose a new password for your AutoDM Studio account. This link expires in <strong>15 minutes</strong> and can only be used once.</p>
+            <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#444444;">Hi ${safeName}, click the button below to choose a new password for your cylrcDM Studio account. This link expires in <strong>15 minutes</strong> and can only be used once.</p>
             <a href="${escapeHtml(resetUrl)}" style="display:inline-block;padding:12px 22px;background:#0f0f0f;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:600;font-size:14px;">Reset Password</a>
             <p style="margin:20px 0 0;font-size:12px;color:#737373;">If you did not request a password reset, you can safely ignore this email.</p>
           </div>`,

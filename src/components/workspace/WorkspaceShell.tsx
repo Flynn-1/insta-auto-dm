@@ -20,6 +20,7 @@ import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
 import JellyNav from "@/components/ui/JellyNav";
 import { fetchCachedJson, peekCachedJson, invalidateCachedJson } from "@/lib/clientCache";
 import AutomationSidebar from "./AutomationSidebar";
+import { PAID_PLANS_ENABLED } from "@/lib/billingConfig";
 import type { AuthUser } from "./types";
 
 const NAV_ITEMS = [
@@ -113,8 +114,10 @@ export default function WorkspaceShell({
     pathname.startsWith("/dashboard/growth") ||
     pathname.startsWith("/dashboard/broadcasts");
 
+  const autoCollapseRoute = isStudioRoute || isInboxRoute;
+
   useEffect(() => {
-    if (isStudioRoute) {
+    if (autoCollapseRoute) {
       setCollapsed(true);
       return;
     }
@@ -125,7 +128,7 @@ export default function WorkspaceShell({
     if (typeof window !== "undefined") {
       setCollapsed(window.innerWidth < 1024);
     }
-  }, [isStudioRoute]);
+  }, [autoCollapseRoute]);
 
   const isRouteActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
@@ -176,15 +179,15 @@ export default function WorkspaceShell({
           >
             <Link
               href="/dashboard"
-              title="AutoDM Studio"
+              title="cylrcDM Studio"
               className="flex min-h-[42px] min-w-0 items-center gap-2.5 rounded-xl text-[var(--lg-text-primary)]"
             >
-              <BrandLogo size={32} />
+              <BrandLogo size={32} priority />
               {!collapsed && (
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <p className="truncate font-display text-sm font-bold tracking-tight">
-                      AutoDM
+                      cylrcDM
                     </p>
                     <span className="rounded-full bg-[#fff100] px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[#0f0f0f]">
                       Free
@@ -248,7 +251,7 @@ export default function WorkspaceShell({
                 if (e.detail > 0) e.currentTarget.blur();
               }}
               title={`Monthly DMs: ${quotaUsed} / ${quotaMax}`}
-              aria-label={`Monthly DMs: ${quotaUsed} of ${quotaMax}. Manage Plan & Setup`}
+              aria-label={`Monthly DMs: ${quotaUsed} of ${quotaMax}. ${PAID_PLANS_ENABLED ? "Manage Plan & Setup" : "Account & Settings"}`}
               className="lg-jelly-btn lg-liquid-pill mx-auto flex h-11 w-11 items-center justify-center rounded-full"
             >
               <svg
@@ -301,7 +304,7 @@ export default function WorkspaceShell({
                 href="/dashboard/setup"
                 className="lg-prominent mt-2.5 inline-flex min-h-[38px] w-full items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold"
               >
-                Manage Plan &amp; Setup
+                {PAID_PLANS_ENABLED ? "Manage Plan & Setup" : "Account & Settings"}
               </Link>
             </div>
           )}
@@ -349,8 +352,8 @@ export default function WorkspaceShell({
               }}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-full pr-2 text-[var(--lg-text-primary)]"
             >
-              <BrandLogo size={30} className="rounded-full" />
-              <span className="font-display text-sm font-semibold">AutoDM</span>
+              <BrandLogo size={30} priority className="rounded-full" />
+              <span className="font-display text-sm font-semibold">cylrcDM</span>
             </Link>
             <button
               type="button"

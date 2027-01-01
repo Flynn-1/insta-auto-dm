@@ -10,7 +10,7 @@ import {
 export const metadata = buildPageMetadata({
   title: "Terms of Service",
   description:
-    "Terms of Service governing your use of AutoDM Studio, Meta platform compliance, acceptable messaging rules, and subscriptions.",
+    "Terms of Service governing your use of cylrcDM Studio, Meta platform compliance, acceptable messaging rules, and subscriptions.",
   path: "/terms",
 });
 
@@ -21,9 +21,9 @@ export default function TermsPage() {
     buildWebSiteNode(),
     buildWebPageNode({
       path,
-      name: "AutoDM Studio Terms of Service",
+      name: "cylrcDM Studio Terms of Service",
       description:
-        "Acceptable use, Instagram community compliance, and service terms for AutoDM Studio.",
+        "Acceptable use, Instagram community compliance, and service terms for cylrcDM Studio.",
     }),
     buildBreadcrumbNode(path, [
       { name: "Home", path: "/" },
@@ -47,7 +47,7 @@ export default function TermsPage() {
               1. Acceptance &amp; Eligibility
             </h2>
             <p>
-              By using AutoDM Studio, you agree to follow these Terms along with Meta&apos;s Platform Terms and Instagram&apos;s Community Guidelines. You must connect an Instagram Creator or Business account that you own or have permission to manage.
+              By using cylrcDM Studio, you agree to follow these Terms along with Meta&apos;s Platform Terms and Instagram&apos;s Community Guidelines. You must connect an Instagram Creator or Business account that you own or have permission to manage.
             </p>
           </section>
 
@@ -74,7 +74,7 @@ export default function TermsPage() {
               4. Platform Availability
             </h2>
             <p>
-              Automated delivery relies on Instagram&apos;s official platform availability and messaging limits. AutoDM paces traffic safely within platform guidelines.
+              Automated delivery relies on Instagram&apos;s official platform availability and messaging limits. cylrcDM paces traffic safely within platform guidelines.
             </p>
           </section>
         </div>

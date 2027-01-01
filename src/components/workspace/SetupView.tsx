@@ -11,9 +11,12 @@ import {
   CheckCircle2,
   ChevronRight,
   Copy,
+  Facebook,
   Instagram,
+  KeyRound,
   LayoutTemplate,
   Loader2,
+  LogOut,
   Mail,
   Monitor,
   RefreshCw,
@@ -46,6 +49,7 @@ type SettingsTab =
   | "logs"
   | "display"
   | "instagram"
+  | "facebook"
   | "ai"
   | "smtp"
   | "alerts"
@@ -55,7 +59,12 @@ type SettingsTab =
 
 const SETTINGS_GROUPS: Array<{
   heading: string;
-  items: Array<{ id: SettingsTab; label: string; isInstagram?: boolean }>;
+  items: Array<{
+    id: SettingsTab;
+    label: string;
+    isInstagram?: boolean;
+    isFacebook?: boolean;
+  }>;
 }> = [
   {
     heading: "Main",
@@ -67,7 +76,10 @@ const SETTINGS_GROUPS: Array<{
   },
   {
     heading: "Channels",
-    items: [{ id: "instagram", label: "IG & Facebook", isInstagram: true }],
+    items: [
+      { id: "instagram", label: "Instagram", isInstagram: true },
+      { id: "facebook", label: "Facebook", isFacebook: true },
+    ],
   },
   {
     heading: "Automation",
@@ -90,12 +102,32 @@ interface PendingFbPage {
   alreadyConnected: boolean;
 }
 
+interface SetupCurrentUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  isDemo: boolean;
+}
+
 export default function SetupView({
   operatorAppUrl = null,
+  currentUser = null,
 }: {
   operatorAppUrl?: string | null;
+  currentUser?: SetupCurrentUser | null;
 }) {
   const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwFeedback, setPwFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
   const [mobileView, setMobileView] = useState<"menu" | "detail">("menu");
   const [accounts, setAccounts] = useState<IgAccount[]>(
@@ -114,6 +146,7 @@ export default function SetupView({
   const [logFilter, setLogFilter] = useState<"ALL" | "MODERATION">("ALL");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingDisconnect, setPendingDisconnect] = useState<IgAccount | null>(null);
   const [pendingFbPages, setPendingFbPages] = useState<PendingFbPage[]>([]);
   const [selectedFbPageIds, setSelectedFbPageIds] = useState<string[]>([]);
   const [fbPickerBusy, setFbPickerBusy] = useState(false);
@@ -192,16 +225,34 @@ export default function SetupView({
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab");
       const fbSelect = params.get("fb_select") === "1";
+      const connectedParam = params.get("connected");
+      const errorParam = params.get("error");
       const hasOauthStatus =
-        fbSelect || params.has("connected") || params.has("error");
+        fbSelect || Boolean(connectedParam) || Boolean(errorParam);
       if (hasOauthStatus) {
-        setActiveTab("instagram");
+        if (tabParam === "facebook" || fbSelect || connectedParam === "facebook") {
+          setActiveTab("facebook");
+        } else {
+          setActiveTab("instagram");
+        }
         setMobileView("detail");
+        if (errorParam) {
+          setMessage({ type: "err", text: errorParam });
+        } else if (connectedParam) {
+          setMessage({
+            type: "ok",
+            text:
+              connectedParam === "facebook"
+                ? "Facebook Page connected successfully."
+                : `Connected @${connectedParam}.`,
+          });
+        }
       } else if (
         tabParam === "ai" ||
         tabParam === "smtp" ||
         tabParam === "alerts" ||
         tabParam === "instagram" ||
+        tabParam === "facebook" ||
         tabParam === "api" ||
         tabParam === "logs" ||
         tabParam === "tags" ||
@@ -215,9 +266,9 @@ export default function SetupView({
       if (!cleanOperatorUrl && window.location?.host) {
         setShortenerHost(window.location.host);
       }
-      const savedModal = localStorage.getItem("autodm:showTemplatesModal");
-      const savedHints = localStorage.getItem("autodm:showHints");
-      const savedMode = localStorage.getItem("autodm:defaultMode");
+      const savedModal = localStorage.getItem("u_4c7b");
+      const savedHints = localStorage.getItem("u_2e6d");
+      const savedMode = localStorage.getItem("u_9a1f");
       if (savedModal !== null) setShowTemplateModal(savedModal === "true");
       if (savedHints !== null) setShowTemplateHints(savedHints === "true");
       if (savedMode === "flow" || savedMode === "quick") {
@@ -239,7 +290,7 @@ export default function SetupView({
           setSelectedFbPageIds(
             unconnected.length > 0 ? unconnected : pages.map((p) => p.pageId)
           );
-          setActiveTab("instagram");
+          setActiveTab("facebook");
           setMobileView("detail");
         }
       })
@@ -462,27 +513,39 @@ export default function SetupView({
     }
   };
 
-  const handleRemoveAccount = async (acc: IgAccount) => {
+  const handleRemoveAccount = (acc: IgAccount) => {
+    setPendingDisconnect(acc);
+  };
+
+  useEffect(() => {
+    if (!pendingDisconnect) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && busyId !== pendingDisconnect.id) {
+        setPendingDisconnect(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pendingDisconnect, busyId]);
+
+  const confirmRemoveAccount = async () => {
+    if (!pendingDisconnect) return;
+    const acc = pendingDisconnect;
     const label =
       acc.platform === "FACEBOOK"
         ? acc.name || acc.username
         : `@${acc.username}`;
-    if (
-      !window.confirm(
-        `Disconnect ${label}? This removes its attached automations and DM logs.`
-      )
-    ) {
-      return;
-    }
     setBusyId(acc.id);
     setMessage(null);
     try {
       const res = await fetch(`/api/accounts/${acc.id}`, { method: "DELETE" });
       if (res.ok) {
+        setPendingDisconnect(null);
         setMessage({ type: "ok", text: `Disconnected ${label}.` });
         await loadAll(true);
       } else {
         const data = await res.json().catch(() => ({}));
+        setPendingDisconnect(null);
         setMessage({
           type: "err",
           text: data.error || `Could not disconnect ${label}.`,
@@ -492,6 +555,16 @@ export default function SetupView({
       setBusyId(null);
     }
   };
+
+  const instagramAccounts = useMemo(
+    () => accounts.filter((a) => a.platform !== "FACEBOOK"),
+    [accounts]
+  );
+
+  const facebookAccounts = useMemo(
+    () => accounts.filter((a) => a.platform === "FACEBOOK"),
+    [accounts]
+  );
 
   const visibleLogs = useMemo(() => {
     if (logFilter === "MODERATION") {
@@ -539,7 +612,12 @@ export default function SetupView({
       case "instagram":
         return {
           icon: Instagram,
-          subtitle: `${accounts.length} connected`,
+          subtitle: `${instagramAccounts.length} connected`,
+        };
+      case "facebook":
+        return {
+          icon: Facebook,
+          subtitle: `${facebookAccounts.length} connected`,
         };
       case "ai":
         return {
@@ -614,6 +692,13 @@ export default function SetupView({
                             >
                               <Instagram className="h-4 w-4" />
                             </span>
+                          ) : item.isFacebook ? (
+                            <span
+                              aria-hidden="true"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1877F2] text-white"
+                            >
+                              <Facebook className="h-4 w-4" />
+                            </span>
                           ) : (
                             <span
                               aria-hidden="true"
@@ -675,6 +760,14 @@ export default function SetupView({
                           className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white"
                         >
                           <Instagram className="h-2.5 w-2.5" />
+                        </span>
+                      )}
+                      {item.isFacebook && (
+                        <span
+                          aria-hidden="true"
+                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#1877F2] text-white"
+                        >
+                          <Facebook className="h-2.5 w-2.5" />
                         </span>
                       )}
                       <span>{item.label}</span>
@@ -781,6 +874,8 @@ export default function SetupView({
                           <img
                             src={page.pictureUrl}
                             alt=""
+                            loading="lazy"
+                            decoding="async"
                             className="h-9 w-9 shrink-0 rounded-full border border-[var(--lg-glass-border)] object-cover"
                           />
                         ) : (
@@ -847,9 +942,115 @@ export default function SetupView({
             </section>
           )}
 
-          {/* GENERAL (Dual-mode glossy 3-column horizontal rows card) */}
+          {/* GENERAL (Account Info + Dual-mode glossy 3-column horizontal rows card) */}
           {activeTab === "general" && (
-            <SettingsCard>
+            <div className="space-y-5">
+              {currentUser && (
+                <section
+                  aria-label="Account information"
+                  className="lg-squircle-inner lg-surface-card overflow-hidden"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--lg-glass-border)] px-5 py-4 sm:px-6">
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      <span
+                        aria-hidden="true"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] font-display text-sm font-bold uppercase text-[var(--lg-text-primary)]"
+                      >
+                        {(currentUser.name || currentUser.email).slice(0, 2)}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="truncate text-sm font-bold text-[var(--lg-text-primary)]">
+                            {currentUser.name}
+                          </h2>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                              currentUser.isDemo
+                                ? "bg-[#FEF3C7] text-[#92400E]"
+                                : currentUser.role === "SUPER_ADMIN"
+                                  ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                                  : "bg-[var(--lg-positive-bg)] text-[var(--lg-positive-text)]"
+                            }`}
+                          >
+                            {currentUser.isDemo
+                              ? "Demo"
+                              : currentUser.role === "SUPER_ADMIN"
+                                ? "Admin"
+                                : "Member"}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate font-mono text-xs text-[var(--lg-text-muted)]">
+                          {currentUser.email}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={signingOut}
+                      onClick={async () => {
+                        setSigningOut(true);
+                        try {
+                          await fetch("/api/auth/logout", { method: "POST" });
+                          invalidateCachedJson();
+                          router.push("/login");
+                          router.refresh();
+                        } finally {
+                          setSigningOut(false);
+                        }
+                      }}
+                      className="lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-50"
+                    >
+                      {signingOut ? (
+                        <Loader2
+                          className="h-3.5 w-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      {signingOut ? "Signing out..." : "Sign out"}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 divide-y divide-[var(--lg-glass-border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                    <div className="px-5 py-3.5">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                        Instagram
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--lg-text-primary)]">
+                        {instagramAccounts.length} linked
+                      </p>
+                    </div>
+                    <div className="px-5 py-3.5">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                        Facebook
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--lg-text-primary)]">
+                        {facebookAccounts.length} linked
+                      </p>
+                    </div>
+                    <div className="px-5 py-3.5">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                        Automations
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--lg-text-primary)]">
+                        {rules.length} total
+                      </p>
+                    </div>
+                    <div className="px-5 py-3.5">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                        Workspace
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold text-[var(--lg-text-primary)]">
+                        {currentUser.isDemo ? "Sandbox" : "Live"}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              <SettingsCard>
               <SettingsRow
                 label="Card URL Shortener"
                 control={
@@ -880,7 +1081,7 @@ export default function SetupView({
                     value={defaultMode}
                     onChange={(m) => {
                       setDefaultMode(m);
-                      localStorage.setItem("autodm:defaultMode", m);
+                      localStorage.setItem("u_9a1f", m);
                       setMessage({
                         type: "ok",
                         text: `Default builder set to ${m === "quick" ? "Quick Automation" : "Flow Builder"}.`,
@@ -898,75 +1099,278 @@ export default function SetupView({
                 help="Choose which editor opens by default when creating a new automation from scratch."
               />
 
+                  <SettingsRow
+                    label="Password"
+                    control={
+                      <button
+                        type="button"
+                        disabled={!currentUser || currentUser.isDemo}
+                        onClick={() => {
+                          setPwOpen((prev) => !prev);
+                          setPwFeedback(null);
+                        }}
+                        className="lg-jelly-btn inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                        {pwOpen ? "Close" : "Change Password"}
+                      </button>
+                    }
+                    help={
+                      currentUser?.isDemo
+                        ? "Password changes are disabled for the shared Demo sandbox account."
+                        : "Update your account password anytime (minimum 8 characters)."
+                    }
+                  />
+
+                  {pwOpen && currentUser && !currentUser.isDemo && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        setPwFeedback(null);
+                        if (newPassword.length < 8) {
+                          setPwFeedback({
+                            type: "err",
+                            text: "New password must be at least 8 characters.",
+                          });
+                          return;
+                        }
+                        if (newPassword !== confirmPassword) {
+                          setPwFeedback({
+                            type: "err",
+                            text: "New passwords do not match.",
+                          });
+                          return;
+                        }
+                        setPwSaving(true);
+                        try {
+                          const res = await fetch("/api/auth/change-password", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              currentPassword,
+                              newPassword,
+                            }),
+                          });
+                          const data = await res.json().catch(() => ({}));
+                          if (!res.ok) {
+                            setPwFeedback({
+                              type: "err",
+                              text: data.error || "Could not update password.",
+                            });
+                            return;
+                          }
+                          setCurrentPassword("");
+                          setNewPassword("");
+                          setConfirmPassword("");
+                          setPwFeedback({
+                            type: "ok",
+                            text: data.message || "Password updated successfully.",
+                          });
+                        } catch {
+                          setPwFeedback({
+                            type: "err",
+                            text: "Network error while updating password.",
+                          });
+                        } finally {
+                          setPwSaving(false);
+                        }
+                      }}
+                      className="space-y-3 border-t border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/45 px-5 py-4 sm:px-6"
+                    >
+                      {pwFeedback && (
+                        <p
+                          role={pwFeedback.type === "err" ? "alert" : "status"}
+                          className="rounded-xl border border-[var(--lg-glass-border)] px-3.5 py-2 text-xs font-medium"
+                          style={
+                            pwFeedback.type === "ok"
+                              ? {
+                                  backgroundColor: "var(--lg-positive-bg)",
+                                  color: "var(--lg-positive-text)",
+                                }
+                              : {
+                                  backgroundColor: "var(--lg-negative-bg)",
+                                  color: "var(--lg-negative-text)",
+                                }
+                          }
+                        >
+                          {pwFeedback.text}
+                        </p>
+                      )}
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="pw-current"
+                            className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                          >
+                            Current Password
+                          </label>
+                          <input
+                            id="pw-current"
+                            type="password"
+                            required
+                            autoComplete="current-password"
+                            value={currentPassword}
+                            onChange={(e) => setCurrentPassword(e.target.value)}
+                            className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent)] focus:outline-none"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="pw-new"
+                            className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                          >
+                            New Password
+                          </label>
+                          <input
+                            id="pw-new"
+                            type="password"
+                            required
+                            minLength={8}
+                            autoComplete="new-password"
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent)] focus:outline-none"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="pw-confirm"
+                            className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                          >
+                            Confirm Password
+                          </label>
+                          <input
+                            id="pw-confirm"
+                            type="password"
+                            required
+                            minLength={8}
+                            autoComplete="new-password"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-sm text-[var(--lg-text-primary)] focus:border-[var(--lg-accent)] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPwOpen(false);
+                            setPwFeedback(null);
+                            setCurrentPassword("");
+                            setNewPassword("");
+                            setConfirmPassword("");
+                          }}
+                          className="lg-jelly-btn inline-flex min-h-[38px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 text-xs font-semibold text-[var(--lg-text-primary)]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={pwSaving}
+                          className="lg-prominent inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-semibold disabled:opacity-60"
+                        >
+                          {pwSaving && (
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin"
+                              aria-hidden="true"
+                            />
+                          )}
+                          {pwSaving ? "Updating..." : "Update Password"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
               <SettingsRow
                 label="Social Channels"
                 control={
                   <button
                     type="button"
                     onClick={() => setActiveTab("instagram")}
-                    className="lg-prominent inline-flex min-h-[44px] w-full items-center justify-center rounded-full px-4 text-xs font-semibold sm:w-auto"
+                    className="lg-prominent inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-full px-4 text-xs font-semibold sm:w-auto"
                   >
                     Manage Channels
                   </button>
                 }
                 help="Connect Instagram accounts and Facebook Pages, refresh permissions, pause, or disconnect any channel."
               />
-            </SettingsCard>
+              </SettingsCard>
+            </div>
           )}
 
-          {/* INSTAGRAM & FACEBOOK CHANNELS */}
-          {activeTab === "instagram" && (
+          {/* INSTAGRAM / FACEBOOK CHANNEL (SEPARATED) */}
+          {(activeTab === "instagram" || activeTab === "facebook") && (() => {
+            const isFbTab = activeTab === "facebook";
+            const tabAccounts = isFbTab ? facebookAccounts : instagramAccounts;
+            return (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 md:flex-nowrap">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <span
                     aria-hidden="true"
-                    className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white"
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white ${
+                      isFbTab
+                        ? "bg-[#1877F2]"
+                        : "bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5]"
+                    }`}
                   >
-                    <Instagram className="h-4 w-4" />
+                    {isFbTab ? (
+                      <Facebook className="h-4 w-4" />
+                    ) : (
+                      <Instagram className="h-4 w-4" />
+                    )}
                   </span>
-                  <h2 className="text-xl font-bold">Instagram &amp; Facebook</h2>
+                  <h2 className="truncate text-xl font-bold">
+                    {isFbTab ? "Facebook Pages" : "Instagram"}
+                  </h2>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    href="/api/auth/instagram"
-                    className="lg-prominent inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
-                  >
-                    Connect Instagram
-                  </a>
+                {isFbTab ? (
                   <a
                     href="/api/auth/facebook"
-                    className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#1D4ED8]/30 bg-[#EFF6FF] px-4 text-xs font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
+                    className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#1D4ED8]/30 bg-[#EFF6FF] px-4 text-xs font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE] md:min-h-[40px]"
                   >
                     Connect Facebook Page
                   </a>
-                </div>
+                ) : (
+                  <a
+                    href="/api/auth/instagram"
+                    className="lg-prominent inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-semibold md:min-h-[40px]"
+                  >
+                    Connect Instagram
+                  </a>
+                )}
               </div>
 
-              {/* Connected Accounts & Pages List */}
+              {/* Connected Accounts / Pages List */}
               <div className="lg-squircle-inner lg-surface-card overflow-hidden">
                 <div className="flex items-center justify-between border-b border-[var(--lg-glass-border)] px-5 py-3.5 sm:px-6">
                   <h3 className="text-sm font-bold text-[var(--lg-text-primary)]">
-                    Connected Accounts &amp; Pages
+                    {isFbTab
+                      ? "Connected Facebook Pages"
+                      : "Connected Instagram Accounts"}
                   </h3>
                   <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--lg-text-muted)]">
-                    {accounts.length} connected
+                    {tabAccounts.length} connected
                   </span>
                 </div>
 
-                {accounts.length === 0 ? (
+                {tabAccounts.length === 0 ? (
                   <div className="px-5 py-8 text-center sm:px-6">
                     <p className="text-sm font-semibold text-[var(--lg-text-primary)]">
-                      No Instagram account or Facebook Page connected
+                      {isFbTab
+                        ? "No Facebook Page connected"
+                        : "No Instagram account connected"}
                     </p>
                     <p className="mt-1 text-xs text-[var(--lg-text-muted)]">
-                      Use Connect Instagram or Connect Facebook Page above to
-                      link one or more channels via official Meta OAuth.
+                      {isFbTab
+                        ? "Use Connect Facebook Page above to link one or more Pages via official Meta OAuth."
+                        : "Use Connect Instagram above to link one or more accounts via official Meta OAuth."}
                     </p>
                   </div>
                 ) : (
                   <ul className="divide-y divide-[var(--lg-glass-border)]">
-                    {accounts.map((acc) => {
+                    {tabAccounts.map((acc) => {
                       const isFb = acc.platform === "FACEBOOK";
                       const daysLeft = Math.max(
                         0,
@@ -986,6 +1390,8 @@ export default function SetupView({
                               <img
                                 src={acc.profilePictureUrl}
                                 alt=""
+                                loading="lazy"
+                                decoding="async"
                                 className="h-11 w-11 shrink-0 rounded-full border border-[var(--lg-glass-border)] object-cover"
                               />
                             ) : (
@@ -1060,7 +1466,7 @@ export default function SetupView({
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleRefreshPermissions(acc)}
-                              className="lg-jelly-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-50"
+                              className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-50"
                             >
                               <RefreshCw
                                 className={`h-3.5 w-3.5 ${isBusy ? "animate-spin" : ""}`}
@@ -1072,7 +1478,7 @@ export default function SetupView({
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleToggleAccount(acc)}
-                              className="lg-jelly-btn inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-50"
+                              className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-50"
                             >
                               {acc.isActive ? "Disable" : "Enable"}
                             </button>
@@ -1080,7 +1486,7 @@ export default function SetupView({
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleRemoveAccount(acc)}
-                              className="lg-jelly-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-negative-bg)] px-3.5 text-xs font-semibold text-[var(--lg-negative-text)] transition hover:opacity-85 disabled:opacity-50"
+                              className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-negative-bg)] px-3.5 text-xs font-semibold text-[var(--lg-negative-text)] transition hover:opacity-85 disabled:opacity-50"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               Disconnect
@@ -1101,13 +1507,13 @@ export default function SetupView({
                     <div className="flex flex-wrap gap-2">
                       <Link
                         href="/dashboard/basic"
-                        className="lg-jelly-btn inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+                        className="lg-jelly-btn inline-flex min-h-[40px] min-w-fit flex-1 items-center justify-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                       >
                         Create New Reply
                       </Link>
                       <Link
                         href="/dashboard/automations"
-                        className="lg-jelly-btn inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+                        className="lg-jelly-btn inline-flex min-h-[40px] min-w-fit flex-1 items-center justify-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
                       >
                         Select Existing
                       </Link>
@@ -1126,21 +1532,27 @@ export default function SetupView({
                       Edit
                     </Link>
                   }
-                  help="Up to 4 quick-tap FAQ buttons displayed inside Direct / Messenger before a user types a message."
+                  help={
+                    isFbTab
+                      ? "Up to 4 quick-tap FAQ buttons displayed inside Messenger before a user types a message."
+                      : "Up to 4 quick-tap FAQ buttons displayed inside Instagram Direct before a user types a message."
+                  }
                 />
 
-                <SettingsRow
-                  label="Story Mention Reply"
-                  control={
-                    <Link
-                      href="/dashboard/basic"
-                      className="lg-jelly-btn inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
-                    >
-                      Edit
-                    </Link>
-                  }
-                  help="Automatically send a thank-you DM whenever followers mention your account in their Instagram Story."
-                />
+                {!isFbTab && (
+                  <SettingsRow
+                    label="Story Mention Reply"
+                    control={
+                      <Link
+                        href="/dashboard/basic"
+                        className="lg-jelly-btn inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+                      >
+                        Edit
+                      </Link>
+                    }
+                    help="Automatically send a thank-you DM whenever followers mention your account in their Instagram Story."
+                  />
+                )}
 
                 <SettingsRow
                   label="Opt-out & Moderation"
@@ -1155,22 +1567,9 @@ export default function SetupView({
                   help="Manage unsubscribe keywords and automatic hiding of spam links/phrases on Posts and Reels."
                 />
               </SettingsCard>
-
-              <div className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <div>
-                  <p className="font-semibold">
-                    Migrating from ManyChat or another DM tool?
-                  </p>
-                  <p className="mt-1 leading-relaxed opacity-85">
-                    Disconnect the previous tool and give this app conversation
-                    control in Meta Business Suite so Follow Gate and Messenger
-                    button taps don&apos;t fail.
-                  </p>
-                </div>
-              </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* DISPLAY (Jelly pill toggle switches!) */}
           {activeTab === "display" && (
@@ -1184,7 +1583,7 @@ export default function SetupView({
                     onChange={(next) => {
                       setShowTemplateModal(next);
                       localStorage.setItem(
-                        "autodm:showTemplatesModal",
+                        "u_4c7b",
                         String(next)
                       );
                     }}
@@ -1201,7 +1600,7 @@ export default function SetupView({
                     label="Show canvas sticky notes"
                     onChange={(next) => {
                       setShowTemplateHints(next);
-                      localStorage.setItem("autodm:showHints", String(next));
+                      localStorage.setItem("u_2e6d", String(next));
                     }}
                   />
                 }
@@ -1426,10 +1825,10 @@ export default function SetupView({
                       label="Webhook Signature Verification"
                       control={
                         <div className="flex min-h-[44px] min-w-0 max-w-full items-center overflow-x-auto rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--lg-text-primary)]">
-                          X-AutoDM-Signature: HMAC-SHA256(rawBody, secret)
+                          X-cylrcDM-Signature: HMAC-SHA256(rawBody, secret)
                         </div>
                       }
-                      help="Requests signed with a webhook secret include an X-AutoDM-Signature header containing the hex-encoded HMAC-SHA256(rawBody, secret) digest so your endpoint can verify authenticity."
+                      help="Requests signed with a webhook secret include an X-cylrcDM-Signature header containing the hex-encoded HMAC-SHA256(rawBody, secret) digest so your endpoint can verify authenticity."
                     />
                   </div>
                 </details>
@@ -1780,6 +2179,77 @@ export default function SetupView({
           )}
         </div>
       </div>
+
+      {/* Portal-native Disconnect Confirmation Dialog */}
+      {pendingDisconnect && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          onClick={() => {
+            if (busyId !== pendingDisconnect.id) setPendingDisconnect(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="disconnect-dialog-title"
+            aria-describedby="disconnect-dialog-desc"
+            onClick={(e) => e.stopPropagation()}
+            className="lg-squircle w-full max-w-md border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-5 text-[var(--lg-text-primary)] shadow-[0_24px_64px_rgba(22,20,18,0.22)] sm:p-6"
+          >
+            <div className="flex items-start gap-3.5">
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--lg-negative-bg)] text-[var(--lg-negative-text)]"
+              >
+                <AlertTriangle className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2
+                  id="disconnect-dialog-title"
+                  className="font-display text-lg font-semibold leading-tight text-[var(--lg-text-primary)]"
+                >
+                  Disconnect{" "}
+                  {pendingDisconnect.platform === "FACEBOOK"
+                    ? pendingDisconnect.name || pendingDisconnect.username
+                    : `@${pendingDisconnect.username}`}
+                  ?
+                </h2>
+                <p
+                  id="disconnect-dialog-desc"
+                  className="mt-1.5 text-sm leading-relaxed text-[var(--lg-text-muted)]"
+                >
+                  This removes its attached automations and DM logs. You can
+                  reconnect this account anytime later.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={busyId === pendingDisconnect.id}
+                onClick={() => setPendingDisconnect(null)}
+                className="lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busyId === pendingDisconnect.id}
+                onClick={confirmRemoveAccount}
+                className="lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--lg-negative-text)] px-4 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+              >
+                {busyId === pendingDisconnect.id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {busyId === pendingDisconnect.id ? "Disconnecting..." : "Disconnect"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1844,7 +2314,7 @@ function CopyControl({
         type="button"
         onClick={onCopy}
         aria-label="Copy value"
-        className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--lg-accent-text)] hover:bg-[var(--lg-surface)]"
+        className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 text-[11px] font-semibold text-[var(--lg-accent-text)] hover:bg-[var(--lg-surface)]"
       >
         {copied ? (
           <>

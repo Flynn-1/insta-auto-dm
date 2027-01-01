@@ -323,7 +323,7 @@ export async function dispatchOutboundWebhook({
     };
     const trimmedSecret = secret?.trim();
     if (trimmedSecret) {
-      headers["X-AutoDM-Signature"] = crypto
+      headers["X-cylrcDM-Signature"] = crypto
         .createHmac("sha256", trimmedSecret)
         .update(body)
         .digest("hex");

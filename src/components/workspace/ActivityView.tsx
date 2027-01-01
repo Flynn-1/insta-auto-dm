@@ -97,20 +97,20 @@ export default function ActivityView() {
 
   return (
     <div className="space-y-6 text-[var(--lg-text-primary)]">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="heading-balance font-display text-3xl font-semibold tracking-[-0.025em]">
+      <div className="flex flex-wrap items-end justify-between gap-3 md:flex-nowrap md:items-center">
+        <div className="min-w-0 flex-1">
+          <h1 className="heading-balance font-display text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">
             Activity &amp; Logs
           </h1>
-          <p className="mt-1 text-sm text-[var(--lg-text-secondary)]">
-            Inspect every triggered DM job, retry status, and raw Meta webhook
-            payload.
+          <p className="mt-1 text-xs text-[var(--lg-text-secondary)] sm:text-sm">
+            Inspect every triggered DM job, retry status, and incoming event
+            log.
           </p>
         </div>
         <button
           type="button"
           onClick={loadLogs}
-          className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-5 font-mono text-xs font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100]"
+          className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-4 font-mono text-xs font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100] md:min-h-[40px]"
         >
           <RefreshCw
             className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
