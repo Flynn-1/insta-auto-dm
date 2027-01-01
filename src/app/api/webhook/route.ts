@@ -11,6 +11,7 @@ import {
 import { decryptToken } from "@/lib/crypto";
 import { hideSocialComment } from "@/lib/social";
 import { extractLeadData, upsertContact } from "@/lib/contacts";
+import { verifyEmailAddress } from "@/lib/emailVerify";
 import { handleFlowReply } from "@/lib/flows";
 import { checkAndHandleOptOut, runAiAgentForDm } from "@/lib/aiAgent";
 import { isContactBotPaused, recordInboundInboxMessage } from "@/lib/inbox";
@@ -28,6 +29,11 @@ function fallbackEventKey(
     .update(`${senderId}:${recipientId}:${detail}:${bucket}`)
     .digest("hex")
     .slice(0, 24);
+}
+
+function sanitizeRefSlug(raw: string | undefined): string {
+  if (!raw) return "";
+  return raw.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40);
 }
 
 export async function GET(request: NextRequest) {
@@ -83,6 +89,12 @@ export async function POST(request: NextRequest) {
       messaging?: Array<{
         sender?: { id?: string };
         recipient?: { id?: string };
+        referral?: {
+          source?: string;
+          type?: string;
+          ad_id?: string;
+          ref?: string;
+        };
         postback?: {
           mid?: string;
           title?: string;
@@ -292,9 +304,10 @@ export async function POST(request: NextRequest) {
             continue;
           }
 
-          await enqueueAndRunAutomation({
+          const commentAuto = await enqueueAndRunAutomation({
             account,
-            triggerType: "COMMENT",
+            triggerType:
+              change.field === "live_comments" ? "LIVE_COMMENT" : "COMMENT",
             eventKey: `comment:${change.value.id}`,
             recipientId,
             recipientUsername: change.value.from.username,
@@ -305,6 +318,26 @@ export async function POST(request: NextRequest) {
             text: change.value.text,
             enqueueOnly,
           });
+          if (!commentAuto.matched && recipientId !== account.igUserId) {
+            const commentChannel =
+              change.field === "live_comments"
+                ? "LIVE_COMMENT"
+                : "POST_COMMENT";
+            await runAiAgentForDm({
+              account,
+              recipientId,
+              recipientUsername: change.value.from.username,
+              eventKey:
+                change.field === "live_comments"
+                  ? `live_ai:${change.value.id}`
+                  : `comment_ai:${change.value.id}`,
+              text: change.value.text,
+              enqueueOnly,
+              requiredMode: "ANY_ACTIVE",
+              channel: commentChannel,
+              channelContext: `Comment on ${change.field === "live_comments" ? "Instagram Live" : "post/Reel"}`,
+            });
+          }
         }
       }
     }
@@ -328,18 +361,73 @@ export async function POST(request: NextRequest) {
           continue;
         }
 
+        const rawRef = msgEvent.referral?.ref;
+        const refSlug = sanitizeRefSlug(rawRef);
+        const refTags = refSlug ? [`ref:${refSlug}`] : [];
+        const isAdReferral = Boolean(
+          msgEvent.referral?.ad_id || msgEvent.referral?.source === "ADS"
+        );
+
         const message = msgEvent.message;
-        if (!message || message.is_echo || !senderId) {
+        if (message?.is_echo || !senderId) {
+          continue;
+        }
+
+        // Handle standalone referral events (ig.me/m/{user}?ref=... or m.me/{page}?ref=...)
+        if (!message) {
+          if (!refSlug) continue;
+          const recipientId = String(senderId);
+          let isNewContact = false;
+          try {
+            const existingContact = await prisma.contact.findUnique({
+              where: {
+                accountId_igUserId: {
+                  accountId: account.id,
+                  igUserId: recipientId,
+                },
+              },
+              select: { id: true },
+            });
+            isNewContact = !existingContact;
+            await upsertContact({
+              accountId: account.id,
+              igUserId: recipientId,
+              addTags: refTags,
+            });
+          } catch (contactErr) {
+            console.warn("Contact upsert warning:", contactErr);
+          }
+
+          if (await isContactBotPaused(account.id, recipientId)) {
+            continue;
+          }
+
+          const refEventKey = fallbackEventKey(
+            recipientId,
+            igAccountId,
+            `ref:${refSlug}`
+          );
+          await enqueueAndRunAutomation({
+            account,
+            triggerType: isAdReferral ? "CLICK_TO_DM_AD" : "DM",
+            eventKey: `ref:${refEventKey}`,
+            recipientId,
+            text: refSlug,
+            enqueueOnly,
+            isNewContact,
+            skipDefaultFallback: true,
+          });
           continue;
         }
 
         const isStoryMention = Boolean(
           message.attachments?.some((att) => att.type === "story_mention")
         );
-        if (!message.text && !isStoryMention) {
+        if (!message.text && !isStoryMention && !refSlug) {
           continue;
         }
 
+        const effectiveText = message.text || refSlug || "";
         const recipientId = String(senderId);
         let isNewContact = false;
         try {
@@ -356,14 +444,21 @@ export async function POST(request: NextRequest) {
           const extracted = message.text && !isStoryMention
             ? extractLeadData(message.text)
             : {};
+          const verifiedEmail = extracted.email
+            ? (await verifyEmailAddress(extracted.email)).valid
+              ? extracted.email
+              : undefined
+            : undefined;
+          const addTags = [
+            ...refTags,
+            ...(verifiedEmail || extracted.phone ? ["lead-captured"] : []),
+          ];
           await upsertContact({
             accountId: account.id,
             igUserId: recipientId,
-            ...(extracted.email ? { email: extracted.email } : {}),
+            ...(verifiedEmail ? { email: verifiedEmail } : {}),
             ...(extracted.phone ? { phone: extracted.phone } : {}),
-            ...(extracted.email || extracted.phone
-              ? { addTags: ["lead-captured"] }
-              : {}),
+            ...(addTags.length > 0 ? { addTags } : {}),
           });
         } catch (contactErr) {
           console.warn("Contact upsert warning:", contactErr);
@@ -411,53 +506,73 @@ export async function POST(request: NextRequest) {
 
         const rawMid =
           message.mid ||
-          fallbackEventKey(String(senderId), igAccountId, message.text || "story_mention");
+          fallbackEventKey(
+            String(senderId),
+            igAccountId,
+            effectiveText || "story_mention"
+          );
         const isStoryReply = Boolean(message.reply_to?.story?.id);
 
-        // If BYOK AI Agent is configured in ALL_DMS mode, let it answer direct DMs first
-        if (message.text && !isStoryMention && !isStoryReply) {
-          const allDmsAi = await runAiAgentForDm({
+        // Priority order: Ad & Keyword/Story/DM automations ALWAYS run before AI Co-Pilot
+        let autoRes = isAdReferral
+          ? await enqueueAndRunAutomation({
+              account,
+              triggerType: "CLICK_TO_DM_AD",
+              eventKey: `ad:${rawMid}`,
+              recipientId,
+              text: effectiveText,
+              enqueueOnly,
+              isNewContact,
+              skipDefaultFallback: true,
+            })
+          : { matched: false };
+
+        if (!autoRes.matched) {
+          autoRes = await enqueueAndRunAutomation({
             account,
+            triggerType: isStoryMention
+              ? "STORY_MENTION"
+              : isStoryReply
+                ? "STORY_REPLY"
+                : "DM",
+            eventKey: `msg:${rawMid}`,
             recipientId,
-            eventKey: rawMid,
-            text: message.text,
+            text: effectiveText,
             enqueueOnly,
-            requiredMode: "ALL_DMS_ONLY",
+            isNewContact,
+            skipDefaultFallback: true,
           });
-          if (allDmsAi.handled) {
-            continue;
-          }
         }
 
-        const autoRes = await enqueueAndRunAutomation({
-          account,
-          triggerType: isStoryMention
+        if (!autoRes.matched && (message.text || isStoryMention)) {
+          // Run BYOK AI Co-Pilot across DM, Story Reply, and Story Mention when enabled
+          const aiChannel = isStoryMention
             ? "STORY_MENTION"
             : isStoryReply
               ? "STORY_REPLY"
-              : "DM",
-          eventKey: `msg:${rawMid}`,
-          recipientId,
-          text: message.text || "",
-          enqueueOnly,
-          isNewContact,
-          skipDefaultFallback: true,
-        });
+              : "DM";
+          const aiEventSuffix = isStoryMention
+            ? `story_mention:${rawMid}`
+            : isStoryReply
+              ? `story_reply:${rawMid}`
+              : rawMid;
+          const aiFallback = await runAiAgentForDm({
+            account,
+            recipientId,
+            eventKey: aiEventSuffix,
+            text:
+              message.text ||
+              "Hey! I just mentioned you in my Instagram Story!",
+            enqueueOnly,
+            requiredMode: "ANY_ACTIVE",
+            channel: aiChannel,
+          });
+          if (aiFallback.handled) {
+            continue;
+          }
 
-        if (!autoRes.matched && message.text) {
-          // Run BYOK AI Agent in FALLBACK / ALL_DMS mode before falling back to static Default Reply
-          if (!isStoryMention) {
-            const aiFallback = await runAiAgentForDm({
-              account,
-              recipientId,
-              eventKey: rawMid,
-              text: message.text,
-              enqueueOnly,
-              requiredMode: "ANY_ACTIVE",
-            });
-            if (aiFallback.handled) {
-              continue;
-            }
+          if (!message.text) {
+            continue;
           }
 
           // Static DEFAULT_FALLBACK safety net (if configured and AI is disabled / capped)

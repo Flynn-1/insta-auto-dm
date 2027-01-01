@@ -23,6 +23,7 @@ import {
   Undo2,
   UserPlus,
   X,
+  Zap,
 } from "lucide-react";
 import PhoneSimulator from "./PhoneSimulator";
 import LeadEmailBuilderCard from "./LeadEmailBuilderCard";
@@ -36,6 +37,15 @@ import {
   studioLeadEmailConfigToSteps,
   type StudioLeadEmailConfig,
 } from "@/lib/emailTemplates";
+import {
+  DEFAULT_RULE_ADVANCED_SETTINGS,
+  extractActionStepsFromFlowGraph,
+  extractAiAgentStepsFromFlowGraph,
+  extractRuleAdvancedSettings,
+  extractSplitTestStepsFromFlowGraph,
+  scrubSecretsFromFlowGraphJson,
+} from "@/lib/ruleSettings";
+import type { MediaAttachmentType, RuleAdvancedSettings } from "./types";
 
 const FlowCanvasView = dynamic(() => import("./FlowCanvasView"), {
   ssr: false,
@@ -113,6 +123,12 @@ export default function ReelStudio() {
 
   // ManyChat-style editor controls
   const [builderMode, setBuilderMode] = useState<"quick" | "flow">("quick");
+  const [modeLocked, setModeLocked] = useState(false);
+  const [hasFlowOnlyNodes, setHasFlowOnlyNodes] = useState(false);
+  const [pendingModeSwitch, setPendingModeSwitch] = useState<
+    "quick" | "flow" | null
+  >(null);
+  const [flowRebuildKey, setFlowRebuildKey] = useState(0);
   const [canvasTab, setCanvasTab] = useState<"preview" | "insights">("preview");
   const [showFlowPreview, setShowFlowPreview] = useState(false);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
@@ -175,10 +191,15 @@ export default function ReelStudio() {
   const [leadEmailConfig, setLeadEmailConfig] = useState<StudioLeadEmailConfig>(
     DEFAULT_STUDIO_LEAD_EMAIL_CONFIG
   );
+  const [advancedSettings, setAdvancedSettings] =
+    useState<RuleAdvancedSettings>(DEFAULT_RULE_ADVANCED_SETTINGS);
+  const [autoTagDraft, setAutoTagDraft] = useState("");
+  const [generatingReplies, setGeneratingReplies] = useState(false);
   const [preservedOtherSteps, setPreservedOtherSteps] = useState<
     Array<{ stepType: string; config: Record<string, unknown> }>
   >([]);
   const [stepsHydrated, setStepsHydrated] = useState(false);
+  const [stepsLoadFailed, setStepsLoadFailed] = useState(false);
   const [showFlowLeadModal, setShowFlowLeadModal] = useState(false);
   const [savingRule, setSavingRule] = useState(false);
 
@@ -362,15 +383,20 @@ export default function ReelStudio() {
 
   useEffect(() => {
     if (!editingRuleId) {
+      setModeLocked(false);
+      setHasFlowOnlyNodes(false);
       setLeadEmailConfig(DEFAULT_STUDIO_LEAD_EMAIL_CONFIG);
+      setAdvancedSettings(DEFAULT_RULE_ADVANCED_SETTINGS);
       setPreservedOtherSteps([]);
       setAiStep(null);
       setAiOpeningMessage(null);
       setStepsHydrated(false);
+      setStepsLoadFailed(false);
       return;
     }
 
     setStepsHydrated(false);
+    setStepsLoadFailed(false);
     const controller = new AbortController();
     fetch(`/api/rules/${encodeURIComponent(editingRuleId)}/steps`, {
       signal: controller.signal,
@@ -387,7 +413,22 @@ export default function ReelStudio() {
           config?: Record<string, unknown>;
         }> = Array.isArray(data?.steps) ? data.steps : [];
 
+        const extractedAdv = extractRuleAdvancedSettings(rawSteps);
         setLeadEmailConfig(stepsToStudioLeadEmailConfig(rawSteps));
+        setAdvancedSettings(extractedAdv);
+        setModeLocked(true);
+
+        const hasFlowStep = rawSteps.some((s) =>
+          ["AI_AGENT", "ACTION", "SPLIT_TEST", "MEDIA"].includes(s.stepType)
+        );
+        const hasCarousel = Boolean(
+          rules.find((r) => r.id === editingRuleId)?.carouselJson
+        );
+        const shouldOpenInFlow =
+          extractedAdv.builderMode === "flow" ||
+          hasFlowStep ||
+          hasCarousel;
+        setBuilderMode(shouldOpenInFlow ? "flow" : "quick");
 
         const aiIdx = rawSteps.findIndex((s) => s.stepType === "AI_AGENT");
         const foundAi = aiIdx >= 0 ? rawSteps[aiIdx] : undefined;
@@ -402,6 +443,13 @@ export default function ReelStudio() {
               (s, idx) =>
                 s.stepType !== "WAIT_FOR_INPUT" &&
                 s.stepType !== "SEND_EMAIL" &&
+                s.stepType !== "RULE_SETTINGS" &&
+                !(
+                  shouldOpenInFlow &&
+                  (s.stepType === "ACTION" ||
+                    s.stepType === "SPLIT_TEST" ||
+                    s.stepType === "AI_AGENT")
+                ) &&
                 idx !== aiIdx &&
                 idx !== pairedAiMsgIdx
             )
@@ -443,6 +491,7 @@ export default function ReelStudio() {
       .catch((err) => {
         if ((err as { name?: string })?.name === "AbortError") return;
         setStepsHydrated(false);
+        setStepsLoadFailed(true);
         setErrorBanner(
           "Could not load existing Lead & Email steps. Reload before editing steps so existing sequence steps are preserved."
         );
@@ -450,6 +499,40 @@ export default function ReelStudio() {
 
     return () => controller.abort();
   }, [editingRuleId]);
+
+  const handleGraphJsonChange = useCallback(
+    (json: string, flowOnly: boolean) => {
+      setHasFlowOnlyNodes(flowOnly);
+      setAdvancedSettings((prev) =>
+        prev.flowGraphJson === json ? prev : { ...prev, flowGraphJson: json }
+      );
+    },
+    []
+  );
+
+  const confirmSwitchToFlow = () => {
+    setAdvancedSettings((prev) => ({
+      ...prev,
+      builderMode: "flow",
+      flowGraphJson: "",
+    }));
+    setFlowRebuildKey((k) => k + 1);
+    setBuilderMode("flow");
+    setPendingModeSwitch(null);
+    showToast("Converted to Flow Builder — click Update/Set Live to save.");
+  };
+
+  const confirmSwitchToQuick = () => {
+    setAdvancedSettings((prev) => ({
+      ...prev,
+      builderMode: "quick",
+      flowGraphJson: "",
+    }));
+    setHasFlowOnlyNodes(false);
+    setBuilderMode("quick");
+    setPendingModeSwitch(null);
+    showToast("Switched to Quick Automation — click Update/Set Live to save.");
+  };
 
   const publicReplyText = replyLines
     .map((l) => l.trim())
@@ -572,41 +655,105 @@ export default function ReelStudio() {
       const savedRuleId: string | undefined =
         editingRuleId || resJson?.rule?.id || resJson?.id;
       const leadSteps = studioLeadEmailConfigToSteps(leadEmailConfig);
+      const hasAdvancedSettings =
+        builderMode === "flow" ||
+        Boolean(advancedSettings.excludeKeywords.trim()) ||
+        advancedSettings.autoTags.length > 0 ||
+        Boolean(advancedSettings.startsAt.trim()) ||
+        Boolean(advancedSettings.endsAt.trim()) ||
+        advancedSettings.maxDmsPerMinute > 0 ||
+        advancedSettings.mediaAttachmentType !== "NONE" ||
+        Boolean(advancedSettings.flowGraphJson);
+      const ruleSettingsSteps = hasAdvancedSettings
+        ? [
+            {
+              stepType: "RULE_SETTINGS",
+              config: {
+                excludeKeywords: advancedSettings.excludeKeywords.trim(),
+                autoTags: advancedSettings.autoTags,
+                startsAt: advancedSettings.startsAt.trim(),
+                endsAt: advancedSettings.endsAt.trim(),
+                maxDmsPerMinute: Math.max(
+                  0,
+                  Math.min(500, Number(advancedSettings.maxDmsPerMinute) || 0)
+                ),
+                mediaAttachmentType: advancedSettings.mediaAttachmentType,
+                mediaAttachmentUrl: advancedSettings.mediaAttachmentUrl.trim(),
+                builderMode,
+                flowGraphJson:
+                  builderMode === "flow"
+                    ? scrubSecretsFromFlowGraphJson(
+                        advancedSettings.flowGraphJson
+                      )
+                    : "",
+              },
+            },
+          ]
+        : [];
+      const actionSteps =
+        builderMode === "flow"
+          ? extractActionStepsFromFlowGraph(advancedSettings.flowGraphJson)
+          : [];
+      const splitTestSteps =
+        builderMode === "flow"
+          ? extractSplitTestStepsFromFlowGraph(advancedSettings.flowGraphJson)
+          : [];
+      const graphAiSteps =
+        builderMode === "flow"
+          ? extractAiAgentStepsFromFlowGraph(advancedSettings.flowGraphJson)
+          : [];
       const shouldSaveSteps = editingRuleId
         ? stepsHydrated
-        : leadSteps.length > 0 || aiStep !== null;
+        : leadSteps.length > 0 ||
+          aiStep !== null ||
+          graphAiSteps.length > 0 ||
+          splitTestSteps.length > 0 ||
+          actionSteps.length > 0 ||
+          hasAdvancedSettings;
 
       if (savedRuleId && shouldSaveSteps) {
-        const aiSteps = aiStep
-          ? [
-              {
-                stepType: "AI_AGENT",
-                config: {
-                  openingMessage:
-                    aiOpeningMessage ||
-                    "Got your message! Quick question before I send the link — how can I help, or what's the best email to send it to?",
-                  goalPrompt: aiStep.goalPrompt,
-                  collectField: aiStep.collectField,
-                  maxTurns: aiStep.maxTurns,
-                },
-              },
-              {
-                stepType: "MESSAGE",
-                config: {
-                  text:
-                    dmMessage.trim() ||
-                    "Thanks! Here is the link you requested:",
-                  buttonTitle:
-                    messageFormat === "TEXT"
-                      ? buttonTitle.trim().slice(0, 20) || null
-                      : null,
-                  buttonUrl:
-                    messageFormat === "TEXT" ? buttonUrl.trim() || null : null,
-                },
-              },
-            ]
-          : [];
-        const stepsPayload = [...leadSteps, ...aiSteps, ...preservedOtherSteps];
+        const aiSteps =
+          graphAiSteps.length > 0
+            ? graphAiSteps
+            : aiStep
+              ? [
+                  {
+                    stepType: "AI_AGENT",
+                    config: {
+                      openingMessage:
+                        aiOpeningMessage ||
+                        "Got your message! Quick question before I send the link — how can I help, or what's the best email to send it to?",
+                      goalPrompt: aiStep.goalPrompt,
+                      collectField: aiStep.collectField,
+                      maxTurns: aiStep.maxTurns,
+                    },
+                  },
+                  {
+                    stepType: "MESSAGE",
+                    config: {
+                      text:
+                        dmMessage.trim() ||
+                        "Thanks! Here is the link you requested:",
+                      buttonTitle:
+                        messageFormat === "TEXT"
+                          ? buttonTitle.trim().slice(0, 20) || null
+                          : null,
+                      buttonUrl:
+                        messageFormat === "TEXT"
+                          ? buttonUrl.trim() || null
+                          : null,
+                    },
+                  },
+                ]
+              : [];
+        const stepsPayload = [
+          ...ruleSettingsSteps,
+          ...leadSteps,
+          ...aiSteps,
+          ...splitTestSteps,
+          ...actionSteps,
+          ...preservedOtherSteps,
+        ];
 
         const stepsRes = await fetch(
           `/api/rules/${encodeURIComponent(savedRuleId)}/steps`,
@@ -772,21 +919,48 @@ export default function ReelStudio() {
           )}
         </div>
 
-        {/* Center: Jelly Mode switcher (Quick | Flow) */}
-        <div className="order-3 w-full sm:order-2 sm:w-auto">
-          <JellyTabs<"quick" | "flow">
-            ariaLabel="Builder mode"
-            value={builderMode}
-            onChange={setBuilderMode}
-            size="sm"
-            variant="light"
-            fullWidth
-            className="sm:inline-flex sm:w-auto"
-            items={[
-              { value: "quick", label: "Quick Automation" },
-              { value: "flow", label: "Flow Builder" },
-            ]}
-          />
+        {/* Center: Unified Jelly Mode Switcher (confirms before switching saved automations) */}
+        <div className="order-3 flex w-full items-center justify-center sm:order-2 sm:w-auto">
+          {loading || (Boolean(editingRuleId) && !stepsHydrated && !stepsLoadFailed) ? (
+            <div
+              aria-hidden="true"
+              className="h-[38px] w-[248px] animate-pulse rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]"
+            />
+          ) : (
+            <JellyTabs<"quick" | "flow">
+              ariaLabel="Builder mode"
+              value={builderMode}
+              onChange={(next) => {
+                if (next === builderMode) return;
+                if (modeLocked) {
+                  setPendingModeSwitch(next);
+                  return;
+                }
+                if (next === "flow" && builderMode === "quick") {
+                  setAdvancedSettings((prev) => ({
+                    ...prev,
+                    builderMode: "flow",
+                    flowGraphJson: "",
+                  }));
+                  setFlowRebuildKey((k) => k + 1);
+                } else {
+                  setAdvancedSettings((prev) => ({
+                    ...prev,
+                    builderMode: next,
+                  }));
+                }
+                setBuilderMode(next);
+              }}
+              size="sm"
+              variant="light"
+              fullWidth
+              className="sm:inline-flex sm:w-auto"
+              items={[
+                { value: "quick", label: "Quick Automation" },
+                { value: "flow", label: "Flow Builder" },
+              ]}
+            />
+          )}
         </div>
 
         {/* Right: Saved status + Preview (Flow mode) + Stop/Start + Set Live CTA */}
@@ -896,10 +1070,19 @@ export default function ReelStudio() {
         </div>
       )}
 
-      {/* FLOW BUILDER MODE */}
-      {builderMode === "flow" ? (
+      {/* Hydrating guard prevents Quick -> Flow flash on edit load */}
+      {loading || (Boolean(editingRuleId) && !stepsHydrated && !stepsLoadFailed) ? (
+        <div className="flex min-h-[360px] flex-1 flex-col items-center justify-center gap-3 text-[var(--lg-text-muted)]">
+          <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+          <p className="text-xs font-medium">Loading automation...</p>
+        </div>
+      ) : builderMode === "flow" ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <FlowCanvasView
+          key={`flow-${editingRuleId || "new"}-${flowRebuildKey}`}
+          ruleId={editingRuleId || undefined}
+          accountUsername={selectedAccount?.username}
+          accountPlatform={selectedAccount?.platform}
           triggerType={triggerType}
           setTriggerType={setTriggerType}
           mediaId={mediaId}
@@ -949,6 +1132,11 @@ export default function ReelStudio() {
           onHistoryChange={setHistoryState}
           aiStep={aiStep}
           setAiStep={setAiStep}
+          leadEmailConfig={leadEmailConfig}
+          setLeadEmailConfig={setLeadEmailConfig}
+          onOpenLeadEmailDrawer={() => setShowFlowLeadModal(true)}
+          initialGraphJson={advancedSettings.flowGraphJson}
+          onGraphJsonChange={handleGraphJsonChange}
           />
         </div>
       ) : (
@@ -1085,13 +1273,24 @@ export default function ReelStudio() {
 
               {triggerType !== "DM" && (
                 <div className="space-y-2.5 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-3">
-                  <JellyTabs<"ALL" | "SPECIFIC">
+                  <JellyTabs<"ALL" | "NEXT_POST" | "SPECIFIC">
                     ariaLabel="Target media scope"
-                    value={mediaId === "ALL" ? "ALL" : "SPECIFIC"}
+                    value={
+                      mediaId === "ALL"
+                        ? "ALL"
+                        : mediaId === "NEXT_POST"
+                          ? "NEXT_POST"
+                          : "SPECIFIC"
+                    }
                     onChange={(v) => {
                       if (v === "ALL") {
                         setMediaId("ALL");
-                      } else if (mediaId === "ALL" && pickablePosts[0]) {
+                      } else if (v === "NEXT_POST") {
+                        setMediaId("NEXT_POST");
+                      } else if (
+                        (mediaId === "ALL" || mediaId === "NEXT_POST") &&
+                        pickablePosts[0]
+                      ) {
                         setMediaId(pickablePosts[0].id);
                       }
                     }}
@@ -1108,10 +1307,26 @@ export default function ReelStudio() {
                               ? "Any story"
                               : quickChannel === "LIVE"
                                 ? "Any IG Live"
-                                : "Any post or reel"}
+                                : "Any post"}
                           </>
                         ),
                       },
+                      ...(triggerType === "COMMENT"
+                        ? [
+                            {
+                              value: "NEXT_POST" as const,
+                              label: (
+                                <>
+                                  <Zap
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  Next post
+                                </>
+                              ),
+                            },
+                          ]
+                        : []),
                       {
                         value: "SPECIFIC",
                         label: (
@@ -1131,6 +1346,12 @@ export default function ReelStudio() {
                       },
                     ]}
                   />
+                  {mediaId === "NEXT_POST" && (
+                    <p className="rounded-lg bg-[#eff6ff] px-2.5 py-1.5 text-[11px] font-medium text-[#1d4ed8]">
+                      Auto-arms on the next Reel or Post you publish — binds to
+                      its first comment automatically.
+                    </p>
+                  )}
 
                   {/* Inline compact thumbnail grid (ManyChat style) */}
                   {pickablePosts.length > 0 && (
@@ -1242,6 +1463,55 @@ export default function ReelStudio() {
                           className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)]"
                         />
                       ))}
+                      <button
+                        type="button"
+                        disabled={generatingReplies}
+                        onClick={async () => {
+                          setGeneratingReplies(true);
+                          try {
+                            const smartDefaults: [string, string, string] = [
+                              "Just sent it straight to your DMs!",
+                              "Check your message requests — link is waiting for you!",
+                              "Sent! Let me know once you open it 🙌",
+                            ];
+                            if (selectedAccount?.id) {
+                              const res = await fetch("/api/ai-agent/test", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  accountId: selectedAccount.id,
+                                  mode: "DRAFT",
+                                  prompt: `Write 3 short distinct Instagram comment replies (under 60 chars each, separated by newlines, no numbering) saying you just DM'd the link for "${name || "the resource"}".`,
+                                }),
+                              });
+                              if (res.ok) {
+                                const data = await res.json().catch(() => ({}));
+                                const lines = String(data?.reply || "")
+                                  .split(/\r?\n/)
+                                  .map((l) => l.replace(/^[-*\d.)\s]+/, "").trim())
+                                  .filter(Boolean);
+                                if (lines.length >= 3) {
+                                  setReplyLines([lines[0], lines[1], lines[2]]);
+                                  showToast("Generated 3 reply variants.");
+                                  return;
+                                }
+                              }
+                            }
+                            setReplyLines(smartDefaults);
+                            showToast("Filled 3 natural reply variants.");
+                          } finally {
+                            setGeneratingReplies(false);
+                          }
+                        }}
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-[11px] font-semibold text-[#1D4ED8] hover:border-[#1D4ED8] disabled:opacity-50"
+                      >
+                        {generatingReplies ? (
+                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Sparkles className="h-3 w-3" aria-hidden="true" />
+                        )}
+                        Generate Reply Variants
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1558,8 +1828,210 @@ export default function ReelStudio() {
               <LeadEmailBuilderCard
                 value={leadEmailConfig}
                 onChange={setLeadEmailConfig}
+                accountId={selectedAccount?.id}
                 accountUsername={selectedAccount?.username}
               />
+
+              {/* Power Controls: Exclude Keywords, Auto-Tags, Schedule, Viral Pacing & Media */}
+              <details className="rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] p-3">
+                <summary className="cursor-pointer select-none text-xs font-semibold text-[var(--lg-text-primary)]">
+                  Power Controls (Exclude, Tags, Schedule, Pacing &amp; Media)
+                </summary>
+                <div className="mt-3 space-y-3 border-t border-[var(--lg-glass-border)] pt-3">
+                  <div>
+                    <label
+                      htmlFor="qc-exclude"
+                      className="mb-1 block text-[11px] font-semibold text-[var(--lg-text-muted)]"
+                    >
+                      Exclude keywords (negative match)
+                    </label>
+                    <input
+                      id="qc-exclude"
+                      value={advancedSettings.excludeKeywords}
+                      onChange={(e) =>
+                        setAdvancedSettings((p) => ({
+                          ...p,
+                          excludeKeywords: e.target.value,
+                        }))
+                      }
+                      placeholder="scam, bot, refund, stop"
+                      className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="qc-autotag"
+                      className="block text-[11px] font-semibold text-[var(--lg-text-muted)]"
+                    >
+                      Auto-tag matching contacts
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {advancedSettings.autoTags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() =>
+                            setAdvancedSettings((p) => ({
+                              ...p,
+                              autoTags: p.autoTags.filter((t) => t !== tag),
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 rounded-full bg-[#1D4ED8]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8]"
+                        >
+                          {tag} <X className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-1.5">
+                      <input
+                        id="qc-autotag"
+                        value={autoTagDraft}
+                        onChange={(e) => setAutoTagDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            const t = autoTagDraft.trim();
+                            if (!t) return;
+                            setAdvancedSettings((p) => ({
+                              ...p,
+                              autoTags: Array.from(new Set([...p.autoTags, t])).slice(0, 10),
+                            }));
+                            setAutoTagDraft("");
+                          }
+                        }}
+                        placeholder="e.g. reel-lead (Enter to add)"
+                        className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const t = autoTagDraft.trim();
+                          if (!t) return;
+                          setAdvancedSettings((p) => ({
+                            ...p,
+                            autoTags: Array.from(new Set([...p.autoTags, t])).slice(0, 10),
+                          }));
+                          setAutoTagDraft("");
+                        }}
+                        className="h-9 shrink-0 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold hover:border-[#1D4ED8]"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label
+                        htmlFor="qc-start"
+                        className="mb-1 block text-[11px] font-semibold text-[var(--lg-text-muted)]"
+                      >
+                        Start date (optional)
+                      </label>
+                      <input
+                        id="qc-start"
+                        type="datetime-local"
+                        value={advancedSettings.startsAt}
+                        onChange={(e) =>
+                          setAdvancedSettings((p) => ({
+                            ...p,
+                            startsAt: e.target.value,
+                          }))
+                        }
+                        className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2 text-[11px]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="qc-end"
+                        className="mb-1 block text-[11px] font-semibold text-[var(--lg-text-muted)]"
+                      >
+                        End date (optional)
+                      </label>
+                      <input
+                        id="qc-end"
+                        type="datetime-local"
+                        value={advancedSettings.endsAt}
+                        onChange={(e) =>
+                          setAdvancedSettings((p) => ({
+                            ...p,
+                            endsAt: e.target.value,
+                          }))
+                        }
+                        className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2 text-[11px]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="qc-pacing"
+                      className="mb-1 block text-[11px] font-semibold text-[var(--lg-text-muted)]"
+                    >
+                      Viral pacing cap (max DMs / minute, 0 = unlimited)
+                    </label>
+                    <input
+                      id="qc-pacing"
+                      type="number"
+                      min={0}
+                      max={500}
+                      value={advancedSettings.maxDmsPerMinute}
+                      onChange={(e) =>
+                        setAdvancedSettings((p) => ({
+                          ...p,
+                          maxDmsPerMinute: Math.max(
+                            0,
+                            Math.min(500, Number(e.target.value) || 0)
+                          ),
+                        }))
+                      }
+                      className="h-9 w-full rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 font-mono text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="qc-media-type"
+                      className="block text-[11px] font-semibold text-[var(--lg-text-muted)]"
+                    >
+                      Optional media attachment (sent after DM)
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      <select
+                        id="qc-media-type"
+                        value={advancedSettings.mediaAttachmentType}
+                        onChange={(e) =>
+                          setAdvancedSettings((p) => ({
+                            ...p,
+                            mediaAttachmentType: e.target
+                              .value as MediaAttachmentType,
+                          }))
+                        }
+                        className="col-span-1 h-9 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2 text-xs"
+                      >
+                        <option value="NONE">None</option>
+                        <option value="AUDIO">Voice Note</option>
+                        <option value="IMAGE">Image</option>
+                        <option value="VIDEO">Video</option>
+                      </select>
+                      <input
+                        type="url"
+                        disabled={advancedSettings.mediaAttachmentType === "NONE"}
+                        value={advancedSettings.mediaAttachmentUrl}
+                        onChange={(e) =>
+                          setAdvancedSettings((p) => ({
+                            ...p,
+                            mediaAttachmentUrl: e.target.value,
+                          }))
+                        }
+                        placeholder="https://... (.mp3 / .jpg / .mp4)"
+                        className="col-span-2 h-9 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs disabled:opacity-50"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </details>
 
               {/* Folder organization tucked neatly */}
               <div className="pt-1">
@@ -1767,6 +2239,7 @@ export default function ReelStudio() {
               <LeadEmailBuilderCard
                 value={leadEmailConfig}
                 onChange={setLeadEmailConfig}
+                accountId={selectedAccount?.id}
                 accountUsername={selectedAccount?.username}
               />
             </div>
@@ -1779,6 +2252,100 @@ export default function ReelStudio() {
                 Done
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mode Switch Confirmation Modal */}
+      {pendingModeSwitch && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm builder mode change"
+          onClick={() => setPendingModeSwitch(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-4 rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-5 text-[var(--lg-text-primary)] shadow-2xl"
+          >
+            {pendingModeSwitch === "flow" ? (
+              <>
+                <h2 className="font-display text-lg font-bold">
+                  Convert to Flow Builder?
+                </h2>
+                <p className="text-sm leading-relaxed text-[var(--lg-text-secondary)]">
+                  All of your current trigger, keywords, Follow Gate, DM
+                  message, Lead &amp; Email, and Power Controls will carry over
+                  into visual nodes. Once saved, this automation will open in
+                  Flow Builder.
+                </p>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPendingModeSwitch(null)}
+                    className="min-h-[40px] rounded-full border border-[var(--lg-glass-border)] px-4 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmSwitchToFlow}
+                    className="lg-prominent min-h-[40px] rounded-full px-5 text-xs font-semibold"
+                  >
+                    Convert to Flow Builder
+                  </button>
+                </div>
+              </>
+            ) : hasFlowOnlyNodes || messageFormat === "CAROUSEL" ? (
+              <>
+                <h2 className="font-display text-lg font-bold">
+                  Flow Builder Required
+                </h2>
+                <p className="text-sm leading-relaxed text-[var(--lg-text-secondary)]">
+                  This automation uses Flow Builder-only features (such as A/B
+                  Split Testing, Action nodes, AI Agent, Voice Note / Media,
+                  Carousel, or multi-message branching). It stays in Flow
+                  Builder so none of your custom logic is lost.
+                </p>
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPendingModeSwitch(null)}
+                    className="lg-prominent min-h-[40px] rounded-full px-5 text-xs font-semibold"
+                  >
+                    Got it
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="font-display text-lg font-bold">
+                  Switch back to Quick Automation?
+                </h2>
+                <p className="text-sm leading-relaxed text-[var(--lg-text-secondary)]">
+                  Your trigger, keywords, DM message, CTA buttons, Follow Gate,
+                  and Lead &amp; Email settings will stay intact. Custom canvas
+                  node positions will be reset.
+                </p>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPendingModeSwitch(null)}
+                    className="min-h-[40px] rounded-full border border-[var(--lg-glass-border)] px-4 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmSwitchToQuick}
+                    className="lg-prominent min-h-[40px] rounded-full px-5 text-xs font-semibold"
+                  >
+                    Switch to Quick
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

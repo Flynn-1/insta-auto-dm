@@ -2,41 +2,58 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import {
+  SESSION_COOKIE_NAME,
   createSessionToken,
-  setSessionCookie,
+  hashPassword,
+  secureSessionCookieOptions,
   verifyPasswordAsync,
 } from "@/lib/auth";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/rateLimit";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address").toLowerCase(),
   password: z.string().min(1, "Password is required"),
 });
 
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  let record = rateLimitMap.get(ip);
-  if (!record || record.resetAt <= now) {
-    record = { count: 0, resetAt: now + 15 * 60 * 1000 };
-    rateLimitMap.set(ip, record);
-  }
-  record.count += 1;
-  return record.count <= 15;
-}
+const LOGIN_RATE_LIMIT = 10;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const INVALID_CREDENTIALS_ERROR = "Invalid email or password";
+
+// Precomputed v2 hash equalizes scrypt work when an email does not exist.
+const DUMMY_PASSWORD_HASH = hashPassword("autodm-timing-equalizer-placeholder");
 
 export async function POST(request: NextRequest) {
   try {
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "unknown";
-    if (!checkRateLimit(ip)) {
-      return NextResponse.json({ error: "Too many attempts. Please wait and try again." }, { status: 429 });
+    const ip = getClientIp(request);
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      const limit = checkRateLimit(
+        `login:invalid:${ip}`,
+        LOGIN_RATE_LIMIT,
+        LOGIN_WINDOW_MS
+      );
+      if (!limit.allowed) return rateLimitResponse(limit.retryAfterSec);
+      return NextResponse.json(
+        { error: "Enter your email and password" },
+        { status: 400 }
+      );
     }
 
-    const body = await request.json();
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
+      const limit = checkRateLimit(
+        `login:invalid:${ip}`,
+        LOGIN_RATE_LIMIT,
+        LOGIN_WINDOW_MS
+      );
+      if (!limit.allowed) return rateLimitResponse(limit.retryAfterSec);
       const firstError =
         Object.values(parsed.error.flatten().fieldErrors).flat()[0] ||
         "Enter your email and password";
@@ -44,6 +61,15 @@ export async function POST(request: NextRequest) {
     }
 
     const { email, password } = parsed.data;
+    const limit = checkRateLimit(
+      `login:${ip}:${email}`,
+      LOGIN_RATE_LIMIT,
+      LOGIN_WINDOW_MS
+    );
+    if (!limit.allowed) {
+      return rateLimitResponse(limit.retryAfterSec);
+    }
+
     const record = await prisma.user.findUnique({
       where: { email },
       select: {
@@ -55,9 +81,14 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    if (!record || !(await verifyPasswordAsync(password, record.passwordHash))) {
+    const passwordValid = await verifyPasswordAsync(
+      password,
+      record?.passwordHash ?? DUMMY_PASSWORD_HASH
+    );
+
+    if (!record || !passwordValid) {
       return NextResponse.json(
-        { error: "Invalid email or password" },
+        { error: INVALID_CREDENTIALS_ERROR },
         { status: 401 }
       );
     }
@@ -67,9 +98,8 @@ export async function POST(request: NextRequest) {
       email: record.email,
       name: record.name,
     });
-    await setSessionCookie(token);
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       user: {
         id: record.id,
         name: record.name,
@@ -77,6 +107,12 @@ export async function POST(request: NextRequest) {
         role: record.role,
       },
     });
+    response.cookies.set(
+      SESSION_COOKIE_NAME,
+      token,
+      secureSessionCookieOptions()
+    );
+    return response;
   } catch (err) {
     console.error("Login error:", err);
     return NextResponse.json(

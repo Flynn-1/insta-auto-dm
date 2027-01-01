@@ -10,6 +10,62 @@ import type {
 
 export const dynamic = "force-dynamic";
 
+interface ConversionSummary {
+  bookedCalls: number;
+  orders: number;
+  revenueUsd: number;
+}
+
+const globalForDemoConversions = globalThis as unknown as {
+  __autodmDemoConversions?: Array<{
+    accountId: string;
+    type: string;
+    amount: number | null;
+    currency: string;
+    createdAt: string;
+  }>;
+};
+
+function aggregateConversions(
+  rows: Array<{ dmMessage: string }>
+): ConversionSummary {
+  let bookedCalls = 0;
+  let orders = 0;
+  let revenueUsd = 0;
+
+  for (const row of rows) {
+    try {
+      const parsed = JSON.parse(row.dmMessage) as {
+        type?: unknown;
+        amount?: unknown;
+        currency?: unknown;
+      };
+      if (!parsed || typeof parsed !== "object") continue;
+      if (parsed.type === "BOOKED_CALL") bookedCalls += 1;
+      if (parsed.type === "ORDER") orders += 1;
+      const currency =
+        typeof parsed.currency === "string"
+          ? parsed.currency.toUpperCase()
+          : "USD";
+      const amount =
+        typeof parsed.amount === "number" && Number.isFinite(parsed.amount)
+          ? parsed.amount
+          : 0;
+      if (amount > 0 && currency === "USD") {
+        revenueUsd += amount;
+      }
+    } catch {
+      // Skip malformed conversion JSON payloads without breaking analytics.
+    }
+  }
+
+  return {
+    bookedCalls,
+    orders,
+    revenueUsd: Math.round(revenueUsd * 100) / 100,
+  };
+}
+
 function calcCtrPercent(clicks: number, triggered: number): number {
   if (triggered <= 0) return 0;
   return Math.round((clicks / triggered) * 1000) / 10;
@@ -36,13 +92,25 @@ export async function GET(request: NextRequest) {
   const accountId = new URL(request.url).searchParams.get("accountId") || null;
 
   if (isDemoUser(user)) {
-    return NextResponse.json(demoGetAnalytics(accountId));
+    const demoBase = demoGetAnalytics(accountId);
+    const demoRows = (globalForDemoConversions.__autodmDemoConversions || [])
+      .filter((c) => !accountId || c.accountId === accountId)
+      .map((c) => ({ dmMessage: JSON.stringify(c) }));
+    const extra = aggregateConversions(demoRows);
+    return NextResponse.json({
+      ...demoBase,
+      conversions: {
+        bookedCalls: 4 + extra.bookedCalls,
+        orders: 6 + extra.orders,
+        revenueUsd: Math.round((482 + extra.revenueUsd) * 100) / 100,
+      },
+    });
   }
 
   const dayKeys = buildLast7DaysKeys();
   const startDate = new Date(`${dayKeys[0]}T00:00:00.000Z`);
 
-  const [rulesRaw, jobGroups, clickEvents] = await Promise.all([
+  const [rulesRaw, jobGroups, clickEvents, conversionJobs] = await Promise.all([
     prisma.automationRule.findMany({
       where: { account: { userId: user.id }, ...(accountId ? { accountId } : {}) },
       orderBy: { createdAt: "desc" },
@@ -66,6 +134,14 @@ export async function GET(request: NextRequest) {
         trackedLink: { rule: { account: { userId: user.id }, ...(accountId ? { accountId } : {}) } }
       },
       select: { createdAt: true },
+    }),
+    prisma.dmJob.findMany({
+      where: {
+        triggerType: "CONVERSION",
+        account: { userId: user.id },
+        ...(accountId ? { accountId } : {}),
+      },
+      select: { dmMessage: true },
     }),
   ]);
 
@@ -135,13 +211,16 @@ export async function GET(request: NextRequest) {
     { triggered: 0, followPrompted: 0, sent: 0, failed: 0, clicks: 0 }
   );
 
-  const response: AnalyticsResponse = {
+  const conversions = aggregateConversions(conversionJobs);
+
+  const response: AnalyticsResponse & { conversions: ConversionSummary } = {
     rules,
     dailyClicks,
     totals: {
       ...totalsBase,
       ctrPercent: calcCtrPercent(totalsBase.clicks, totalsBase.triggered),
     },
+    conversions,
   };
 
   return NextResponse.json(response);

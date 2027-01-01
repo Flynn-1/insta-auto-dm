@@ -8,8 +8,21 @@ import {
   isDemoUser,
 } from "@/lib/demoStore";
 import { requireOwnedAccount } from "@/lib/ownership";
+import { parseBasicPayload, serializeBasicPayload } from "@/lib/basicPayload";
+import { decryptToken } from "@/lib/crypto";
+import {
+  syncInstagramIceBreakers,
+  syncInstagramPersistentMenu,
+} from "@/lib/instagram";
 
 export const dynamic = "force-dynamic";
+
+const menuItemSchema = z.object({
+  title: z.string().trim().min(1).max(30),
+  type: z.enum(["web_url", "postback"]),
+  url: z.string().max(500).optional(),
+  payload: z.string().max(1000).optional(),
+});
 
 const settingsSchema = z.object({
   accountId: z.string().min(1),
@@ -22,6 +35,8 @@ const settingsSchema = z.object({
     )
     .max(4)
     .default([]),
+  persistentMenu: z.array(menuItemSchema).max(5).optional().default([]),
+  syncToMeta: z.boolean().optional().default(false),
   optOutEnabled: z.boolean().default(true),
   optOutKeywords: z.string().max(400).default("stop, unsubscribe"),
   optOutMessage: z
@@ -82,17 +97,15 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  let starters: Array<{ title: string; reply: string }> = [];
-  try {
-    starters = JSON.parse(row.conversationStarters);
-  } catch {
-    starters = [];
-  }
+  const { starters, persistentMenu } = parseBasicPayload(
+    row.conversationStarters
+  );
 
   return NextResponse.json({
     settings: {
       accountId: row.accountId,
       conversationStarters: starters,
+      persistentMenu,
       optOutEnabled: row.optOutEnabled,
       optOutKeywords: row.optOutKeywords,
       optOutMessage: row.optOutMessage,
@@ -121,6 +134,8 @@ export async function PUT(request: NextRequest) {
   const {
     accountId,
     conversationStarters,
+    persistentMenu,
+    syncToMeta,
     optOutEnabled,
     optOutKeywords,
     optOutMessage,
@@ -131,15 +146,19 @@ export async function PUT(request: NextRequest) {
 
   if (isDemoUser(user)) {
     return NextResponse.json({
-      settings: demoUpdateBasicSettings(accountId, {
-        conversationStarters,
-        optOutEnabled,
-        optOutKeywords,
-        optOutMessage,
-        moderationEnabled,
-        moderationBlockLinks,
-        moderationKeywords,
-      }),
+      settings: {
+        ...demoUpdateBasicSettings(accountId, {
+          conversationStarters,
+          optOutEnabled,
+          optOutKeywords,
+          optOutMessage,
+          moderationEnabled,
+          moderationBlockLinks,
+          moderationKeywords,
+        }),
+        persistentMenu,
+      },
+      metaSync: syncToMeta ? { ok: true, simulated: true } : undefined,
     });
   }
 
@@ -148,10 +167,21 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
+  const existingForMerge = await prisma.accountBasicSettings.findUnique({
+    where: { accountId },
+    select: { conversationStarters: true },
+  });
+  const mergedPayload = parseBasicPayload(existingForMerge?.conversationStarters);
+  const serializedStarters = serializeBasicPayload({
+    ...mergedPayload,
+    starters: conversationStarters,
+    persistentMenu,
+  });
+
   const saved = await prisma.accountBasicSettings.upsert({
     where: { accountId },
     update: {
-      conversationStarters: JSON.stringify(conversationStarters),
+      conversationStarters: serializedStarters,
       optOutEnabled,
       optOutKeywords,
       optOutMessage,
@@ -161,7 +191,7 @@ export async function PUT(request: NextRequest) {
     },
     create: {
       accountId,
-      conversationStarters: JSON.stringify(conversationStarters),
+      conversationStarters: serializedStarters,
       optOutEnabled,
       optOutKeywords,
       optOutMessage,
@@ -171,10 +201,48 @@ export async function PUT(request: NextRequest) {
     },
   });
 
+  let metaSync: { ok: boolean; error?: string } | undefined;
+  if (syncToMeta) {
+    try {
+      const fullAccount = await prisma.instagramAccount.findUnique({
+        where: { id: accountId },
+        select: { platform: true, accessTokenEnc: true },
+      });
+      if (fullAccount && fullAccount.platform !== "FACEBOOK") {
+        const accessToken = decryptToken(fullAccount.accessTokenEnc);
+        const ibRes = await syncInstagramIceBreakers({
+          accessToken,
+          starters: conversationStarters.map((s) => ({
+            question: s.title,
+            payload: s.reply,
+          })),
+        });
+        const pmRes =
+          persistentMenu.length > 0
+            ? await syncInstagramPersistentMenu({
+                accessToken,
+                items: persistentMenu,
+              })
+            : { ok: true };
+        metaSync = {
+          ok: ibRes.ok && pmRes.ok,
+          error:
+            [ibRes.error, pmRes.error].filter(Boolean).join(" | ") || undefined,
+        };
+      }
+    } catch (err) {
+      metaSync = {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
   return NextResponse.json({
     settings: {
       accountId: saved.accountId,
       conversationStarters,
+      persistentMenu,
       optOutEnabled: saved.optOutEnabled,
       optOutKeywords: saved.optOutKeywords,
       optOutMessage: saved.optOutMessage,
@@ -182,5 +250,6 @@ export async function PUT(request: NextRequest) {
       moderationBlockLinks: saved.moderationBlockLinks,
       moderationKeywords: saved.moderationKeywords,
     },
+    metaSync,
   });
 }

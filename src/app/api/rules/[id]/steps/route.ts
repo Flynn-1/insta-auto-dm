@@ -60,6 +60,9 @@ export async function GET(
       if (row.stepType === "WEBHOOK" && typeof config.secret === "string") {
         config.secret = maskSecret(config.secret);
       }
+      if (row.stepType === "ACTION" && typeof config.apiKey === "string" && config.apiKey.trim()) {
+        config.apiKey = maskSecret(config.apiKey);
+      }
       return {
         id: row.id,
         ruleId: row.ruleId,
@@ -120,13 +123,42 @@ export async function PUT(
   });
 
   for (const step of normalized) {
-    if (step.stepType === "WEBHOOK" && (step.config as any)?.secret === SECRET_MASK) {
-      const existing = existingSteps.find((e) => e.order === step.order && e.stepType === "WEBHOOK") ||
-                       existingSteps.find((e) => e.stepType === "WEBHOOK" && parseConfig(e.configJson).url === (step.config as any).url);
+    const cfg = step.config as Record<string, unknown>;
+    if (step.stepType === "WEBHOOK" && cfg?.secret === SECRET_MASK) {
+      const existing =
+        existingSteps.find(
+          (e) => e.order === step.order && e.stepType === "WEBHOOK"
+        ) ||
+        existingSteps.find(
+          (e) =>
+            e.stepType === "WEBHOOK" &&
+            parseConfig(e.configJson).url === cfg.url
+        );
       if (existing) {
-        (step.config as any).secret = parseConfig(existing.configJson).secret;
+        cfg.secret = parseConfig(existing.configJson).secret;
       } else {
-        delete (step.config as any).secret;
+        delete cfg.secret;
+      }
+    }
+    if (step.stepType === "ACTION" && cfg?.apiKey === SECRET_MASK) {
+      const existing =
+        existingSteps.find(
+          (e) =>
+            e.order === step.order &&
+            e.stepType === "ACTION" &&
+            parseConfig(e.configJson).apiKey
+        ) ||
+        existingSteps.find(
+          (e) =>
+            e.stepType === "ACTION" &&
+            parseConfig(e.configJson).preset === "KLAVIYO" &&
+            parseConfig(e.configJson).apiKey
+        );
+      const savedKey = existing ? parseConfig(existing.configJson).apiKey : null;
+      if (typeof savedKey === "string" && savedKey.trim()) {
+        cfg.apiKey = savedKey;
+      } else {
+        delete cfg.apiKey;
       }
     }
   }
@@ -154,6 +186,9 @@ export async function PUT(
       const config = parseConfig(row.configJson);
       if (row.stepType === "WEBHOOK" && typeof config.secret === "string") {
         config.secret = maskSecret(config.secret);
+      }
+      if (row.stepType === "ACTION" && typeof config.apiKey === "string" && config.apiKey.trim()) {
+        config.apiKey = maskSecret(config.apiKey);
       }
       return {
         id: row.id,

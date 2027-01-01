@@ -41,6 +41,15 @@ export default function BasicAutomationsView() {
   );
 
   const [starters, setStarters] = useState<ConversationStarter[]>([]);
+  const [persistentMenu, setPersistentMenu] = useState<
+    Array<{
+      title: string;
+      type: "web_url" | "postback";
+      url?: string;
+      payload?: string;
+    }>
+  >([]);
+  const [syncingMeta, setSyncingMeta] = useState(false);
   const [optOutEnabled, setOptOutEnabled] = useState(true);
   const [optOutKeywords, setOptOutKeywords] = useState("stop, unsubscribe");
   const [optOutMessage, setOptOutMessage] = useState(
@@ -96,6 +105,7 @@ export default function BasicAutomationsView() {
         const s: BasicSettingsItem | undefined = bData.settings;
         if (s) {
           setStarters(s.conversationStarters || []);
+          setPersistentMenu(s.persistentMenu || []);
           setOptOutEnabled(s.optOutEnabled);
           setOptOutKeywords(s.optOutKeywords);
           setOptOutMessage(s.optOutMessage);
@@ -178,6 +188,8 @@ export default function BasicAutomationsView() {
             conversationStarters: starters.filter(
               (s) => s.title.trim() && s.reply.trim()
             ),
+            persistentMenu: persistentMenu.filter((m) => m.title.trim()),
+            syncToMeta: syncingMeta,
             optOutEnabled,
             optOutKeywords,
             optOutMessage,
@@ -505,6 +517,131 @@ export default function BasicAutomationsView() {
               />
             </div>
           </div>
+        </section>
+
+        {/* 6. Persistent Menu & Meta Sync */}
+        <section className="lg-squircle-inner lg-surface-card space-y-3 p-5 lg:col-span-2">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold">
+                Persistent Menu &amp; Meta Ice Breakers Sync
+              </h2>
+              <p className="text-xs text-[var(--lg-text-muted)]">
+                Pin up to 5 permanent shortcuts inside your Instagram DM drawer
+                and sync Ice Breakers directly to Meta.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={persistentMenu.length >= 5}
+                onClick={() =>
+                  setPersistentMenu((prev) => [
+                    ...prev,
+                    { title: "", type: "web_url", url: "https://" },
+                  ])
+                }
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold hover:bg-[var(--lg-surface)] disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add Menu Item
+              </button>
+              <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold">
+                <input
+                  type="checkbox"
+                  checked={syncingMeta}
+                  onChange={(e) => setSyncingMeta(e.target.checked)}
+                />
+                Sync to Meta on Save
+              </label>
+            </div>
+          </div>
+
+          {persistentMenu.length === 0 ? (
+            <p className="rounded-xl bg-[var(--lg-surface-2)] px-4 py-3 text-xs text-[var(--lg-text-muted)]">
+              No persistent menu items yet. Add shortcuts like &ldquo;Free
+              Guide&rdquo;, &ldquo;Book a Call&rdquo;, or &ldquo;Support&rdquo;.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {persistentMenu.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="grid gap-2 rounded-xl bg-[var(--lg-surface-2)] p-3 sm:grid-cols-12"
+                >
+                  <input
+                    value={item.title}
+                    maxLength={30}
+                    onChange={(e) =>
+                      setPersistentMenu((prev) =>
+                        prev.map((m, i) =>
+                          i === idx ? { ...m, title: e.target.value } : m
+                        )
+                      )
+                    }
+                    placeholder="Menu label (max 30 chars)"
+                    className="h-10 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs sm:col-span-4"
+                  />
+                  <select
+                    aria-label="Menu item type"
+                    value={item.type}
+                    onChange={(e) =>
+                      setPersistentMenu((prev) =>
+                        prev.map((m, i) =>
+                          i === idx
+                            ? {
+                                ...m,
+                                type: e.target.value as "web_url" | "postback",
+                              }
+                            : m
+                        )
+                      )
+                    }
+                    className="h-10 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2.5 text-xs sm:col-span-3"
+                  >
+                    <option value="web_url">Open URL</option>
+                    <option value="postback">Trigger Payload</option>
+                  </select>
+                  <input
+                    value={
+                      item.type === "web_url"
+                        ? item.url || ""
+                        : item.payload || ""
+                    }
+                    onChange={(e) =>
+                      setPersistentMenu((prev) =>
+                        prev.map((m, i) =>
+                          i === idx
+                            ? item.type === "web_url"
+                              ? { ...m, url: e.target.value }
+                              : { ...m, payload: e.target.value }
+                            : m
+                        )
+                      )
+                    }
+                    placeholder={
+                      item.type === "web_url"
+                        ? "https://yourdomain.com"
+                        : "FOLLOW_CHECK:rule_id or keyword"
+                    }
+                    className="h-10 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs sm:col-span-4"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove menu item"
+                    onClick={() =>
+                      setPersistentMenu((prev) =>
+                        prev.filter((_, i) => i !== idx)
+                      )
+                    }
+                    className="inline-flex h-10 items-center justify-center rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[#b91c1c] hover:bg-[#fef2f2] sm:col-span-1"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
 

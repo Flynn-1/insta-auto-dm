@@ -19,6 +19,14 @@ export interface IgMediaItem {
   timestamp?: string;
 }
 
+export interface SocialCommentItem {
+  id: string;
+  text: string;
+  username: string;
+  fromId: string;
+  timestamp: string;
+}
+
 export function getInstagramOAuthUrl(state?: string): string {
   const appId = process.env.INSTAGRAM_APP_ID;
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
@@ -305,10 +313,29 @@ export async function sendInstagramPostbackButton(opts: {
   message: string;
   buttonTitle: string;
   payload: string;
+  profileButton?: { title: string; url: string } | null;
 }): Promise<unknown> {
   const recipient = opts.commentId
     ? { comment_id: opts.commentId }
     : { id: opts.recipientId };
+
+  const buttons: Array<
+    | { type: "web_url"; url: string; title: string }
+    | { type: "postback"; title: string; payload: string }
+  > = [];
+
+  if (opts.profileButton?.url) {
+    buttons.push({
+      type: "web_url",
+      url: opts.profileButton.url,
+      title: opts.profileButton.title.slice(0, 20),
+    });
+  }
+  buttons.push({
+    type: "postback",
+    title: opts.buttonTitle.slice(0, 20),
+    payload: opts.payload,
+  });
 
   const res = await fetch(`${IG_GRAPH_BASE}/me/messages`, {
     method: "POST",
@@ -324,13 +351,7 @@ export async function sendInstagramPostbackButton(opts: {
           payload: {
             template_type: "button",
             text: opts.message.slice(0, 640),
-            buttons: [
-              {
-                type: "postback",
-                title: opts.buttonTitle.slice(0, 20),
-                payload: opts.payload,
-              },
-            ],
+            buttons,
           },
         },
       },
@@ -468,4 +489,183 @@ export async function checkInstagramUserFollows(opts: {
   } catch {
     return null;
   }
+}
+
+export async function sendInstagramMediaAttachment(opts: {
+  accessToken: string;
+  recipientId: string;
+  mediaType: "audio" | "image" | "video";
+  url: string;
+}): Promise<unknown> {
+  const res = await fetch(`${IG_GRAPH_BASE}/me/messages`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${opts.accessToken}`,
+    },
+    body: JSON.stringify({
+      recipient: { id: opts.recipientId },
+      message: {
+        attachment: {
+          type: opts.mediaType,
+          payload: {
+            url: opts.url,
+            is_reusable: true,
+          },
+        },
+      },
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(
+      `Instagram ${opts.mediaType} attachment send failed: ${JSON.stringify(data)}`
+    );
+  }
+  return data;
+}
+
+export async function syncInstagramIceBreakers(opts: {
+  accessToken: string;
+  starters: Array<{ question: string; payload: string }>;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${IG_GRAPH_BASE}/me/messenger_profile`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${opts.accessToken}`,
+      },
+      body: JSON.stringify({
+        platform: "instagram",
+        ice_breakers: opts.starters.slice(0, 4).map((s) => ({
+          question: s.question.slice(0, 80),
+          payload: s.payload.slice(0, 1000),
+        })),
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { ok: false, error: JSON.stringify(data) };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export async function syncInstagramPersistentMenu(opts: {
+  accessToken: string;
+  items: Array<{
+    title: string;
+    type: "web_url" | "postback";
+    url?: string;
+    payload?: string;
+  }>;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const callToActions = opts.items.slice(0, 5).map((item) =>
+      item.type === "web_url"
+        ? {
+            type: "web_url",
+            title: item.title.slice(0, 30),
+            url: item.url || "https://instagram.com",
+          }
+        : {
+            type: "postback",
+            title: item.title.slice(0, 30),
+            payload: (item.payload || item.title).slice(0, 1000),
+          }
+    );
+    const res = await fetch(`${IG_GRAPH_BASE}/me/messenger_profile`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${opts.accessToken}`,
+      },
+      body: JSON.stringify({
+        platform: "instagram",
+        persistent_menu: [
+          {
+            locale: "default",
+            composer_input_disabled: false,
+            call_to_actions: callToActions,
+          },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { ok: false, error: JSON.stringify(data) };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export async function fetchInstagramMediaComments(opts: {
+  accessToken: string;
+  mediaId: string;
+  limit?: number;
+}): Promise<SocialCommentItem[]> {
+  const maxItems = Math.max(1, Math.min(200, Math.round(opts.limit ?? 100)));
+  const pageLimit = Math.min(50, maxItems);
+  const results: SocialCommentItem[] = [];
+
+  const params = new URLSearchParams({
+    fields: "id,text,username,from,timestamp",
+    limit: String(pageLimit),
+    access_token: opts.accessToken,
+  });
+  let nextUrl: string | null =
+    `${IG_GRAPH_BASE}/${encodeURIComponent(opts.mediaId)}/comments?${params.toString()}`;
+
+  while (nextUrl && results.length < maxItems) {
+    const parsedUrl: URL = new URL(nextUrl);
+    if (
+      parsedUrl.protocol !== "https:" ||
+      parsedUrl.hostname !== "graph.instagram.com"
+    ) {
+      break;
+    }
+
+    const res: Response = await fetch(nextUrl, { method: "GET" });
+    const data = (await res.json().catch(() => ({}))) as {
+      data?: Array<{
+        id?: string;
+        text?: string;
+        username?: string;
+        from?: { id?: string; username?: string };
+        timestamp?: string;
+      }>;
+      paging?: { next?: string };
+    };
+    if (!res.ok) {
+      throw new Error(
+        `Failed to fetch IG media comments: ${JSON.stringify(data)}`
+      );
+    }
+
+    const rows = Array.isArray(data.data) ? data.data : [];
+    for (const item of rows) {
+      if (!item?.id) continue;
+      results.push({
+        id: String(item.id),
+        text: typeof item.text === "string" ? item.text : "",
+        username: String(item.username || item.from?.username || ""),
+        fromId: String(item.from?.id || ""),
+        timestamp: typeof item.timestamp === "string" ? item.timestamp : "",
+      });
+      if (results.length >= maxItems) break;
+    }
+
+    nextUrl =
+      typeof data.paging?.next === "string" && rows.length > 0
+        ? data.paging.next
+        : null;
+  }
+
+  return results;
 }

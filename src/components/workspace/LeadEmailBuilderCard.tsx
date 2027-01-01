@@ -1,16 +1,19 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
+  BookmarkPlus,
   Check,
   Code2,
+  Loader2,
   Mail,
   Monitor,
   Palette,
   Smartphone,
   Sparkles,
+  Trash2,
   UserCheck,
 } from "lucide-react";
 import JellySwitch from "@/components/ui/JellySwitch";
@@ -24,12 +27,14 @@ import {
   sanitizeHttpsUrl,
   type EmailTemplatePreset,
   type EmailTemplateStyle,
+  type SavedEmailTemplate,
   type StudioLeadEmailConfig,
 } from "@/lib/emailTemplates";
 
 export interface LeadEmailBuilderCardProps {
   value: StudioLeadEmailConfig;
   onChange: (next: StudioLeadEmailConfig) => void;
+  accountId?: string;
   accountUsername?: string;
 }
 
@@ -55,7 +60,7 @@ function previewInterpolate(
   });
 }
 
-function TemplateMiniWireframe({
+export function TemplateMiniWireframe({
   style,
   color,
 }: {
@@ -66,16 +71,19 @@ function TemplateMiniWireframe({
     return (
       <div
         aria-hidden="true"
-        className="w-full overflow-hidden rounded-md border border-black/10 bg-[#faf8f5] p-1.5"
+        className="flex h-[76px] w-full flex-col overflow-hidden rounded-lg border border-black/[0.08] bg-white"
       >
-        <div className="overflow-hidden rounded-[4px] border border-black/10 bg-white">
-          <div className="h-1 w-full" style={{ backgroundColor: color }} />
-          <div className="space-y-1 p-1.5">
-            <div className="h-1 w-7 rounded-full opacity-70" style={{ backgroundColor: color }} />
-            <div className="h-1.5 w-3/4 rounded-full bg-[#161412]/80" />
+        <div className="h-[3px] w-full shrink-0" style={{ backgroundColor: color }} />
+        <div className="shrink-0 space-y-1 border-b border-[#e7e5e4] bg-[#faf8f5] px-2.5 py-2">
+          <div className="h-1 w-8 rounded-full opacity-70" style={{ backgroundColor: color }} />
+          <div className="h-2 w-4/5 rounded-sm bg-[#161412]/85" />
+        </div>
+        <div className="flex flex-1 flex-col justify-between bg-white px-2.5 py-2">
+          <div className="space-y-1">
             <div className="h-1 w-full rounded-full bg-[#161412]/15" />
-            <div className="h-2.5 w-10 rounded-[3px]" style={{ backgroundColor: color }} />
+            <div className="h-1 w-2/3 rounded-full bg-[#161412]/10" />
           </div>
+          <div className="h-2.5 w-11 rounded-[3px]" style={{ backgroundColor: color }} />
         </div>
       </div>
     );
@@ -85,25 +93,21 @@ function TemplateMiniWireframe({
     return (
       <div
         aria-hidden="true"
-        className="w-full overflow-hidden rounded-md border border-black/10 bg-[#f4f4f5] p-1.5"
+        className="flex h-[76px] w-full flex-col overflow-hidden rounded-lg border border-black/[0.08] bg-white"
       >
-        <div className="overflow-hidden rounded-[4px] border border-black/10 bg-white">
-          <div
-            className="flex flex-col items-center gap-1 px-2 py-2"
-            style={{ backgroundColor: color }}
-          >
-            <div className="h-1 w-8 rounded-full bg-white/75" />
-            <div className="h-1.5 w-14 rounded-full bg-white" />
+        <div
+          className="flex h-[32px] shrink-0 flex-col items-center justify-center gap-1 px-2"
+          style={{ backgroundColor: color }}
+        >
+          <div className="h-1 w-7 rounded-full bg-white/70" />
+          <div className="h-1.5 w-16 rounded-full bg-white" />
+        </div>
+        <div className="flex flex-1 flex-col items-center justify-between bg-white px-3 py-2.5">
+          <div className="w-full space-y-1">
+            <div className="mx-auto h-1 w-4/5 rounded-full bg-[#161412]/15" />
+            <div className="mx-auto h-1 w-3/5 rounded-full bg-[#161412]/10" />
           </div>
-          <div className="space-y-1 p-1.5">
-            <div
-              className="rounded-[3px] border-l-2 bg-[#f4f4f5] p-1"
-              style={{ borderLeftColor: color }}
-            >
-              <div className="h-1 w-4/5 rounded-full bg-[#161412]/25" />
-            </div>
-            <div className="mx-auto h-2.5 w-12 rounded-[3px]" style={{ backgroundColor: color }} />
-          </div>
+          <div className="h-2.5 w-12 rounded-[3px]" style={{ backgroundColor: color }} />
         </div>
       </div>
     );
@@ -113,18 +117,22 @@ function TemplateMiniWireframe({
     return (
       <div
         aria-hidden="true"
-        className="w-full overflow-hidden rounded-md border border-black/10 bg-[#f4f4f5] p-1.5"
+        className="flex h-[76px] w-full flex-col overflow-hidden rounded-lg border border-black/[0.08] bg-white"
       >
-        <div className="overflow-hidden rounded-[4px] border border-black/15 bg-white">
-          <div className="space-y-1 bg-[#111113] p-1.5">
-            <div className="h-1.5 w-9 rounded-full bg-[#22c55e]/80" />
-            <div className="h-1.5 w-3/4 rounded-full bg-white/90" />
-            <div className="h-0.5 w-5 rounded-full" style={{ backgroundColor: color }} />
+        <div className="flex h-[34px] shrink-0 flex-col justify-center gap-1 bg-[#0f0f0f] px-2.5">
+          <div className="flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
+            <div className="h-1 w-8 rounded-full bg-white/60" />
           </div>
-          <div className="space-y-1 p-1.5">
+          <div className="h-1.5 w-3/4 rounded-full bg-white/95" />
+          <div className="h-[2px] w-4 rounded-full" style={{ backgroundColor: color }} />
+        </div>
+        <div className="flex flex-1 flex-col justify-between bg-white px-2.5 py-2">
+          <div className="space-y-1">
             <div className="h-1 w-full rounded-full bg-[#161412]/15" />
-            <div className="h-2.5 w-full rounded-[3px]" style={{ backgroundColor: color }} />
+            <div className="h-1 w-3/4 rounded-full bg-[#161412]/10" />
           </div>
+          <div className="h-2.5 w-full rounded-[3px]" style={{ backgroundColor: color }} />
         </div>
       </div>
     );
@@ -133,13 +141,19 @@ function TemplateMiniWireframe({
   return (
     <div
       aria-hidden="true"
-      className="w-full overflow-hidden rounded-md border border-black/10 bg-[#f4f4f5] p-1.5"
+      className="flex h-[76px] w-full flex-col overflow-hidden rounded-lg border border-black/[0.08] bg-white"
     >
-      <div className="space-y-1 rounded-[4px] border border-black/10 bg-white p-1.5">
-        <div className="h-1.5 w-9 rounded-full" style={{ backgroundColor: color }} />
-        <div className="h-1.5 w-3/4 rounded-full bg-[#18181b]/85" />
-        <div className="h-1 w-full rounded-full bg-[#18181b]/15" />
-        <div className="h-2.5 w-full rounded-[3px]" style={{ backgroundColor: color }} />
+      <div className="h-[3px] w-full shrink-0" style={{ backgroundColor: color }} />
+      <div className="flex flex-1 flex-col justify-between px-2.5 py-2.5">
+        <div className="space-y-1.5">
+          <div className="h-1 w-9 rounded-full opacity-80" style={{ backgroundColor: color }} />
+          <div className="h-2 w-3/4 rounded-sm bg-[#0f0f0f]/85" />
+          <div className="space-y-1 pt-0.5">
+            <div className="h-1 w-full rounded-full bg-[#0f0f0f]/15" />
+            <div className="h-1 w-4/5 rounded-full bg-[#0f0f0f]/10" />
+          </div>
+        </div>
+        <div className="h-2.5 w-12 rounded-[3px]" style={{ backgroundColor: color }} />
       </div>
     </div>
   );
@@ -148,13 +162,123 @@ function TemplateMiniWireframe({
 export default function LeadEmailBuilderCard({
   value,
   onChange,
+  accountId,
   accountUsername,
 }: LeadEmailBuilderCardProps) {
   const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">(
     "desktop"
   );
+  const [savedTemplates, setSavedTemplates] = useState<SavedEmailTemplate[]>([]);
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
+  const [templateNameDraft, setTemplateNameDraft] = useState("");
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const htmlRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!accountId) {
+      setSavedTemplates([]);
+      return;
+    }
+    const controller = new AbortController();
+    fetch(`/api/email-templates?accountId=${encodeURIComponent(accountId)}`, {
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.templates)) {
+          setSavedTemplates(data.templates);
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [accountId]);
+
+  const showTempNotice = (msg: string) => {
+    setTemplateNotice(msg);
+    window.setTimeout(() => {
+      setTemplateNotice((curr) => (curr === msg ? null : curr));
+    }, 2600);
+  };
+
+  const handleSaveTemplate = async () => {
+    const cleanName = templateNameDraft.trim();
+    if (!cleanName || !accountId) return;
+    setSavingTemplate(true);
+    try {
+      const res = await fetch("/api/email-templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accountId,
+          name: cleanName,
+          emailMode: value.emailMode,
+          templateStyle: value.templateStyle,
+          brandColor: value.brandColor,
+          subject: value.subject,
+          headerTitle: value.headerTitle,
+          body: value.body,
+          ctaLabel: value.ctaLabel,
+          ctaUrl: value.ctaUrl,
+          footerText: value.footerText,
+          htmlBody: value.emailMode === "HTML" ? value.htmlBody : "",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showTempNotice(
+          typeof data?.error === "string"
+            ? data.error
+            : "Could not save template."
+        );
+        return;
+      }
+      if (Array.isArray(data?.templates)) {
+        setSavedTemplates(data.templates);
+      }
+      setTemplateNameDraft("");
+      setShowSaveTemplate(false);
+      showTempNotice(`Saved "${cleanName}" to My Templates.`);
+    } catch {
+      showTempNotice("Network error while saving template.");
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
+  const handleDeleteTemplate = async (id: string) => {
+    if (!accountId) return;
+    try {
+      const res = await fetch(
+        `/api/email-templates?accountId=${encodeURIComponent(accountId)}&id=${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data?.templates)) {
+        setSavedTemplates(data.templates);
+        showTempNotice("Removed saved template.");
+      }
+    } catch {
+      showTempNotice("Could not remove template.");
+    }
+  };
+
+  const applySavedTemplate = (tpl: SavedEmailTemplate) => {
+    patch({
+      emailMode: tpl.emailMode,
+      templateStyle: tpl.templateStyle,
+      brandColor: tpl.brandColor,
+      subject: tpl.subject,
+      headerTitle: tpl.headerTitle,
+      body: tpl.body,
+      ctaLabel: tpl.ctaLabel,
+      ctaUrl: tpl.ctaUrl,
+      footerText: tpl.footerText,
+      htmlBody: tpl.htmlBody,
+    });
+    showTempNotice(`Applied "${tpl.name}".`);
+  };
 
   const patch = (partial: Partial<StudioLeadEmailConfig>) => {
     onChange({ ...value, ...partial });
@@ -250,7 +374,12 @@ export default function LeadEmailBuilderCard({
     if (value.emailMode === "HTML") {
       const rawHtml =
         value.htmlBody.trim() || buildStarterCustomHtml(value);
-      return previewInterpolate(rawHtml, sampleVars, true);
+      const interpolated = previewInterpolate(rawHtml, sampleVars, true);
+      if (/scrollbar-width/i.test(interpolated)) return interpolated;
+      const scrollbarStyle = `<style>html,body{scrollbar-width:thin;scrollbar-color:#d4d4d8 transparent;}body::-webkit-scrollbar{width:6px;height:6px;}body::-webkit-scrollbar-thumb{background:#d4d4d8;border-radius:999px;}body::-webkit-scrollbar-track{background:transparent;}</style>`;
+      return /<\/head>/i.test(interpolated)
+        ? interpolated.replace(/<\/head>/i, `${scrollbarStyle}</head>`)
+        : `${scrollbarStyle}${interpolated}`;
     }
     return renderEmailTemplateHtml({
       templateStyle: value.templateStyle,
@@ -261,6 +390,7 @@ export default function LeadEmailBuilderCard({
       ctaLabel: previewInterpolate(value.ctaLabel, sampleVars, false),
       ctaUrl: previewInterpolate(value.ctaUrl, sampleVars, false),
       footerText: previewInterpolate(value.footerText, sampleVars, false),
+      preview: true,
     });
   }, [value, sampleVars, previewSubject]);
 
@@ -307,42 +437,38 @@ export default function LeadEmailBuilderCard({
                 Fields to capture
               </p>
               <div className="flex flex-wrap gap-2">
-                <span
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#1D4ED8]/40 bg-[#1D4ED8]/10 px-3 text-xs font-semibold text-[var(--lg-text-primary)]"
-                  title="Email is always captured when lead collection is enabled"
-                >
-                  <Check className="h-3.5 w-3.5 text-[#1D4ED8]" aria-hidden="true" />
-                  <span>Email</span>
-                  {value.sendEmailEnabled && (
-                    <span className="rounded bg-[#1D4ED8] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                      Required
-                    </span>
-                  )}
-                </span>
-
                 {(
                   [
+                    { key: "collectEmail", label: "Email" },
                     { key: "collectName", label: "Name" },
                     { key: "collectPhone", label: "Phone" },
                     { key: "collectCustom", label: "Custom Field" },
                   ] as const
                 ).map((item) => {
-                  const active = value[item.key];
+                  const lockedForSmtp =
+                    item.key === "collectEmail" && value.sendEmailEnabled;
+                  const active = lockedForSmtp ? true : value[item.key];
                   return (
                     <button
                       key={item.key}
                       type="button"
+                      disabled={lockedForSmtp}
                       aria-pressed={active}
+                      title={
+                        lockedForSmtp
+                          ? "Email is required while automated email (SMTP) is enabled"
+                          : undefined
+                      }
                       onClick={() => patch({ [item.key]: !active })}
                       className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
                         active
                           ? "border-[#1D4ED8] bg-[#1D4ED8]/10 text-[var(--lg-text-primary)]"
                           : "border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
-                      }`}
+                      } ${lockedForSmtp ? "cursor-not-allowed opacity-95" : ""}`}
                     >
                       <span
                         aria-hidden="true"
-                        className={`flex h-4 w-4 items-center justify-center rounded border ${
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                           active
                             ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
                             : "border-[var(--lg-glass-border)] bg-transparent"
@@ -351,10 +477,23 @@ export default function LeadEmailBuilderCard({
                         {active && <Check className="h-3 w-3" />}
                       </span>
                       <span>{item.label}</span>
+                      {lockedForSmtp && (
+                        <span className="rounded bg-[#1D4ED8] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          Required for SMTP
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
+              {!value.collectEmail &&
+                !value.collectName &&
+                !value.collectPhone &&
+                !value.collectCustom && (
+                  <p className="text-[11px] font-medium text-[var(--lg-text-muted)]">
+                    Select at least one field to capture in DM.
+                  </p>
+                )}
             </div>
 
             {value.collectName && (
@@ -373,33 +512,37 @@ export default function LeadEmailBuilderCard({
               </div>
             )}
 
-            <div className="space-y-1">
-              <label className="block text-[11px] font-semibold text-[var(--lg-text-muted)]">
-                DM prompt for Email
-              </label>
-              <textarea
-                rows={2}
-                maxLength={1000}
-                value={value.emailPrompt}
-                onChange={(e) => patch({ emailPrompt: e.target.value })}
-                placeholder="Drop your best email below and I'll send it right over!"
-                className={textareaClass}
-              />
-            </div>
+            {value.collectEmail && (
+              <>
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-[var(--lg-text-muted)]">
+                    DM prompt for Email
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={1000}
+                    value={value.emailPrompt}
+                    onChange={(e) => patch({ emailPrompt: e.target.value })}
+                    placeholder="Drop your best email below and I'll send it right over!"
+                    className={textareaClass}
+                  />
+                </div>
 
-            <div className="space-y-1">
-              <label className="block text-[11px] font-semibold text-[var(--lg-text-muted)]">
-                Invalid email retry message
-              </label>
-              <input
-                type="text"
-                maxLength={1000}
-                value={value.invalidEmailPrompt}
-                onChange={(e) => patch({ invalidEmailPrompt: e.target.value })}
-                placeholder="Please reply with a valid email address."
-                className={inputClass}
-              />
-            </div>
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-[var(--lg-text-muted)]">
+                    Invalid email retry message
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={1000}
+                    value={value.invalidEmailPrompt}
+                    onChange={(e) => patch({ invalidEmailPrompt: e.target.value })}
+                    placeholder="Please reply with a valid email address."
+                    className={inputClass}
+                  />
+                </div>
+              </>
+            )}
 
             {value.collectPhone && (
               <div className="space-y-1">
@@ -473,6 +616,7 @@ export default function LeadEmailBuilderCard({
                 patch({
                   sendEmailEnabled: checked,
                   collectLeadEnabled: checked ? true : value.collectLeadEnabled,
+                  collectEmail: checked ? true : value.collectEmail,
                 })
               }
               label={
@@ -543,6 +687,106 @@ export default function LeadEmailBuilderCard({
 
             {value.emailMode === "TEMPLATE" ? (
               <div className="space-y-3.5">
+                {/* 1-click Save & Reuse Bar */}
+                {accountId && (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
+                        My Saved Templates ({savedTemplates.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowSaveTemplate((v) => !v)}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2.5 text-[11px] font-semibold text-[#1D4ED8] hover:border-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                      >
+                        <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Save as My Template</span>
+                      </button>
+                    </div>
+
+                    {showSaveTemplate && (
+                      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#1D4ED8]/30 bg-[var(--lg-surface)] p-2.5">
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={templateNameDraft}
+                          onChange={(e) => setTemplateNameDraft(e.target.value)}
+                          placeholder="Template name (e.g. Podcast Drop)"
+                          className="h-9 min-w-[140px] flex-1 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-2.5 text-xs text-[var(--lg-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                        />
+                        <button
+                          type="button"
+                          disabled={savingTemplate || !templateNameDraft.trim()}
+                          onClick={() => void handleSaveTemplate()}
+                          className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 text-xs font-semibold text-white disabled:opacity-50"
+                        >
+                          {savingTemplate && (
+                            <Loader2
+                              className="h-3 w-3 animate-spin"
+                              aria-hidden="true"
+                            />
+                          )}
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowSaveTemplate(false);
+                            setTemplateNameDraft("");
+                          }}
+                          className="inline-flex h-9 items-center rounded-lg border border-[var(--lg-glass-border)] px-2.5 text-xs text-[var(--lg-text-muted)]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+
+                    {templateNotice && (
+                      <p
+                        role="status"
+                        className="rounded-lg bg-[#dcfce7] px-2.5 py-1.5 text-[11px] font-medium text-[#15803d]"
+                      >
+                        {templateNotice}
+                      </p>
+                    )}
+
+                    {savedTemplates.length > 0 && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {savedTemplates.map((tpl) => (
+                          <div
+                            key={tpl.id}
+                            className="flex items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-2"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => applySavedTemplate(tpl)}
+                              className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                            >
+                              <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
+                                {tpl.name}
+                              </p>
+                              <p className="truncate text-[10px] text-[var(--lg-text-muted)]">
+                                {tpl.emailMode === "HTML"
+                                  ? "Custom HTML"
+                                  : tpl.templateStyle}{" "}
+                                · Tap to apply
+                              </p>
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete saved template ${tpl.name}`}
+                              onClick={() => void handleDeleteTemplate(tpl.id)}
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--lg-text-muted)] hover:bg-[#fef2f2] hover:text-[#b91c1c]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* 2x2 Visual Pre-Built Template Picker */}
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -584,28 +828,19 @@ export default function LeadEmailBuilderCard({
                                 : preset.defaultBrandColor
                             }
                           />
-                          <div className="flex items-start justify-between gap-1.5">
+                          <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="truncate text-xs font-bold text-[var(--lg-text-primary)]">
+                              <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
                                 {preset.name}
                               </p>
-                              <div className="mt-0.5 flex items-center gap-1.5">
-                                <span
-                                  aria-hidden="true"
-                                  className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-black/15"
-                                  style={{
-                                    backgroundColor: preset.defaultBrandColor,
-                                  }}
-                                />
-                                <span className="rounded bg-[var(--lg-canvas)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--lg-text-muted)]">
-                                  {preset.badge}
-                                </span>
-                              </div>
+                              <p className="mt-0.5 truncate text-[11px] text-[var(--lg-text-muted)]">
+                                {preset.badge}
+                              </p>
                             </div>
                             {selected && (
                               <span
                                 aria-hidden="true"
-                                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1D4ED8] text-white"
+                                className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1D4ED8] text-white"
                               >
                                 <Check className="h-3 w-3" />
                               </span>
@@ -630,15 +865,30 @@ export default function LeadEmailBuilderCard({
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <label
-                      className="relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] focus-within:ring-2 focus-within:ring-[#1D4ED8]"
+                      className="relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] transition hover:border-[#1D4ED8]/50 focus-within:ring-2 focus-within:ring-[#1D4ED8]"
                       title="Pick custom brand color"
                     >
                       <span className="sr-only">Pick custom brand color</span>
+                      <span
+                        aria-hidden="true"
+                        className="flex h-6 w-6 items-center justify-center rounded-full border border-black/15"
+                        style={{
+                          background:
+                            "conic-gradient(from 0deg, #1D4ED8, #6D28D9, #BE123C, #B45309, #15803D, #1D4ED8)",
+                        }}
+                      >
+                        <span
+                          className="h-2.5 w-2.5 rounded-full border border-white/90"
+                          style={{
+                            backgroundColor: sanitizeBrandColor(value.brandColor),
+                          }}
+                        />
+                      </span>
                       <input
                         type="color"
                         value={sanitizeBrandColor(value.brandColor)}
                         onChange={(e) => patch({ brandColor: e.target.value })}
-                        className="h-7 w-7 cursor-pointer rounded border-0 bg-transparent p-0"
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                       />
                     </label>
                     {BRAND_COLOR_PRESETS.map((swatch) => {
@@ -652,7 +902,7 @@ export default function LeadEmailBuilderCard({
                           aria-label={`Set brand color to ${swatch.label}`}
                           aria-pressed={active}
                           onClick={() => patch({ brandColor: swatch.hex })}
-                          className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+                          className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
                             active
                               ? "border-[#1D4ED8] bg-[var(--lg-surface)] ring-2 ring-[#1D4ED8]/25"
                               : "border-[var(--lg-glass-border)] bg-[var(--lg-surface)] hover:border-[#1D4ED8]/50"
@@ -807,17 +1057,62 @@ export default function LeadEmailBuilderCard({
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
                     Custom HTML Source
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      patch({ htmlBody: buildStarterCustomHtml(value) })
-                    }
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] hover:border-[#1D4ED8] hover:text-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-                  >
-                    <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Insert Starter HTML</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {accountId && (
+                      <button
+                        type="button"
+                        onClick={() => setShowSaveTemplate((v) => !v)}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[#1D4ED8] hover:border-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                      >
+                        <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Save HTML Template</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patch({ htmlBody: buildStarterCustomHtml(value) })
+                      }
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold text-[var(--lg-text-primary)] hover:border-[#1D4ED8] hover:text-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                    >
+                      <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Insert Starter HTML</span>
+                    </button>
+                  </div>
                 </div>
+                {showSaveTemplate && accountId && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#1D4ED8]/30 bg-[var(--lg-surface)] p-2.5">
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={templateNameDraft}
+                      onChange={(e) => setTemplateNameDraft(e.target.value)}
+                      placeholder="Template name (e.g. Launch HTML)"
+                      className="h-9 min-w-[140px] flex-1 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-2.5 text-xs text-[var(--lg-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingTemplate || !templateNameDraft.trim()}
+                      onClick={() => void handleSaveTemplate()}
+                      className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {savingTemplate && (
+                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      )}
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSaveTemplate(false);
+                        setTemplateNameDraft("");
+                      }}
+                      className="inline-flex h-9 items-center rounded-lg border border-[var(--lg-glass-border)] px-2.5 text-xs text-[var(--lg-text-muted)]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap gap-1.5">
                   {variableChips.map((chip) => (
@@ -861,7 +1156,7 @@ export default function LeadEmailBuilderCard({
             </div>
 
             {/* Live Sandboxed Email Preview */}
-            <div className="space-y-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-3">
+            <div className="space-y-3 border-t border-[var(--lg-glass-border)] pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--lg-text-muted)]">
@@ -903,19 +1198,25 @@ export default function LeadEmailBuilderCard({
                 />
               </div>
 
-              <div className="overflow-x-auto rounded-lg border border-[var(--lg-glass-border)] bg-[#f4f4f5] p-2">
+              <div
+                className={
+                  previewViewport === "mobile"
+                    ? "overflow-hidden rounded-xl border border-[var(--lg-glass-border)] bg-[#f5f5f5]"
+                    : "overflow-hidden rounded-xl border border-[var(--lg-glass-border)] bg-white"
+                }
+              >
                 <div
                   className={
                     previewViewport === "mobile"
-                      ? "mx-auto w-full max-w-[320px] overflow-hidden rounded-lg border border-black/10 bg-white shadow-sm"
-                      : "w-full overflow-hidden rounded-lg border border-black/10 bg-white shadow-sm"
+                      ? "mx-auto w-full max-w-[320px] border-x border-[var(--lg-glass-border)] bg-white"
+                      : "w-full bg-white"
                   }
                 >
                   <iframe
                     title="Email layout preview"
                     sandbox=""
                     srcDoc={previewHtml}
-                    className="block h-[380px] w-full border-0 bg-white"
+                    className="block h-[400px] w-full border-0 bg-white"
                   />
                 </div>
               </div>

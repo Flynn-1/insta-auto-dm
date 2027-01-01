@@ -337,7 +337,11 @@ export async function dispatchOutboundWebhook({
       signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
     });
 
-    if (res.ok) {
+    // Apps Script Web Apps run doPost before redirecting (302) to script.googleusercontent.com.
+    if (
+      res.ok ||
+      (res.status === 302 && parsedUrl.hostname === "script.google.com")
+    ) {
       return { ok: true, status: res.status };
     }
     return {
@@ -584,6 +588,34 @@ function getDemoContactsState(): DemoContactRecord[] {
         lastInteractionAt: iso(-48 * 60 * 60 * 1000),
         createdAt: iso(-9 * 24 * 60 * 60 * 1000),
         updatedAt: iso(-48 * 60 * 60 * 1000),
+      },
+      {
+        id: "demo_contact_fb_1",
+        accountId: "demo_fb_1",
+        igUserId: "fb_user_201",
+        username: "sofia.martinez",
+        name: "Sofia Martinez",
+        email: "sofia@growthstudio.co",
+        phone: "+1 305 555 0184",
+        tags: ["facebook-reel", "lead-magnet"],
+        customFields: { source: "Facebook Reel Link Drop" },
+        lastInteractionAt: iso(-3 * 60 * 60 * 1000),
+        createdAt: iso(-4 * 24 * 60 * 60 * 1000),
+        updatedAt: iso(-3 * 60 * 60 * 1000),
+      },
+      {
+        id: "demo_contact_fb_2",
+        accountId: "demo_fb_1",
+        igUserId: "fb_user_202",
+        username: "marcus.reed",
+        name: "Marcus Reed",
+        email: "marcus@reedmedia.io",
+        phone: null,
+        tags: ["facebook-reel"],
+        customFields: { source: "Facebook Reel Link Drop" },
+        lastInteractionAt: iso(-36 * 60 * 60 * 1000),
+        createdAt: iso(-7 * 24 * 60 * 60 * 1000),
+        updatedAt: iso(-36 * 60 * 60 * 1000),
       },
     ];
   }

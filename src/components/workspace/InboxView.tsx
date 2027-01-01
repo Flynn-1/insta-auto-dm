@@ -8,7 +8,6 @@ import React, {
   useState,
 } from "react";
 import {
-  Bot,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -21,6 +20,7 @@ import {
   MessageSquare,
   PanelRightClose,
   PanelRightOpen,
+  Pencil,
   Phone,
   Plus,
   RefreshCw,
@@ -29,6 +29,7 @@ import {
   Send,
   Sparkles,
   Tag,
+  Trash2,
   User,
   X,
   Zap,
@@ -130,9 +131,16 @@ export default function InboxView() {
   const [autoSearch, setAutoSearch] = useState("");
   const [triggeringRuleId, setTriggeringRuleId] = useState<string | null>(null);
   const [autoBanner, setAutoBanner] = useState<string | null>(null);
+  const [cannedReplies, setCannedReplies] = useState<string[]>(QUICK_REPLIES);
+  const [cannedEditorOpen, setCannedEditorOpen] = useState(false);
+  const [cannedDraft, setCannedDraft] = useState<string[]>(QUICK_REPLIES);
+  const [newCannedText, setNewCannedText] = useState("");
+  const [cannedSaving, setCannedSaving] = useState(false);
+  const [cannedError, setCannedError] = useState<string | null>(null);
 
-  const feedEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const autoPopoverRef = useRef<HTMLDivElement>(null);
+  const cannedEditorRef = useRef<HTMLDivElement>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -204,7 +212,130 @@ export default function InboxView() {
     setErrorMsg(null);
     setAutoBanner(null);
     setAutoPopoverOpen(false);
+    setCannedEditorOpen(false);
+    setCannedError(null);
   }, [activeThread?.contactId, activeThread?.note]);
+
+  const cannedAccountId =
+    activeThread?.accountId || accountFilter || accounts[0]?.id || "";
+
+  useEffect(() => {
+    if (!cannedAccountId) {
+      setCannedReplies(QUICK_REPLIES);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/canned-replies?accountId=${encodeURIComponent(cannedAccountId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        const list = Array.isArray(data?.cannedReplies)
+          ? data.cannedReplies.filter(
+              (item: unknown): item is string =>
+                typeof item === "string" && item.trim().length > 0
+            )
+          : [];
+        setCannedReplies(list.length > 0 ? list : QUICK_REPLIES);
+      })
+      .catch(() => {
+        if (!cancelled) setCannedReplies(QUICK_REPLIES);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cannedAccountId]);
+
+  useEffect(() => {
+    if (!cannedEditorOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        cannedEditorRef.current &&
+        !cannedEditorRef.current.contains(e.target as Node)
+      ) {
+        setCannedEditorOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setCannedEditorOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [cannedEditorOpen]);
+
+  const handleOpenCannedEditor = () => {
+    setCannedDraft([...cannedReplies]);
+    setNewCannedText("");
+    setCannedError(null);
+    setAutoPopoverOpen(false);
+    setCannedEditorOpen((prev) => !prev);
+  };
+
+  const handleAddCannedDraft = () => {
+    const clean = newCannedText.trim();
+    if (!clean) return;
+    if (clean.length > 240) {
+      setCannedError("Each canned reply must be 240 characters or fewer.");
+      return;
+    }
+    if (cannedDraft.length >= 15) {
+      setCannedError("You can save up to 15 canned replies per account.");
+      return;
+    }
+    setCannedDraft((prev) => [...prev, clean]);
+    setNewCannedText("");
+    setCannedError(null);
+  };
+
+  const handleRemoveCannedDraft = (idx: number) => {
+    setCannedDraft((prev) => prev.filter((_, i) => i !== idx));
+    setCannedError(null);
+  };
+
+  const handleSaveCannedReplies = async () => {
+    if (!cannedAccountId || cannedSaving) return;
+    setCannedSaving(true);
+    setCannedError(null);
+    try {
+      const cleaned = cannedDraft
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0 && s.length <= 240)
+        .slice(0, 15);
+      const res = await fetch("/api/canned-replies", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accountId: cannedAccountId,
+          cannedReplies: cleaned,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCannedError(
+          typeof data?.error === "string"
+            ? data.error
+            : "Could not save canned replies."
+        );
+        return;
+      }
+      setCannedReplies(cleaned.length > 0 ? cleaned : QUICK_REPLIES);
+      setCannedEditorOpen(false);
+      showToast(
+        cleaned.length > 0
+          ? `Saved ${cleaned.length} canned repl${cleaned.length === 1 ? "y" : "ies"}.`
+          : "Reset to default quick replies."
+      );
+    } catch {
+      setCannedError("Network error while saving canned replies.");
+    } finally {
+      setCannedSaving(false);
+    }
+  };
 
   useEffect(() => {
     if (!autoPopoverOpen) return;
@@ -282,7 +413,15 @@ export default function InboxView() {
   };
 
   useEffect(() => {
-    feedEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: prefersReduced ? "auto" : "smooth",
+    });
   }, [activeThread?.contactId, activeThread?.messages.length]);
 
   const unreadCount = useMemo(
@@ -378,11 +517,11 @@ export default function InboxView() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-130px)] min-h-[540px] w-full min-w-0 flex-1 overflow-hidden border-t border-[var(--lg-glass-border)] bg-white md:h-[100dvh] md:border-t-0">
+    <div className="flex h-[calc(100dvh-130px)] min-h-0 w-full min-w-0 overflow-hidden border-t border-[var(--lg-glass-border)] bg-white md:h-[100dvh] md:border-t-0">
       {/* 1. LEFT CONVERSATION THREAD LIST */}
       <aside
         aria-label="Conversation list"
-        className={`flex w-full shrink-0 flex-col border-r border-[var(--lg-glass-border)] bg-white md:w-[320px] lg:w-[352px] ${
+        className={`flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-r border-[var(--lg-glass-border)] bg-white md:w-[320px] lg:w-[352px] ${
           mobileThreadOpen ? "hidden md:flex" : "flex"
         }`}
       >
@@ -458,7 +597,7 @@ export default function InboxView() {
           />
         </div>
 
-        <div className="no-scrollbar flex-1 overflow-y-auto divide-y divide-[#0f0f0f]/8">
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain divide-y divide-[#0f0f0f]/8">
           {loading && threads.length === 0 ? (
             <div className="space-y-2.5 p-4">
               {[0, 1, 2, 3].map((i) => (
@@ -570,7 +709,7 @@ export default function InboxView() {
       {/* 2. CENTER LIVE INSTAGRAM DM CONVERSATION PANE */}
       <section
         aria-label="Active conversation"
-        className={`bg-blueprint-grid flex min-w-0 flex-1 flex-col bg-[#f5f5f5] ${
+        className={`bg-blueprint-grid flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#f5f5f5] ${
           mobileThreadOpen ? "flex" : "hidden md:flex"
         }`}
       >
@@ -689,7 +828,10 @@ export default function InboxView() {
             </header>
 
             {/* Chronological Messages */}
-            <div className="no-scrollbar flex-1 space-y-3.5 overflow-y-auto px-4 py-5 sm:px-6">
+            <div
+              ref={messagesContainerRef}
+              className="no-scrollbar min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6"
+            >
               {activeThread.messages.length === 0 ? (
                 <div className="mx-auto my-12 max-w-sm rounded-2xl border border-[#0f0f0f]/10 bg-white p-5 text-center text-xs text-[#525252]">
                   No messages logged in this thread yet.
@@ -723,22 +865,24 @@ export default function InboxView() {
                     <div key={m.id} className="flex flex-col items-end">
                       <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#525252]">
                         {isAgent ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#79ff72] px-2 py-0.5 text-[9px] font-bold text-[#0f0f0f]">
-                            <User className="h-2.5 w-2.5" aria-hidden="true" />
-                            You · Live Chat
-                          </span>
+                          <>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#79ff72] px-2 py-0.5 text-[9px] font-bold text-[#0f0f0f]">
+                              <User className="h-2.5 w-2.5" aria-hidden="true" />
+                              You · Live Chat
+                            </span>
+                            <span>· {formatShortAge(m.createdAt)}</span>
+                          </>
                         ) : isAi ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#fa0cf7] px-2 py-0.5 text-[9px] font-bold text-[#0f0f0f]">
-                            <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                            AI Agent &middot; BYOK
-                          </span>
+                          <>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#fa0cf7] px-2 py-0.5 text-[9px] font-bold text-[#0f0f0f]">
+                              <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                              AI Agent &middot; BYOK
+                            </span>
+                            <span>· {formatShortAge(m.createdAt)}</span>
+                          </>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#fff100] px-2 py-0.5 text-[9px] font-bold text-[#0f0f0f]">
-                            <Bot className="h-2.5 w-2.5" aria-hidden="true" />
-                            {m.ruleName ? `Bot · ${m.ruleName}` : "AutoDM Bot"}
-                          </span>
+                          <span>{formatShortAge(m.createdAt)}</span>
                         )}
-                        <span>· {formatShortAge(m.createdAt)}</span>
                       </div>
 
                       <div
@@ -758,7 +902,6 @@ export default function InboxView() {
                   );
                 })
               )}
-              <div ref={feedEndRef} />
             </div>
 
             {/* Bottom Live Composer or 24h Window Closed Banner */}
@@ -956,9 +1099,9 @@ export default function InboxView() {
                       <span className="inline-flex shrink-0 items-center gap-1 pl-1 font-mono text-[10px] font-bold uppercase text-[#525252]">
                         Quick:
                       </span>
-                      {QUICK_REPLIES.map((qr) => (
+                      {cannedReplies.map((qr, idx) => (
                         <button
-                          key={qr}
+                          key={`${idx}-${qr}`}
                           type="button"
                           onClick={() => setReplyText(qr)}
                           className="shrink-0 rounded-full border border-[#0f0f0f]/12 bg-[#f5f5f5] px-3 py-1 text-[11px] font-medium text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100]"
@@ -966,6 +1109,141 @@ export default function InboxView() {
                           {qr}
                         </button>
                       ))}
+                    </div>
+
+                    <div ref={cannedEditorRef} className="relative shrink-0">
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        aria-expanded={cannedEditorOpen}
+                        aria-label="Edit canned replies"
+                        title="Edit canned replies"
+                        onClick={handleOpenCannedEditor}
+                        className="lg-jelly-btn inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#0f0f0f]/15 bg-white px-3 font-mono text-[10px] font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f0f0f]"
+                      >
+                        <Pencil className="h-3 w-3" aria-hidden="true" />
+                        <span className="hidden sm:inline">Edit</span>
+                      </button>
+
+                      {cannedEditorOpen && (
+                        <div
+                          role="dialog"
+                          aria-label="Manage canned replies"
+                          className="jelly-menu-panel absolute bottom-[calc(100%+8px)] right-0 z-30 w-[min(360px,calc(100vw-2rem))] rounded-2xl border border-[#0f0f0f]/15 bg-white p-3.5 shadow-[0_18px_44px_rgba(15,15,15,0.18)]"
+                        >
+                          <div className="mb-2.5 flex items-center justify-between gap-2">
+                            <div>
+                              <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#0f0f0f]">
+                                Canned Replies
+                              </p>
+                              <p className="text-[11px] text-[#525252]">
+                                {cannedDraft.length}/15 saved for @
+                                {activeThread.accountUsername}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setCannedEditorOpen(false)}
+                              aria-label="Close canned replies editor"
+                              className="flex h-11 w-11 items-center justify-center rounded-full text-[#525252] hover:bg-[#f5f5f5] hover:text-[#0f0f0f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f0f0f]"
+                            >
+                              <X className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+
+                          {cannedError && (
+                            <p
+                              role="alert"
+                              className="mb-2 rounded-xl bg-[#fef2f2] px-3 py-2 text-[11px] font-medium text-[#b91c1c]"
+                            >
+                              {cannedError}
+                            </p>
+                          )}
+
+                          <div className="mb-2.5 flex gap-1.5">
+                            <input
+                              type="text"
+                              maxLength={240}
+                              value={newCannedText}
+                              onChange={(e) => setNewCannedText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  handleAddCannedDraft();
+                                }
+                              }}
+                              placeholder="Add a quick reply (max 240 chars)..."
+                              aria-label="New canned reply text"
+                              className="h-11 min-w-0 flex-1 rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] px-3 text-xs text-[#0f0f0f] placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleAddCannedDraft}
+                              disabled={
+                                !newCannedText.trim() || cannedDraft.length >= 15
+                              }
+                              aria-label="Add canned reply"
+                              className="lg-jelly-btn inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0f0f0f] text-white hover:bg-[#fff100] hover:text-[#0f0f0f] disabled:opacity-40"
+                            >
+                              <Plus className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+
+                          <div className="no-scrollbar mb-3 max-h-52 space-y-1.5 overflow-y-auto pr-0.5">
+                            {cannedDraft.length === 0 ? (
+                              <p className="py-4 text-center text-xs text-[#525252]">
+                                Saving an empty list restores the 4 default replies.
+                              </p>
+                            ) : (
+                              cannedDraft.map((item, idx) => (
+                                <div
+                                  key={`${idx}-${item}`}
+                                  className="flex items-start justify-between gap-2 rounded-xl border border-[#0f0f0f]/10 bg-[#fafafa] px-3 py-2 text-xs text-[#0f0f0f]"
+                                >
+                                  <span className="min-w-0 flex-1 break-words leading-snug">
+                                    {item}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveCannedDraft(idx)}
+                                    aria-label={`Remove reply ${idx + 1}`}
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#525252] hover:bg-[#fef2f2] hover:text-[#b91c1c]"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              ))
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCannedDraft([...QUICK_REPLIES]);
+                                setCannedError(null);
+                              }}
+                              className="lg-jelly-btn inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-semibold text-[#525252] hover:bg-[#f5f5f5] hover:text-[#0f0f0f]"
+                            >
+                              Reset Defaults
+                            </button>
+                            <button
+                              type="button"
+                              disabled={cannedSaving}
+                              onClick={() => void handleSaveCannedReplies()}
+                              className="lg-prominent inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 font-mono text-[11px] font-bold uppercase disabled:opacity-50"
+                            >
+                              {cannedSaving && (
+                                <Loader2
+                                  className="h-3.5 w-3.5 animate-spin"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>Save Replies</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1074,7 +1352,7 @@ export default function InboxView() {
       {activeThread && (
         <aside
           aria-label="Contact details"
-          className={`w-[300px] shrink-0 flex-col border-l border-[var(--lg-glass-border)] bg-white ${
+          className={`min-h-0 w-[300px] shrink-0 flex-col overflow-hidden border-l border-[var(--lg-glass-border)] bg-white ${
             detailsOpen
               ? "fixed inset-y-0 right-0 z-40 flex shadow-2xl xl:static xl:shadow-none"
               : "hidden xl:flex"
@@ -1094,7 +1372,7 @@ export default function InboxView() {
             </button>
           </div>
 
-          <div className="no-scrollbar flex-1 space-y-5 overflow-y-auto p-4 text-xs">
+          <div className="no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 text-xs">
             <div className="flex items-center gap-3">
               <span
                 className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold ${avatarTone(

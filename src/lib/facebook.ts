@@ -1,4 +1,4 @@
-import type { IgMediaItem } from "./instagram";
+import type { IgMediaItem, SocialCommentItem } from "./instagram";
 
 const FB_GRAPH_BASE = "https://graph.facebook.com/v22.0";
 
@@ -343,10 +343,29 @@ export async function sendFacebookPostbackButton(opts: {
   message: string;
   buttonTitle: string;
   payload: string;
+  profileButton?: { title: string; url: string } | null;
 }): Promise<unknown> {
   const recipient = opts.commentId
     ? { comment_id: opts.commentId }
     : { id: opts.recipientId };
+
+  const buttons: Array<
+    | { type: "web_url"; url: string; title: string }
+    | { type: "postback"; title: string; payload: string }
+  > = [];
+
+  if (opts.profileButton?.url) {
+    buttons.push({
+      type: "web_url",
+      url: opts.profileButton.url,
+      title: opts.profileButton.title.slice(0, 20),
+    });
+  }
+  buttons.push({
+    type: "postback",
+    title: opts.buttonTitle.slice(0, 20),
+    payload: opts.payload,
+  });
 
   const res = await fetch(`${FB_GRAPH_BASE}/${opts.pageId}/messages`, {
     method: "POST",
@@ -363,13 +382,7 @@ export async function sendFacebookPostbackButton(opts: {
           payload: {
             template_type: "button",
             text: opts.message.slice(0, 640),
-            buttons: [
-              {
-                type: "postback",
-                title: opts.buttonTitle.slice(0, 20),
-                payload: opts.payload,
-              },
-            ],
+            buttons,
           },
         },
       },
@@ -529,4 +542,105 @@ export async function hideFacebookComment(opts: {
     );
   }
   return data;
+}
+
+export async function sendFacebookMediaAttachment(opts: {
+  pageId: string;
+  accessToken: string;
+  recipientId: string;
+  mediaType: "audio" | "image" | "video";
+  url: string;
+}): Promise<unknown> {
+  const res = await fetch(`${FB_GRAPH_BASE}/${opts.pageId}/messages`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${opts.accessToken}`,
+    },
+    body: JSON.stringify({
+      messaging_type: "RESPONSE",
+      recipient: { id: opts.recipientId },
+      message: {
+        attachment: {
+          type: opts.mediaType,
+          payload: {
+            url: opts.url,
+            is_reusable: true,
+          },
+        },
+      },
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(
+      `Facebook ${opts.mediaType} attachment send failed: ${JSON.stringify(data)}`
+    );
+  }
+  return data;
+}
+
+export async function fetchFacebookMediaComments(opts: {
+  accessToken: string;
+  mediaId: string;
+  limit?: number;
+}): Promise<SocialCommentItem[]> {
+  const maxItems = Math.max(1, Math.min(200, Math.round(opts.limit ?? 100)));
+  const pageLimit = Math.min(50, maxItems);
+  const results: SocialCommentItem[] = [];
+
+  const params = new URLSearchParams({
+    fields: "id,message,from,created_time",
+    limit: String(pageLimit),
+    access_token: opts.accessToken,
+  });
+  let nextUrl: string | null =
+    `${FB_GRAPH_BASE}/${encodeURIComponent(opts.mediaId)}/comments?${params.toString()}`;
+
+  while (nextUrl && results.length < maxItems) {
+    const parsedUrl: URL = new URL(nextUrl);
+    if (
+      parsedUrl.protocol !== "https:" ||
+      parsedUrl.hostname !== "graph.facebook.com"
+    ) {
+      break;
+    }
+
+    const res: Response = await fetch(nextUrl, { method: "GET" });
+    const data = (await res.json().catch(() => ({}))) as {
+      data?: Array<{
+        id?: string;
+        message?: string;
+        from?: { id?: string; name?: string };
+        created_time?: string;
+      }>;
+      paging?: { next?: string };
+    };
+    if (!res.ok) {
+      throw new Error(
+        `Failed to fetch Facebook media comments: ${JSON.stringify(data)}`
+      );
+    }
+
+    const rows = Array.isArray(data.data) ? data.data : [];
+    for (const item of rows) {
+      if (!item?.id) continue;
+      results.push({
+        id: String(item.id),
+        text: typeof item.message === "string" ? item.message : "",
+        username: String(item.from?.name || item.from?.id || ""),
+        fromId: String(item.from?.id || ""),
+        timestamp: typeof item.created_time === "string" ? item.created_time : "",
+      });
+      if (results.length >= maxItems) break;
+    }
+
+    nextUrl =
+      typeof data.paging?.next === "string" && rows.length > 0
+        ? data.paging.next
+        : null;
+  }
+
+  return results;
 }

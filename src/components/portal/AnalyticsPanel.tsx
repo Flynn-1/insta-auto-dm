@@ -5,9 +5,11 @@ import Link from "next/link";
 import {
   AlertCircle,
   Calendar,
+  Download,
   ExternalLink,
   Instagram,
   Plus,
+  Printer,
   RefreshCw,
 } from "lucide-react";
 import JellySelect from "@/components/ui/JellySelect";
@@ -17,6 +19,33 @@ interface AccountSummary {
   id: string;
   username: string;
   igUserId?: string;
+  platform?: "INSTAGRAM" | "FACEBOOK";
+}
+
+function FacebookMark({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.6V4.9c-.3 0-1.3-.1-2.5-.1-2.4 0-4.1 1.5-4.1 4.2V11H7.5v3h2.6v8h3.4Z" />
+    </svg>
+  );
+}
+
+function getChannelMeta(account?: AccountSummary) {
+  const isFb = account?.platform === "FACEBOOK";
+  const cleanUser = (account?.username || "").replace(/^@/, "");
+  return {
+    isFb,
+    label: isFb ? "Facebook" : "Instagram",
+    shortCode: isFb ? "FB" : "IG",
+    profileUrl: isFb
+      ? `https://www.facebook.com/${cleanUser}`
+      : `https://www.instagram.com/${cleanUser}`,
+  };
 }
 
 function formatShortDate(isoDate: string): string {
@@ -27,6 +56,20 @@ function formatShortDate(isoDate: string): string {
     day: "numeric",
     timeZone: "UTC",
   });
+}
+
+function escapeCsvCell(value: unknown): string {
+  const raw = String(value ?? "");
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
+function formatUsd(amount: number): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
+  }).format(amount);
 }
 
 export default function AnalyticsPanel({
@@ -117,6 +160,97 @@ export default function AnalyticsPanel({
   const rules = data?.rules ?? [];
   const total7DayClicks = dailyClicks.reduce((sum, p) => sum + p.clicks, 0);
 
+  const handleExportCsv = useCallback(() => {
+    const lines: string[] = [];
+    lines.push(
+      [
+        "Section",
+        "Name",
+        "Trigger",
+        "Status",
+        "Triggered",
+        "Follow Gate",
+        "Sent",
+        "Failed",
+        "Clicks",
+        "CTR (%)",
+      ]
+        .map(escapeCsvCell)
+        .join(",")
+    );
+
+    lines.push(
+      [
+        "TOTALS",
+        primaryAccount ? `@${primaryAccount.username}` : "All accounts",
+        "-",
+        "-",
+        totals.triggered,
+        totals.followPrompted,
+        totals.sent,
+        totals.failed,
+        totals.clicks,
+        totals.ctrPercent,
+      ]
+        .map(escapeCsvCell)
+        .join(",")
+    );
+
+    if (data?.conversions) {
+      lines.push(
+        [
+          "CONVERSIONS",
+          `Booked Calls: ${data.conversions.bookedCalls}`,
+          `Orders: ${data.conversions.orders}`,
+          `Revenue USD: ${data.conversions.revenueUsd}`,
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+        ]
+          .map(escapeCsvCell)
+          .join(",")
+      );
+    }
+
+    for (const r of rules) {
+      lines.push(
+        [
+          "RULE",
+          r.name,
+          r.triggerType,
+          r.isActive ? "LIVE" : "STOPPED",
+          r.triggered,
+          r.followPrompted,
+          r.sent,
+          r.failed,
+          r.clicks,
+          r.ctrPercent,
+        ]
+          .map(escapeCsvCell)
+          .join(",")
+      );
+    }
+
+    const blob = new Blob([`\uFEFF${lines.join("\r\n")}`], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    const slug = (primaryAccount?.username || "workspace")
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-");
+    link.href = url;
+    link.download = `autodm-analytics-${slug}-${stamp}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, [data?.conversions, primaryAccount, rules, totals]);
+
   const dateRangeLabel = useMemo(() => {
     if (dailyClicks.length === 0) return "Last 7 days";
     return `${formatShortDate(dailyClicks[0].date)} – ${formatShortDate(
@@ -173,22 +307,40 @@ export default function AnalyticsPanel({
           </span>
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           {accounts.length > 1 && (
             <JellySelect
-              ariaLabel="Filter analytics by Instagram account"
+              ariaLabel="Filter analytics by account"
               value={filterAccountId || "ALL"}
               onChange={(v) => setFilterAccountId(v === "ALL" ? "" : v)}
-              className="min-w-[160px]"
+              className="min-w-[180px]"
               options={[
                 { value: "ALL", label: "All accounts" },
                 ...accounts.map((acc) => ({
                   value: acc.id,
-                  label: `@${acc.username}`,
+                  label: `@${acc.username} (${acc.platform === "FACEBOOK" ? "FB" : "IG"})`,
                 })),
               ]}
             />
           )}
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={loading || !data}
+            className="lg-jelly-btn inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-3.5 font-mono text-xs font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100] disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            disabled={loading}
+            className="lg-jelly-btn inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-3.5 font-mono text-xs font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100] disabled:opacity-50"
+          >
+            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+            Print / Save PDF
+          </button>
           <button
             type="button"
             onClick={loadAnalytics}
@@ -215,22 +367,50 @@ export default function AnalyticsPanel({
       )}
 
       {/* Workspace Header */}
-      <div className="flex items-center gap-4">
-        <span
-          aria-hidden="true"
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[#0f0f0f] bg-[#fff100] font-display text-lg font-bold uppercase text-[#0f0f0f] sm:h-16 sm:w-16 sm:text-xl"
-        >
-          {(primaryAccount?.username || "IG").slice(0, 2)}
-        </span>
-        <div className="min-w-0">
-          <h1 className="truncate font-display text-2xl font-bold tracking-tight text-[var(--lg-text-primary)]">
-            {primaryAccount ? primaryAccount.username : "Creator Workspace"}
-          </h1>
-          <p className="mt-0.5 font-mono text-xs text-[var(--lg-text-muted)]">
-            Account ID: {primaryAccount?.igUserId || "Not connected"}
-          </p>
-        </div>
-      </div>
+      {(() => {
+        const primaryMeta = getChannelMeta(primaryAccount);
+        return (
+          <div className="flex items-center gap-4">
+            <span
+              aria-hidden="true"
+              className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full font-display text-lg font-bold uppercase sm:h-16 sm:w-16 sm:text-xl ${
+                primaryMeta.isFb
+                  ? "border-2 border-[#1877F2] bg-[#1877F2] text-white"
+                  : "border-2 border-[#0f0f0f] bg-[#fff100] text-[#0f0f0f]"
+              }`}
+            >
+              {primaryMeta.isFb ? (
+                <FacebookMark className="h-7 w-7" />
+              ) : (
+                (primaryAccount?.username || "IG").slice(0, 2)
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate font-display text-2xl font-bold tracking-tight text-[var(--lg-text-primary)]">
+                  {primaryAccount
+                    ? primaryAccount.username
+                    : "Creator Workspace"}
+                </h1>
+                {primaryAccount && (
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                      primaryMeta.isFb
+                        ? "bg-[#EFF6FF] text-[#1877F2]"
+                        : "bg-[#FCE7F3] text-[#9D174D]"
+                    }`}
+                  >
+                    {primaryMeta.label}
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 font-mono text-xs text-[var(--lg-text-muted)]">
+                Account ID: {primaryAccount?.igUserId || "Not connected"}
+              </p>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Channels Section (Dual-mode glossy card pair) */}
       <section className="space-y-3">
@@ -238,52 +418,75 @@ export default function AnalyticsPanel({
           Channels
         </h2>
         <div className="grid gap-4 sm:flex sm:flex-wrap">
-          {primaryAccount && (
-            <div className="lg-squircle-inner lg-surface-card flex h-[212px] w-full flex-col justify-between p-4 sm:h-[220px] sm:w-[208px]">
-              <div className="flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white"
+          {(filterAccountId ? (primaryAccount ? [primaryAccount] : []) : accounts).map(
+            (acct) => {
+              const meta = getChannelMeta(acct);
+              return (
+                <div
+                  key={acct.id}
+                  className="lg-squircle-inner lg-surface-card flex h-[212px] w-full flex-col justify-between p-4 sm:h-[220px] sm:w-[208px]"
                 >
-                  <Instagram className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-sm font-semibold text-[var(--lg-text-primary)]">
-                  Instagram
-                </span>
-              </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-6 w-6 items-center justify-center rounded-full text-white ${
+                        meta.isFb
+                          ? "bg-[#1877F2]"
+                          : "bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5]"
+                      }`}
+                    >
+                      {meta.isFb ? (
+                        <FacebookMark className="h-3.5 w-3.5" />
+                      ) : (
+                        <Instagram className="h-3.5 w-3.5" />
+                      )}
+                    </span>
+                    <span className="text-sm font-semibold text-[var(--lg-text-primary)]">
+                      {meta.label}
+                    </span>
+                  </div>
 
-              <div className="flex items-center gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[11px] font-bold uppercase text-[var(--lg-text-primary)]"
-                >
-                  {primaryAccount.username.slice(0, 2)}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
-                    @{primaryAccount.username}
-                  </p>
-                  <a
-                    href={`https://www.instagram.com/${primaryAccount.username.replace(/^@/, "")}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--lg-accent-text)] hover:underline"
-                  >
-                    Page link
-                    <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
-                  </a>
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold uppercase ${
+                        meta.isFb
+                          ? "border-[#1877F2]/25 bg-[#EFF6FF] text-[#1877F2]"
+                          : "border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
+                      }`}
+                    >
+                      {acct.username.slice(0, 2)}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
+                        @{acct.username}
+                      </p>
+                      <a
+                        href={meta.profileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--lg-accent-text)] hover:underline"
+                      >
+                        Page link
+                        <ExternalLink
+                          className="h-2.5 w-2.5"
+                          aria-hidden="true"
+                        />
+                      </a>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] text-[var(--lg-text-muted)]">
+                      Contacts
+                    </p>
+                    <p className="mt-0.5 font-mono text-2xl font-bold tabular-nums text-[var(--lg-text-primary)]">
+                      {contactStats.total}
+                    </p>
+                  </div>
                 </div>
-              </div>
-
-              <div>
-                <p className="text-[11px] text-[var(--lg-text-muted)]">
-                  Contacts
-                </p>
-                <p className="mt-0.5 font-mono text-2xl font-bold tabular-nums text-[var(--lg-text-primary)]">
-                  {contactStats.total}
-                </p>
-              </div>
-            </div>
+              );
+            }
           )}
 
           <Link
@@ -445,7 +648,7 @@ export default function AnalyticsPanel({
             )}
           </div>
 
-          {/* Right: 3 Stacked Metric Tiles */}
+          {/* Right: Stacked Metric Tiles */}
           <div className="divide-y divide-[var(--lg-glass-border)] border-t border-[var(--lg-glass-border)] lg:col-span-3 lg:border-t-0">
             <RightTile label="Active Contacts" value={`${contactStats.active}`} />
             <RightTile
@@ -464,6 +667,37 @@ export default function AnalyticsPanel({
             />
           </div>
         </div>
+
+        {data?.conversions && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="lg-squircle-inner lg-surface-card flex flex-col justify-center px-5 py-5">
+              <p className="text-xs font-medium text-[var(--lg-text-muted)]">
+                Booked Calls
+              </p>
+              <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[var(--lg-text-primary)]">
+                {data.conversions.bookedCalls}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[var(--lg-text-muted)]">
+                {data.conversions.orders} attributed order
+                {data.conversions.orders === 1 ? "" : "s"}
+              </p>
+            </div>
+            <div className="lg-squircle-inner lg-surface-card flex flex-col justify-center px-5 py-5">
+              <p className="text-xs font-medium text-[var(--lg-text-muted)]">
+                Attributed Revenue ($)
+              </p>
+              <p
+                className="mt-1.5 font-mono text-2xl font-bold tabular-nums"
+                style={{ color: "var(--lg-positive-text)" }}
+              >
+                {formatUsd(data.conversions.revenueUsd)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[var(--lg-text-muted)]">
+                Tracked from DM conversions
+              </p>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Rule Funnel Breakdown */}

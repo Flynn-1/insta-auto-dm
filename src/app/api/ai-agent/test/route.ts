@@ -107,6 +107,7 @@ export async function POST(request: NextRequest) {
       temperature: 0,
       maxReplyChars: 120,
       timeoutMs: 8000,
+      skipInjectionGuard: true,
     });
     if (!pingRes.ok) {
       return NextResponse.json(

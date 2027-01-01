@@ -2,13 +2,23 @@
 
 import React from "react";
 import { usePathname } from "next/navigation";
-import { ListOrdered, SlidersHorizontal, Workflow } from "lucide-react";
+import {
+  Bot,
+  ListOrdered,
+  Megaphone,
+  SlidersHorizontal,
+  Sparkles,
+  Workflow,
+} from "lucide-react";
 import JellyNav from "@/components/ui/JellyNav";
 
 const AUTOMATION_SUBNAV = [
   { href: "/dashboard/automations", label: "My Automations", icon: Workflow },
+  { href: "/dashboard/ai-copilot", label: "AI Co-Pilot", icon: Bot },
   { href: "/dashboard/basic", label: "Basic", icon: SlidersHorizontal },
   { href: "/dashboard/sequences", label: "Sequences", icon: ListOrdered },
+  { href: "/dashboard/growth", label: "Growth Tools", icon: Sparkles },
+  { href: "/dashboard/broadcasts", label: "Broadcasts", icon: Megaphone },
 ];
 
 export default function AutomationSidebar() {
@@ -37,7 +47,7 @@ export default function AutomationSidebar() {
 
       {/* Tablet/mobile recessed glass pill track */}
       <div className="px-4 pb-1 pt-4 lg:hidden">
-        <div className="no-scrollbar mx-auto max-w-[460px] overflow-x-auto rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-1 shadow-[inset_0_1px_0_var(--lg-gloss-rim)]">
+        <div className="no-scrollbar mx-auto max-w-[680px] overflow-x-auto rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-1 shadow-[inset_0_1px_0_var(--lg-gloss-rim)]">
           <JellyNav
             orientation="horizontal"
             ariaLabel="Automation sections"

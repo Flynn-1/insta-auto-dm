@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  Bell,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -47,6 +48,7 @@ type SettingsTab =
   | "instagram"
   | "ai"
   | "smtp"
+  | "alerts"
   | "tags"
   | "api"
   | "templates";
@@ -72,6 +74,7 @@ const SETTINGS_GROUPS: Array<{
     items: [
       { id: "ai", label: "AI Agent (BYOK)" },
       { id: "smtp", label: "Email (SMTP)" },
+      { id: "alerts", label: "Alerts & Health" },
       { id: "tags", label: "Tags" },
       { id: "api", label: "API & Webhooks" },
       { id: "templates", label: "Installed Templates" },
@@ -124,6 +127,17 @@ export default function SetupView({
   const [showTemplateHints, setShowTemplateHints] = useState(true);
   const [defaultMode, setDefaultMode] = useState<"quick" | "flow">("quick");
   const [timeZone, setTimeZone] = useState("UTC");
+
+  // Phase E: Alerts & Account Health settings
+  const [alertAccountId, setAlertAccountId] = useState("");
+  const [alertEnabled, setAlertEnabled] = useState(false);
+  const [alertEmailEnabled, setAlertEmailEnabled] = useState(false);
+  const [alertEmail, setAlertEmail] = useState("");
+  const [alertWebhookUrl, setAlertWebhookUrl] = useState("");
+  const [alertLoading, setAlertLoading] = useState(false);
+  const [alertSaving, setAlertSaving] = useState(false);
+  const [alertLastTokenAt, setAlertLastTokenAt] = useState<string | null>(null);
+  const [alertLastFailureAt, setAlertLastFailureAt] = useState<string | null>(null);
 
   const cleanOperatorUrl = operatorAppUrl
     ? operatorAppUrl.replace(/\/$/, "")
@@ -186,6 +200,7 @@ export default function SetupView({
       } else if (
         tabParam === "ai" ||
         tabParam === "smtp" ||
+        tabParam === "alerts" ||
         tabParam === "instagram" ||
         tabParam === "api" ||
         tabParam === "logs" ||
@@ -230,6 +245,85 @@ export default function SetupView({
       })
       .catch(() => undefined);
   }, [cleanOperatorUrl, loadAll]);
+
+  useEffect(() => {
+    if (!alertAccountId && accounts.length > 0) {
+      setAlertAccountId(accounts[0].id);
+    }
+  }, [accounts, alertAccountId]);
+
+  useEffect(() => {
+    if (activeTab !== "alerts" || !alertAccountId) return;
+    let cancelled = false;
+    setAlertLoading(true);
+    fetch(`/api/canned-replies?accountId=${encodeURIComponent(alertAccountId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.healthAlerts) return;
+        const h = data.healthAlerts;
+        setAlertEnabled(Boolean(h.enabled));
+        setAlertEmailEnabled(Boolean(h.emailEnabled));
+        setAlertEmail(typeof h.alertEmail === "string" ? h.alertEmail : "");
+        setAlertWebhookUrl(typeof h.webhookUrl === "string" ? h.webhookUrl : "");
+        setAlertLastTokenAt(
+          typeof h.lastTokenAlertAt === "string" ? h.lastTokenAlertAt : null
+        );
+        setAlertLastFailureAt(
+          typeof h.lastFailureAlertAt === "string" ? h.lastFailureAlertAt : null
+        );
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setAlertLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, alertAccountId]);
+
+  const handleSaveHealthAlerts = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!alertAccountId || alertSaving) return;
+    setAlertSaving(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/canned-replies", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accountId: alertAccountId,
+          healthAlerts: {
+            enabled: alertEnabled,
+            emailEnabled: alertEmailEnabled,
+            alertEmail: alertEmail.trim(),
+            webhookUrl: alertWebhookUrl.trim(),
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMessage({
+          type: "err",
+          text:
+            typeof data?.error === "string"
+              ? data.error
+              : "Failed to save alert settings.",
+        });
+        return;
+      }
+      setMessage({
+        type: "ok",
+        text: "Saved Alerts & Account Health settings.",
+      });
+    } catch {
+      setMessage({
+        type: "err",
+        text: "Network error while saving alert settings.",
+      });
+    } finally {
+      setAlertSaving(false);
+    }
+  };
 
   const clearFbSelectParam = useCallback(() => {
     try {
@@ -456,6 +550,11 @@ export default function SetupView({
         return {
           icon: Mail,
           subtitle: "BYOK SMTP",
+        };
+      case "alerts":
+        return {
+          icon: Bell,
+          subtitle: `${accounts.length} monitored`,
         };
       case "tags":
         return {
@@ -923,13 +1022,36 @@ export default function SetupView({
                                   </span>
                                 )}
                               </div>
-                              <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-                                {acc.isActive ? "Active" : "Disabled"} ·{" "}
-                                {isFb
-                                  ? "Page token active"
-                                  : `Token expires in ${daysLeft}d`}{" "}
-                                · {acc._count?.rules ?? 0} automations
-                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--lg-text-muted)]">
+                                <span>{acc.isActive ? "Active" : "Disabled"}</span>
+                                <span
+                                  className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
+                                  style={
+                                    isFb
+                                      ? {
+                                          backgroundColor: "#EFF6FF",
+                                          color: "#1D4ED8",
+                                        }
+                                      : daysLeft < 5
+                                        ? {
+                                            backgroundColor: "var(--lg-negative-bg)",
+                                            color: "var(--lg-negative-text)",
+                                          }
+                                        : daysLeft < 15
+                                          ? {
+                                              backgroundColor: "#FEF3C7",
+                                              color: "#92400E",
+                                            }
+                                          : {
+                                              backgroundColor: "var(--lg-positive-bg)",
+                                              color: "var(--lg-positive-text)",
+                                            }
+                                  }
+                                >
+                                  {isFb ? "Page token active" : `Token: ${daysLeft}d left`}
+                                </span>
+                                <span>{acc._count?.rules ?? 0} automations</span>
+                              </div>
                             </div>
                           </div>
 
@@ -1213,28 +1335,19 @@ export default function SetupView({
                       Outbound Webhooks
                     </h2>
                     <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[var(--lg-text-muted)]">
-                      Send real-time{" "}
-                      <code className="rounded bg-[var(--lg-surface-2)] px-1 py-0.5 font-mono text-[11px] text-[var(--lg-text-primary)]">
-                        POST
-                      </code>{" "}
-                      JSON events (
-                      <code className="rounded bg-[var(--lg-surface-2)] px-1 py-0.5 font-mono text-[11px] text-[var(--lg-text-primary)]">
-                        rule.triggered
-                      </code>
-                      ,{" "}
-                      <code className="rounded bg-[var(--lg-surface-2)] px-1 py-0.5 font-mono text-[11px] text-[var(--lg-text-primary)]">
-                        flow.webhook
-                      </code>
-                      ) to Zapier, Make, n8n, or your CRM.
+                      Automatically forward leads and DM events to Zapier, Make,
+                      n8n, Google Sheets, or your CRM.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href="/dashboard/automations"
-                      className="lg-jelly-btn inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
-                    >
-                      Manage Automations
-                    </Link>
+                    {outboundWebhookRules.length > 0 && (
+                      <Link
+                        href="/dashboard/automations"
+                        className="lg-jelly-btn inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85"
+                      >
+                        Manage Automations
+                      </Link>
+                    )}
                     <Link
                       href="/dashboard/studio"
                       className="lg-prominent inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs font-semibold"
@@ -1250,9 +1363,8 @@ export default function SetupView({
                       No outbound webhooks configured yet
                     </p>
                     <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--lg-text-muted)]">
-                      Attach an Outbound Webhook URL inside any automation or
-                      Flow step to forward leads and trigger payloads to your
-                      external tools in real time.
+                      Add a webhook URL or CRM sync inside any automation to
+                      send leads and events to your external tools in real time.
                     </p>
                   </div>
                 ) : (
@@ -1301,17 +1413,27 @@ export default function SetupView({
                 )}
               </section>
 
-              <SettingsCard>
-                <SettingsRow
-                  label="Webhook Signature Verification"
-                  control={
-                    <div className="flex min-h-[44px] min-w-0 max-w-full items-center overflow-x-auto rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--lg-text-primary)]">
-                      X-AutoDM-Signature: HMAC-SHA256(rawBody, secret)
-                    </div>
-                  }
-                  help="Requests signed with a webhook secret include an X-AutoDM-Signature header containing the hex-encoded HMAC-SHA256(rawBody, secret) digest so your endpoint can verify authenticity."
-                />
-              </SettingsCard>
+              {outboundWebhookRules.length > 0 && (
+                <details className="lg-squircle-inner lg-surface-card group overflow-hidden">
+                  <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between px-5 py-3 text-xs font-semibold text-[var(--lg-text-secondary)] transition hover:text-[var(--lg-text-primary)] sm:px-6 [&::-webkit-details-marker]:hidden">
+                    <span>Developer: Signature Verification</span>
+                    <span className="font-mono text-[11px] text-[var(--lg-text-muted)] transition-transform group-open:rotate-180">
+                      ▾
+                    </span>
+                  </summary>
+                  <div className="border-t border-[var(--lg-glass-border)]">
+                    <SettingsRow
+                      label="Webhook Signature Verification"
+                      control={
+                        <div className="flex min-h-[44px] min-w-0 max-w-full items-center overflow-x-auto rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--lg-text-primary)]">
+                          X-AutoDM-Signature: HMAC-SHA256(rawBody, secret)
+                        </div>
+                      }
+                      help="Requests signed with a webhook secret include an X-AutoDM-Signature header containing the hex-encoded HMAC-SHA256(rawBody, secret) digest so your endpoint can verify authenticity."
+                    />
+                  </div>
+                </details>
+              )}
 
               {cleanOperatorUrl &&
                 oauthCallbackUrl &&
@@ -1394,6 +1516,197 @@ export default function SetupView({
 
           {/* BYOK EMAIL (SMTP) */}
           {activeTab === "smtp" && <SmtpSettingsPanel accounts={accounts} />}
+
+          {/* ALERTS & ACCOUNT HEALTH */}
+          {activeTab === "alerts" && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
+                  >
+                    <Bell className="h-4 w-4" />
+                  </span>
+                  <h2 className="text-xl font-bold">Alerts &amp; Account Health</h2>
+                </div>
+                {accounts.length > 1 && (
+                  <JellySelect
+                    ariaLabel="Select account for health alerts"
+                    value={alertAccountId}
+                    onChange={setAlertAccountId}
+                    className="min-w-[190px]"
+                    options={accounts.map((acc) => ({
+                      value: acc.id,
+                      label: `@${acc.username} (${acc.platform === "FACEBOOK" ? "FB" : "IG"})`,
+                    }))}
+                  />
+                )}
+              </div>
+
+              {/* Token Expiry Countdown per Connected Account */}
+              <div className="lg-squircle-inner lg-surface-card overflow-hidden">
+                <div className="flex items-center justify-between border-b border-[var(--lg-glass-border)] px-5 py-3.5 sm:px-6">
+                  <h3 className="text-sm font-bold text-[var(--lg-text-primary)]">
+                    Connected Account Token Health
+                  </h3>
+                  <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--lg-text-muted)]">
+                    {accounts.length} account{accounts.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+                {accounts.length === 0 ? (
+                  <p className="px-5 py-6 text-center text-xs text-[var(--lg-text-muted)]">
+                    Connect an Instagram account or Facebook Page to monitor token health.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-[var(--lg-glass-border)]">
+                    {accounts.map((acc) => {
+                      const isFb = acc.platform === "FACEBOOK";
+                      const daysLeft = Math.max(
+                        0,
+                        Math.ceil(
+                          (new Date(acc.tokenExpiresAt).getTime() - Date.now()) /
+                            86400000
+                        )
+                      );
+                      const isDemo = acc.igUserId.startsWith("demo_");
+                      return (
+                        <li
+                          key={acc.id}
+                          className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-6"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-[var(--lg-text-primary)]">
+                              @{acc.username}
+                              {isDemo ? " (Demo)" : ""}
+                            </p>
+                            <p className="text-xs text-[var(--lg-text-muted)]">
+                              {isFb ? "Facebook Page" : "Instagram"} ·{" "}
+                              {acc.isActive ? "Active" : "Paused"}
+                            </p>
+                          </div>
+                          <span
+                            className="shrink-0 rounded-full px-3 py-1 font-mono text-[11px] font-bold"
+                            style={
+                              isFb
+                                ? { backgroundColor: "#EFF6FF", color: "#1D4ED8" }
+                                : daysLeft < 5
+                                  ? {
+                                      backgroundColor: "var(--lg-negative-bg)",
+                                      color: "var(--lg-negative-text)",
+                                    }
+                                  : daysLeft < 15
+                                    ? {
+                                        backgroundColor: "#FEF3C7",
+                                        color: "#92400E",
+                                      }
+                                    : {
+                                        backgroundColor: "var(--lg-positive-bg)",
+                                        color: "var(--lg-positive-text)",
+                                      }
+                            }
+                          >
+                            {isFb
+                              ? "Page token active"
+                              : daysLeft === 0
+                                ? "Expires today"
+                                : `${daysLeft}d remaining`}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+
+              {/* Alert Configuration Form */}
+              <form onSubmit={handleSaveHealthAlerts} className="space-y-4">
+                <SettingsCard>
+                  <SettingsRow
+                    label="Health Alerts"
+                    control={
+                      <ToggleSwitch
+                        checked={alertEnabled}
+                        label={alertEnabled ? "Enabled" : "Disabled"}
+                        onChange={setAlertEnabled}
+                      />
+                    }
+                    help="Automatically alert your team when an Instagram token has under 5 days left or last-hour DM failures exceed 20% (5+ attempts)."
+                  />
+
+                  <SettingsRow
+                    label="Email Alerts (BYOK SMTP)"
+                    control={
+                      <div className="space-y-2.5">
+                        <ToggleSwitch
+                          checked={alertEmailEnabled}
+                          label={alertEmailEnabled ? "Send email alerts" : "Email off"}
+                          onChange={setAlertEmailEnabled}
+                        />
+                        <input
+                          type="email"
+                          maxLength={254}
+                          value={alertEmail}
+                          onChange={(e) => setAlertEmail(e.target.value)}
+                          placeholder="ops@youragency.com"
+                          aria-label="Alert email address"
+                          className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-fill)] focus:outline-none"
+                        />
+                      </div>
+                    }
+                    help="Uses the account's BYOK SMTP credentials configured under Settings → Email (SMTP). Max 1 alert per event type every 24h."
+                  />
+
+                  <SettingsRow
+                    label="Slack / Discord Webhook URL"
+                    control={
+                      <input
+                        type="url"
+                        maxLength={500}
+                        value={alertWebhookUrl}
+                        onChange={(e) => setAlertWebhookUrl(e.target.value)}
+                        placeholder="https://hooks.slack.com/services/..."
+                        aria-label="Alert webhook URL"
+                        className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 font-mono text-xs text-[var(--lg-text-primary)] placeholder:text-[var(--lg-text-muted)] focus:border-[var(--lg-accent-fill)] focus:outline-none"
+                      />
+                    }
+                    help="HTTPS only. Sends a safe JSON payload with event, text, and content fields compatible with Slack, Discord, and custom endpoints."
+                  />
+                </SettingsCard>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5 text-[11px] text-[var(--lg-text-muted)]">
+                    {alertLastTokenAt && (
+                      <p>
+                        Last token alert:{" "}
+                        <span className="font-mono">
+                          {new Date(alertLastTokenAt).toLocaleString()}
+                        </span>
+                      </p>
+                    )}
+                    {alertLastFailureAt && (
+                      <p>
+                        Last failure alert:{" "}
+                        <span className="font-mono">
+                          {new Date(alertLastFailureAt).toLocaleString()}
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={alertSaving || alertLoading || !alertAccountId}
+                    className="lg-prominent inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-5 text-xs font-semibold disabled:opacity-50"
+                  >
+                    {alertSaving && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    )}
+                    Save Alert Settings
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
 
           {/* INSTALLED TEMPLATES */}
           {activeTab === "templates" && (

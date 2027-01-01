@@ -27,7 +27,9 @@ export interface MediaItem {
 
 export type TriggerType =
   | "COMMENT"
+  | "LIVE_COMMENT"
   | "DM"
+  | "CLICK_TO_DM_AD"
   | "STORY_REPLY"
   | "STORY_MENTION"
   | "WELCOME"
@@ -156,6 +158,11 @@ export interface AnalyticsResponse {
   rules: RuleFunnelStat[];
   dailyClicks: DailyClickPoint[];
   totals: AnalyticsTotals;
+  conversions?: {
+    bookedCalls: number;
+    orders: number;
+    revenueUsd: number;
+  };
 }
 
 export interface ContactItem {

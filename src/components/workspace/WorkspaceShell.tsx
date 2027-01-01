@@ -107,8 +107,11 @@ export default function WorkspaceShell({
   const isSettingsRoute = pathname.startsWith("/dashboard/setup");
   const showAutomationSubnav =
     pathname.startsWith("/dashboard/automations") ||
+    pathname.startsWith("/dashboard/ai-copilot") ||
     pathname.startsWith("/dashboard/basic") ||
-    pathname.startsWith("/dashboard/sequences");
+    pathname.startsWith("/dashboard/sequences") ||
+    pathname.startsWith("/dashboard/growth") ||
+    pathname.startsWith("/dashboard/broadcasts");
 
   useEffect(() => {
     if (isStudioRoute) {
@@ -150,7 +153,12 @@ export default function WorkspaceShell({
   const quotaPct = Math.min(100, Math.round((quotaUsed / quotaMax) * 100));
 
   return (
-    <div data-theme="light" className="lg-page lg-ambient min-h-[100dvh] md:flex">
+    <div
+      data-theme="light"
+      className={`lg-page lg-ambient min-h-[100dvh] md:flex ${
+        isInboxRoute ? "md:h-[100dvh] md:overflow-hidden" : ""
+      }`}
+    >
       <LiquidGlassFilter />
 
       {/* Floating Liquid Glass capsule sidebar (tablet & desktop) */}
@@ -331,7 +339,7 @@ export default function WorkspaceShell({
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-0">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-0">
         <header className="sticky top-1.5 z-20 px-2.5 pt-[max(0.375rem,env(safe-area-inset-top))] md:hidden">
           <div className="lg-clear-glass mx-auto flex h-[54px] max-w-[460px] items-center justify-between rounded-full pl-2.5 pr-2">
             <Link
@@ -359,13 +367,15 @@ export default function WorkspaceShell({
           </div>
         </header>
 
-        <div className="flex min-w-0 flex-1 flex-col lg:flex-row">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
           {showAutomationSubnav && <AutomationSidebar />}
           <main
             className={
-              isStudioRoute || isInboxRoute || isSettingsRoute
-                ? "flex w-full min-w-0 flex-1 flex-col"
-                : "w-full min-w-0 flex-1 px-4 py-5 sm:px-5 md:px-6 md:py-6 lg:px-7"
+              isInboxRoute
+                ? "flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden"
+                : isStudioRoute || isSettingsRoute
+                  ? "flex w-full min-w-0 flex-1 flex-col"
+                  : "w-full min-w-0 flex-1 px-4 py-5 sm:px-5 md:px-6 md:py-6 lg:px-7"
             }
           >
             {children}

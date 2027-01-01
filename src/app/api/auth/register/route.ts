@@ -2,10 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import {
+  SESSION_COOKIE_NAME,
   createSessionToken,
   hashPasswordAsync,
-  setSessionCookie,
+  secureSessionCookieOptions,
 } from "@/lib/auth";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/rateLimit";
 
 const registerSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(80),
@@ -16,29 +22,31 @@ const registerSchema = z.object({
     .max(128),
 });
 
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  let record = rateLimitMap.get(ip);
-  if (!record || record.resetAt <= now) {
-    record = { count: 0, resetAt: now + 15 * 60 * 1000 };
-    rateLimitMap.set(ip, record);
-  }
-  record.count += 1;
-  return record.count <= 10;
-}
+const REGISTER_RATE_LIMIT = 5;
+const REGISTER_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: NextRequest) {
   try {
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "unknown";
-    if (!checkRateLimit(ip)) {
-      return NextResponse.json({ error: "Too many attempts. Please wait and try again." }, { status: 429 });
+    const ip = getClientIp(request);
+    const limit = checkRateLimit(
+      `register:${ip}`,
+      REGISTER_RATE_LIMIT,
+      REGISTER_WINDOW_MS
+    );
+    if (!limit.allowed) {
+      return rateLimitResponse(limit.retryAfterSec);
     }
 
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid registration details" },
+        { status: 400 }
+      );
+    }
+
     const parsed = registerSchema.safeParse(body);
     if (!parsed.success) {
       const firstError =
@@ -73,9 +81,14 @@ export async function POST(request: NextRequest) {
       email: user.email,
       name: user.name,
     });
-    await setSessionCookie(token);
 
-    return NextResponse.json({ user }, { status: 201 });
+    const response = NextResponse.json({ user }, { status: 201 });
+    response.cookies.set(
+      SESSION_COOKIE_NAME,
+      token,
+      secureSessionCookieOptions()
+    );
+    return response;
   } catch (err) {
     console.error("Register error:", err);
     return NextResponse.json(

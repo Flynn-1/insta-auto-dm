@@ -216,14 +216,19 @@ const DEMO_FB_MEDIA = [
 
 function createSeedClickEvents(now: number): DemoClickEvent[] {
   const dayMs = 24 * 60 * 60 * 1000;
-  const distribution: Array<{ daysAgo: number; rule1: number; rule2: number }> = [
-    { daysAgo: 6, rule1: 3, rule2: 1 },
-    { daysAgo: 5, rule1: 4, rule2: 2 },
-    { daysAgo: 4, rule1: 2, rule2: 1 },
-    { daysAgo: 3, rule1: 6, rule2: 2 },
-    { daysAgo: 2, rule1: 5, rule2: 1 },
-    { daysAgo: 1, rule1: 4, rule2: 2 },
-    { daysAgo: 0, rule1: 5, rule2: 2 },
+  const distribution: Array<{
+    daysAgo: number;
+    rule1: number;
+    rule2: number;
+    fb1: number;
+  }> = [
+    { daysAgo: 6, rule1: 3, rule2: 1, fb1: 1 },
+    { daysAgo: 5, rule1: 4, rule2: 2, fb1: 2 },
+    { daysAgo: 4, rule1: 2, rule2: 1, fb1: 0 },
+    { daysAgo: 3, rule1: 6, rule2: 2, fb1: 2 },
+    { daysAgo: 2, rule1: 5, rule2: 1, fb1: 1 },
+    { daysAgo: 1, rule1: 4, rule2: 2, fb1: 2 },
+    { daysAgo: 0, rule1: 5, rule2: 2, fb1: 1 },
   ];
   const events: DemoClickEvent[] = [];
   for (const row of distribution) {
@@ -238,6 +243,12 @@ function createSeedClickEvents(now: number): DemoClickEvent[] {
       events.push({
         ruleId: "demo_rule_2",
         createdAt: new Date(base - (i + 1) * 1000 * 90).toISOString(),
+      });
+    }
+    for (let i = 0; i < row.fb1; i += 1) {
+      events.push({
+        ruleId: "demo_rule_fb_1",
+        createdAt: new Date(base - (i + 1) * 1000 * 120).toISOString(),
       });
     }
   }
@@ -1055,7 +1066,9 @@ export function demoGetAnalytics(accountId?: string | null): AnalyticsResponse {
         ? 28 + sentFromJobs
         : rule.id === "demo_rule_2"
           ? 15 + sentFromJobs
-          : sentFromJobs;
+          : rule.id === "demo_rule_fb_1"
+            ? 12 + sentFromJobs
+            : sentFromJobs;
     const followPrompted =
       rule.id === "demo_rule_1" ? 10 + followFromJobs : followFromJobs;
     const failed = rule.id === "demo_rule_1" ? 2 + failedFromJobs : failedFromJobs;

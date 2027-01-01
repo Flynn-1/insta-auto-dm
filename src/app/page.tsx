@@ -1,5 +1,17 @@
 import Link from "next/link";
-import { ArrowRight, Check, X } from "lucide-react";
+import {
+  ArrowRight,
+  Bot,
+  Check,
+  Flame,
+  Globe,
+  Mail,
+  Megaphone,
+  ShieldCheck,
+  Webhook,
+  Workflow,
+  X,
+} from "lucide-react";
 import LandingHeroDemo from "@/components/landing/LandingHeroDemo";
 import MarketingShell from "@/components/marketing/MarketingShell";
 import KineticCtaButton from "@/components/marketing/KineticCtaButton";
@@ -101,17 +113,92 @@ const ONBOARDING_STEPS = [
   },
 ];
 
+const PLATFORM_CAPABILITIES = [
+  {
+    icon: Bot,
+    badge: "Exclusive",
+    badgeBg: "#fff100",
+    title: "AI Co-Pilot & Creator Voice DNA",
+    description:
+      "Connect your own OpenAI, Gemini, Claude, Groq, or OpenRouter key. Extract your Voice DNA from real past replies, add adaptive human typing delays (30–45s active / 1–2m opener), casual texting style, and prompt-injection defense without interrupting your keyword flows.",
+    href: "/login",
+  },
+  {
+    icon: Flame,
+    badge: "Exclusive",
+    badgeBg: "#79ff72",
+    title: "Silent Buying-Intent Radar",
+    description:
+      "Every AI-handled DM, Story reply, and Live comment is silently scored as HOT, WARM, CURIOUS, or SUPPORT. Auto-tag ready buyers, pause the bot for Live Chat takeover, or ping Slack/Discord instantly.",
+    href: "/login",
+  },
+  {
+    icon: Workflow,
+    badge: "Visual Canvas",
+    badgeBg: "#fa0cf7",
+    title: "Hybrid Quick + Flow Builder",
+    description:
+      "Launch fast in 60-second Quick mode or unlock the visual Flow Builder with cross-flow right-click Copy/Paste, multi-mode AI steps (1-turn, Q&A, Sales, Lead Qualify), and A–F split testing with up to 6 variants.",
+    href: "/templates",
+  },
+  {
+    icon: Mail,
+    badge: "Zero Fake Leads",
+    badgeBg: "#96dae2",
+    title: "Verified Leads & BYOK Email",
+    description:
+      "Collect Email, Name, Phone, or Custom Fields right inside DMs with real-time MX record and disposable domain verification that prompts followers to fix fake emails in chat. Deliver via 4 branded SMTP templates or save your own reusable templates.",
+    href: "/login",
+  },
+  {
+    icon: Globe,
+    badge: "Omnichannel",
+    badgeBg: "#98e891",
+    title: "IG + Facebook, Live & Backfill",
+    description:
+      "Automate Reels, Posts, Stories, Story Mentions, Click-to-DM Ads, and Instagram Live comments across both Instagram and Facebook Pages, plus retroactive comment backfill on older viral posts.",
+    href: "/features/story-and-live-triggers",
+  },
+  {
+    icon: Megaphone,
+    badge: "Growth",
+    badgeBg: "#e1e090",
+    title: "DM Broadcasts & QR Tools",
+    description:
+      "Generate branded ig.me referral links and downloadable SVG/PNG QR codes for flyers, packaging, or live slides. Launch paced, Meta 24h-compliant DM broadcasts filtered by tags and lead status.",
+    href: "/login",
+  },
+  {
+    icon: Webhook,
+    badge: "Sync",
+    badgeBg: "#d2b6de",
+    title: "Google Sheets, Klaviyo & Webhooks",
+    description:
+      "Push captured leads directly to Google Sheets (Apps Script/Zapier/Make), Klaviyo Profile Import (create or update by email/phone), or signed outbound webhooks with 1-click connection testing.",
+    href: "/login",
+  },
+  {
+    icon: ShieldCheck,
+    badge: "Hardened",
+    badgeBg: "#f5f5f5",
+    title: "Health Alerts & Enterprise Security",
+    description:
+      "Get proactive token-expiry and failure alerts via Slack, Discord, or SMTP. Protected with AES-256-GCM encrypted credentials, rate-limited auth, SSRF-safe outbound requests, and strict multi-tenant isolation.",
+    href: "/security",
+  },
+];
+
 const PRICING_TIERS = [
   {
     name: "Free",
     price: "$0",
     cadence: "forever",
-    note: "Everything you need to launch your first automated Instagram DMs.",
+    note: "Everything you need to launch your first automated Instagram & Facebook DMs.",
     features: [
-      "1 Instagram Creator or Business account",
-      "Comment-to-DM & Story reply triggers",
-      "Typo-safe keyword matching",
-      "29 plug-and-play templates",
+      "1 Instagram or Facebook Page account",
+      "Comment, Story, Live & Click-to-DM triggers",
+      "Hybrid Quick + Visual Flow Builder",
+      "29 plug-and-play templates & QR growth links",
     ],
     cta: "Start Free",
     featured: false,
@@ -120,12 +207,12 @@ const PRICING_TIERS = [
     name: "Pro",
     price: "$9",
     cadence: "/ month",
-    note: "Unlimited contacts — zero surprise price hikes when a Reel goes viral.",
+    note: "Unlimited contacts, zero surprise price hikes when a Reel goes viral.",
     features: [
-      "Up to 3 Instagram accounts",
-      "Follow to DM (ask to follow first)",
-      "Product carousels & click tracking",
-      "Automatic 23h follow-up reminders",
+      "Up to 3 Instagram & Facebook accounts",
+      "AI Co-Pilot, Voice DNA & Buying-Intent Radar",
+      "MX-verified leads, BYOK SMTP & A–F split tests",
+      "DM Broadcasts, Google Sheets & Klaviyo sync",
     ],
     cta: "Get Pro",
     featured: true,
@@ -136,10 +223,10 @@ const PRICING_TIERS = [
     cadence: "/ month",
     note: "Built for marketers, brands, and agencies managing client rosters.",
     features: [
-      "Up to 15 Instagram client accounts",
-      "Client folders & shared playbooks",
-      "Lead capture & 1-click CSV export",
-      "Priority onboarding support",
+      "Up to 15 Instagram & Facebook client accounts",
+      "Retroactive comment backfill & client folders",
+      "Token expiry & failure health alerts (Slack/Email)",
+      "Signed webhooks, CSV export & priority support",
     ],
     cta: "Get Agency",
     featured: false,
@@ -166,6 +253,14 @@ const FAQS: FaqEntry[] = [
   {
     q: "Do I need to know how to code to set up automations?",
     a: "Zero coding needed! Pick one of our 29 ready-to-launch templates, swap in your keyword and link, preview it live on screen, and hit Publish in under 60 seconds.",
+  },
+  {
+    q: "How does AI Co-Pilot work, and will it interrupt my keyword automations?",
+    a: "Never! Your ad rules, keyword automations, and active flows always run first. AI Co-Pilot only handles unmatched DMs, Story replies, Story mentions, and Live/post comments using your own encrypted API key (OpenAI, Gemini, Claude, Groq, or OpenRouter). It matches your Voice DNA, adds adaptive human typing delays (30–45s in active chats, 1–2 min on cold openers), never discloses it's an AI, and blocks prompt injection automatically.",
+  },
+  {
+    q: "Which channels, email tools, and CRMs does AutoDM connect with?",
+    a: "AutoDM supports both Instagram Creator/Business accounts and Facebook Pages, real-time MX-verified lead capture (Email, Name, Phone, or Custom Fields), BYOK SMTP email delivery with reusable HTML templates, Google Sheets webhooks, Klaviyo Profile Sync, and signed outbound webhooks for Zapier, Make, and n8n.",
   },
 ];
 
@@ -197,7 +292,7 @@ export default function LandingPage() {
         <div className="mc-fluid">
           <div className="mx-auto max-w-[1040px] text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 font-mono text-[10px] uppercase tracking-[0.04em] text-[#fff100] sm:px-4 sm:py-1.5 sm:text-xs">
-              Official Meta Partner API · Instagram Automation
+              Official Meta Partner API · Instagram &amp; Facebook Automation
             </span>
 
             <h1 className="heading-balance mt-5 font-display text-[clamp(2.35rem,6.8vw,5.8rem)] font-bold leading-[0.97] tracking-[-0.04em] text-white sm:mt-6">
@@ -207,7 +302,7 @@ export default function LandingPage() {
             </h1>
 
             <p className="mx-auto mt-6 max-w-[58ch] text-base leading-relaxed text-white/80 sm:text-lg md:text-xl">
-              Turn every Instagram comment, Story reply, and new follow into instant conversations that grow your audience and sell while you sleep.
+              Turn every Instagram &amp; Facebook comment, Story reply, Live stream, and DM into instant conversations, verified leads, and sales powered by AI Co-Pilot in your own voice.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-3.5">
@@ -411,6 +506,66 @@ export default function LandingPage() {
               label="See Plans"
               variant="secondary"
             />
+          </div>
+        </div>
+      </section>
+
+      {/* 6b. Everything Inside AutoDM Studio (All Shipped Features) */}
+      <section
+        id="features-overview"
+        aria-labelledby="features-overview-heading"
+        className="cv-auto mc-obsidian-section py-20 md:py-24"
+      >
+        <div className="mc-fluid">
+          <div className="mx-auto max-w-3xl text-center">
+            <span className="inline-flex rounded-full border border-white/15 bg-white/10 px-3.5 py-1 font-mono text-xs font-bold uppercase tracking-wider text-[#fff100]">
+              Everything Inside AutoDM Studio
+            </span>
+            <h2
+              id="features-overview-heading"
+              className="heading-balance mt-4 font-display text-[clamp(2rem,4vw,3.3rem)] font-bold leading-[1.04] tracking-[-0.035em] text-white"
+            >
+              Built to beat every DM tool on the market.
+            </h2>
+            <p className="mx-auto mt-3 max-w-[60ch] text-sm leading-relaxed text-white/75 sm:text-base">
+              Bring your own AI and SMTP keys for zero markup, capture verified leads without fakes, and sync everything straight to your stack.
+            </p>
+          </div>
+
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {PLATFORM_CAPABILITIES.map((cap) => {
+              const Icon = cap.icon;
+              return (
+                <Link
+                  key={cap.title}
+                  href={cap.href}
+                  className="group flex flex-col justify-between rounded-[26px] border border-white/12 bg-white/[0.04] p-6 text-white transition hover:border-white/30 hover:bg-white/[0.07]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-2xl text-[#0f0f0f]"
+                        style={{ backgroundColor: cap.badgeBg }}
+                      >
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white/90">
+                        {cap.badge}
+                      </span>
+                    </div>
+                    <h3 className="mt-5 font-display text-lg font-bold leading-snug text-white">
+                      {cap.title}
+                    </h3>
+                    <p className="mt-2.5 text-xs leading-relaxed text-white/75 sm:text-[13px]">
+                      {cap.description}
+                    </p>
+                  </div>
+                  <span className="mt-5 inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase text-[#fff100] opacity-85 transition group-hover:translate-x-0.5 group-hover:opacity-100">
+                    Learn more <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>

@@ -10,11 +10,14 @@ import {
   Copy,
   Edit3,
   Folder,
+  History,
   LayoutGrid,
   List,
+  Loader2,
   Plus,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import JellySelect from "@/components/ui/JellySelect";
 import JellyTabs from "@/components/ui/JellyTabs";
@@ -43,6 +46,18 @@ export default function AutomationsView() {
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [backfillRule, setBackfillRule] = useState<AutomationRuleItem | null>(
+    null
+  );
+  const [backfillLoading, setBackfillLoading] = useState(false);
+  const [backfillSubmitting, setBackfillSubmitting] = useState(false);
+  const [backfillError, setBackfillError] = useState<string | null>(null);
+  const [backfillPreview, setBackfillPreview] = useState<{
+    totalScanned: number;
+    eligibleCount: number;
+    skippedCount: number;
+    demo?: boolean;
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const loadRules = useCallback(async (bust = false) => {
@@ -62,6 +77,91 @@ export default function AutomationsView() {
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast((c) => (c === msg ? null : c)), 2500);
+  };
+
+  const closeBackfillModal = useCallback(() => {
+    setBackfillRule(null);
+    setBackfillLoading(false);
+    setBackfillSubmitting(false);
+    setBackfillError(null);
+    setBackfillPreview(null);
+  }, []);
+
+  useEffect(() => {
+    if (!backfillRule) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !backfillSubmitting) {
+        closeBackfillModal();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [backfillRule, backfillSubmitting, closeBackfillModal]);
+
+  const openBackfillModal = async (rule: AutomationRuleItem) => {
+    setBackfillRule(rule);
+    setBackfillLoading(true);
+    setBackfillError(null);
+    setBackfillPreview(null);
+    try {
+      const res = await fetch(
+        `/api/rules/${encodeURIComponent(rule.id)}/backfill`,
+        { method: "GET" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBackfillError(
+          typeof data.error === "string"
+            ? data.error
+            : "Could not scan past comments."
+        );
+        return;
+      }
+      setBackfillPreview({
+        totalScanned: Number(data.totalScanned || 0),
+        eligibleCount: Number(data.eligibleCount || 0),
+        skippedCount: Number(data.skippedCount || 0),
+        demo: Boolean(data.demo),
+      });
+    } catch {
+      setBackfillError("Network error while scanning past comments.");
+    } finally {
+      setBackfillLoading(false);
+    }
+  };
+
+  const confirmBackfill = async () => {
+    if (!backfillRule) return;
+    setBackfillSubmitting(true);
+    setBackfillError(null);
+    try {
+      const res = await fetch(
+        `/api/rules/${encodeURIComponent(backfillRule.id)}/backfill`,
+        { method: "POST" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBackfillError(
+          typeof data.error === "string"
+            ? data.error
+            : "Could not queue backfill DMs."
+        );
+        return;
+      }
+      const queued = Number(data.queuedCount || 0);
+      const pacing = Number(data.pacingPerMinute || 10);
+      showToast(
+        queued > 0
+          ? `Queued ${queued} backfill DM${queued === 1 ? "" : "s"} (${pacing}/min safe pacing).`
+          : "No new eligible comments to queue."
+      );
+      closeBackfillModal();
+      await loadRules(true);
+    } catch {
+      setBackfillError("Network error while queueing backfill DMs.");
+    } finally {
+      setBackfillSubmitting(false);
+    }
   };
 
   const handleToggle = async (r: AutomationRuleItem) => {
@@ -357,6 +457,17 @@ export default function AutomationsView() {
                     {r.triggerCount} runs · {ctr}% CTR
                   </span>
                     <div className="flex items-center gap-1">
+                      {r.triggerType === "COMMENT" && (
+                        <button
+                          type="button"
+                          onClick={() => openBackfillModal(r)}
+                          aria-label={`Backfill past comments for ${r.name}`}
+                          title="Backfill past comments"
+                          className="p-1.5 text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
+                        >
+                          <History className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
                       <Link
                         href={`/dashboard/studio?edit=${encodeURIComponent(r.id)}`}
                         aria-label={`Edit ${r.name}`}
@@ -464,6 +575,18 @@ export default function AutomationsView() {
                     </span>
 
                     <div className="col-span-5 flex items-center justify-end gap-1 sm:col-span-2">
+                      {r.triggerType === "COMMENT" && (
+                        <button
+                          type="button"
+                          onClick={() => openBackfillModal(r)}
+                          aria-label={`Backfill past comments for ${r.name}`}
+                          title="Backfill past comments"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg px-2 font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+                        >
+                          <History className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span className="hidden lg:inline">Backfill</span>
+                        </button>
+                      )}
                       <Link
                         href={`/dashboard/studio?edit=${encodeURIComponent(r.id)}`}
                         aria-label={`Edit ${r.name}`}
@@ -580,6 +703,120 @@ export default function AutomationsView() {
           open={templatesOpen}
           onClose={() => setTemplatesOpen(false)}
         />
+      )}
+
+      {backfillRule && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="backfill-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !backfillSubmitting) {
+              closeBackfillModal();
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-6 text-[var(--lg-text-primary)] shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--lg-text-muted)]">
+                  Comment Backfill
+                </p>
+                <h2
+                  id="backfill-modal-title"
+                  className="mt-1 font-display text-lg font-semibold"
+                >
+                  {backfillRule.name}
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={backfillSubmitting}
+                onClick={closeBackfillModal}
+                aria-label="Close backfill modal"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--lg-text-muted)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] disabled:opacity-50"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-5">
+              {backfillLoading ? (
+                <div className="flex items-center justify-center gap-2.5 rounded-2xl bg-[var(--lg-surface-2)] py-8 text-sm text-[var(--lg-text-muted)]">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Scanning past comments...
+                </div>
+              ) : backfillError ? (
+                <div className="rounded-2xl border border-[var(--lg-negative-text)]/25 bg-[var(--lg-negative-bg)] px-4 py-3 text-xs font-medium text-[var(--lg-negative-text)]">
+                  {backfillError}
+                </div>
+              ) : backfillPreview ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-2.5 text-center">
+                    <div className="rounded-2xl bg-[var(--lg-surface-2)] p-3">
+                      <p className="font-mono text-xl font-bold tabular-nums">
+                        {backfillPreview.totalScanned}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--lg-text-muted)]">
+                        Scanned
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-[var(--lg-positive-bg)] p-3 text-[var(--lg-positive-text)]">
+                      <p className="font-mono text-xl font-bold tabular-nums">
+                        {backfillPreview.eligibleCount}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-medium">
+                        Eligible
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-[var(--lg-surface-2)] p-3">
+                      <p className="font-mono text-xl font-bold tabular-nums text-[var(--lg-text-muted)]">
+                        {backfillPreview.skippedCount}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--lg-text-muted)]">
+                        Skipped
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-xs leading-relaxed text-[var(--lg-text-muted)]">
+                    Matching comments not already queued will be staggered as safe
+                    pending DM jobs (capped at 100 per run) so Hostinger Cron sends
+                    them without spam flags.
+                    {backfillPreview.demo ? " (Demo preview data.)" : ""}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={backfillSubmitting}
+                onClick={closeBackfillModal}
+                className="inline-flex min-h-[42px] items-center rounded-full border border-[var(--lg-glass-border)] px-4 text-xs font-semibold text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={
+                  backfillLoading ||
+                  backfillSubmitting ||
+                  !backfillPreview ||
+                  backfillPreview.eligibleCount <= 0
+                }
+                onClick={confirmBackfill}
+                className="lg-prominent inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-5 font-mono text-xs font-bold uppercase tracking-[0.04em] disabled:opacity-50"
+              >
+                {backfillSubmitting && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                )}
+                {backfillSubmitting ? "Queueing..." : "Queue Backfill DMs"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {toast && (

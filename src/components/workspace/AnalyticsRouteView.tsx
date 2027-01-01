@@ -32,6 +32,7 @@ export default function AnalyticsRouteView() {
         id: a.id,
         username: a.username,
         igUserId: a.igUserId,
+        platform: a.platform,
       }))}
     />
   );

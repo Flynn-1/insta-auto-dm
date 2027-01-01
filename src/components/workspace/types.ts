@@ -28,12 +28,35 @@ export interface IgMedia {
 
 export type TriggerType =
   | "COMMENT"
+  | "LIVE_COMMENT"
   | "DM"
+  | "CLICK_TO_DM_AD"
   | "STORY_REPLY"
   | "STORY_MENTION"
   | "WELCOME"
   | "DEFAULT_FALLBACK";
 export type MatchMode = "CONTAINS" | "EXACT" | "FUZZY" | "ANY";
+
+export type MediaAttachmentType = "NONE" | "AUDIO" | "IMAGE" | "VIDEO";
+
+export interface RuleAdvancedSettings {
+  excludeKeywords: string;
+  autoTags: string[];
+  startsAt: string;
+  endsAt: string;
+  maxDmsPerMinute: number;
+  mediaAttachmentType: MediaAttachmentType;
+  mediaAttachmentUrl: string;
+  builderMode?: "quick" | "flow";
+  flowGraphJson?: string;
+}
+
+export interface PersistentMenuItem {
+  title: string;
+  type: "web_url" | "postback";
+  url?: string;
+  payload?: string;
+}
 
 export interface CarouselCardItem {
   title: string;
@@ -51,6 +74,7 @@ export interface ConversationStarter {
 export interface BasicSettingsItem {
   accountId: string;
   conversationStarters: ConversationStarter[];
+  persistentMenu?: PersistentMenuItem[];
   optOutEnabled: boolean;
   optOutKeywords: string;
   optOutMessage: string;

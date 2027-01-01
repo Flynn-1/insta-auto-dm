@@ -6,6 +6,8 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  BookmarkPlus,
+  Check,
   CheckCircle2,
   Clock,
   Code2,
@@ -14,7 +16,10 @@ import {
   Loader2,
   Mail,
   MessageSquare,
+  Monitor,
+  Palette,
   Save,
+  Smartphone,
   Sparkles,
   Trash2,
   UserPlus,
@@ -23,6 +28,18 @@ import {
 import JellySelect from "@/components/ui/JellySelect";
 import JellyTabs from "@/components/ui/JellyTabs";
 import { fetchCachedJson, peekCachedJson } from "@/lib/clientCache";
+import {
+  buildStarterCustomHtml,
+  EMAIL_TEMPLATE_PRESETS,
+  EMAIL_TEMPLATE_STYLES,
+  escapeHtml,
+  renderEmailTemplateHtml,
+  sanitizeBrandColor,
+  type EmailTemplatePreset,
+  type EmailTemplateStyle,
+  type SavedEmailTemplate,
+} from "@/lib/emailTemplates";
+import { TemplateMiniWireframe } from "./LeadEmailBuilderCard";
 import type { AutomationRuleItem } from "./types";
 
 type WaitField = "email" | "phone" | "name" | "text" | "custom";
@@ -37,6 +54,7 @@ interface WaitForInputConfig {
 
 interface SendEmailConfig {
   emailMode: EmailMode;
+  templateStyle?: EmailTemplateStyle;
   toField: string;
   subject: string;
   body: string;
@@ -73,12 +91,13 @@ type SequenceStep =
   | { uid: string; stepType: string; config: Record<string, unknown> };
 
 const BRAND_COLOR_PRESETS = [
-  "#0f0f0f",
-  "#1D4ED8",
-  "#15803D",
-  "#DB2777",
-  "#D97706",
-];
+  { label: "Creator Cobalt", hex: "#1D4ED8" },
+  { label: "Espresso Ink", hex: "#161412" },
+  { label: "Forest Mint", hex: "#15803D" },
+  { label: "Amber Launch", hex: "#B45309" },
+  { label: "Berry Rose", hex: "#BE123C" },
+  { label: "Royal Violet", hex: "#6D28D9" },
+] as const;
 
 const FIELD_OPTIONS: Array<{ value: WaitField; label: string }> = [
   { value: "email", label: "Email Address (email)" },
@@ -88,46 +107,10 @@ const FIELD_OPTIONS: Array<{ value: WaitField; label: string }> = [
   { value: "custom", label: "Custom Field (company, budget...)" },
 ];
 
-const STARTER_HTML_EMAIL = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8" /></head>
-<body style="margin:0;padding:24px;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#161412;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e5e5;">
-    <tr>
-      <td style="background:#0f0f0f;padding:24px 28px;color:#ffffff;">
-        <p style="margin:0;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#fff100;font-weight:700;">Instant Delivery</p>
-        <h1 style="margin:8px 0 0;font-size:22px;line-height:1.3;">Here is your guide, {name}!</h1>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:28px;font-size:15px;line-height:1.6;">
-        <p style="margin:0 0 16px;">Hey @{username}, thanks for connecting with us on Instagram.</p>
-        <p style="margin:0 0 24px;">Tap the button below to grab your resource right away:</p>
-        <a href="https://yourdomain.com/guide" style="display:inline-block;background:#1D4ED8;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:999px;">Download Your Resource</a>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:16px 28px;background:#faf8f5;font-size:12px;color:#524e48;">
-        Sent because you requested our link via Instagram DM.
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-
 let uidCounter = 1;
 function nextUid() {
   uidCounter += 1;
   return `seq_${Date.now()}_${uidCounter}`;
-}
-
-function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 function interpolatePreviewVars(
@@ -151,59 +134,33 @@ function buildEmailPreviewHtml(
     if (!raw) {
       return `<!DOCTYPE html><html><body style="font-family:sans-serif;padding:24px;color:#525252;font-size:13px;">Enter custom HTML or click <strong>Insert Starter HTML</strong> to preview your email.</body></html>`;
     }
-    return interpolatePreviewVars(raw, sampleVars, true);
+    const interpolated = interpolatePreviewVars(raw, sampleVars, true);
+    if (/scrollbar-width/i.test(interpolated)) return interpolated;
+    const scrollbarStyle = `<style>html,body{scrollbar-width:thin;scrollbar-color:#d4d4d8 transparent;}body::-webkit-scrollbar{width:6px;height:6px;}body::-webkit-scrollbar-thumb{background:#d4d4d8;border-radius:999px;}body::-webkit-scrollbar-track{background:transparent;}</style>`;
+    return /<\/head>/i.test(interpolated)
+      ? interpolated.replace(/<\/head>/i, `${scrollbarStyle}</head>`)
+      : `${scrollbarStyle}${interpolated}`;
   }
 
-  const brand = /^#[0-9a-fA-F]{6}$/.test(cfg.brandColor || "")
-    ? (cfg.brandColor as string)
-    : "#0f0f0f";
-  const headerTitle = escapeHtml(
-    interpolatePreviewVars(
+  return renderEmailTemplateHtml({
+    templateStyle: cfg.templateStyle || "creator-drop",
+    headerTitle: interpolatePreviewVars(
       cfg.headerTitle?.trim() || cfg.subject || "Your Message",
       sampleVars,
       false
-    )
-  );
-  const bodyText = interpolatePreviewVars(cfg.body || "", sampleVars, false);
-  const paragraphs = bodyText
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map(
-      (p) =>
-        `<p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#262626;">${escapeHtml(p).replace(/\n/g, "<br />")}</p>`
-    )
-    .join("");
-
-  const safeCtaUrl =
-    cfg.ctaUrl && /^https:\/\//i.test(cfg.ctaUrl.trim())
-      ? escapeHtml(cfg.ctaUrl.trim())
-      : "";
-  const ctaHtml =
-    cfg.ctaLabel?.trim() && safeCtaUrl
-      ? `<div style="margin:22px 0 8px;"><a href="${safeCtaUrl}" style="display:inline-block;background:${brand};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:999px;">${escapeHtml(cfg.ctaLabel.trim())}</a></div>`
-      : "";
-
-  const footer = cfg.footerText?.trim()
-    ? `<div style="padding:14px 24px;background:#faf8f5;border-top:1px solid #ece8e1;font-size:11px;color:#524e48;">${escapeHtml(interpolatePreviewVars(cfg.footerText.trim(), sampleVars, false))}</div>`
-    : "";
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8" /></head>
-<body style="margin:0;padding:20px;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e5e5;">
-    <div style="background:${brand};padding:22px 24px;color:#ffffff;">
-      <h1 style="margin:0;font-size:19px;line-height:1.3;font-weight:700;">${headerTitle}</h1>
-    </div>
-    <div style="padding:24px;">
-      ${paragraphs || '<p style="margin:0;color:#737373;font-size:13px;">Write your email body to see the live preview here.</p>'}
-      ${ctaHtml}
-    </div>
-    ${footer}
-  </div>
-</body>
-</html>`;
+    ),
+    brandColor: cfg.brandColor,
+    subject: interpolatePreviewVars(
+      cfg.subject?.trim() || "Your message from AutoDM Studio",
+      sampleVars,
+      false
+    ),
+    body: interpolatePreviewVars(cfg.body || "", sampleVars, false),
+    ctaLabel: interpolatePreviewVars(cfg.ctaLabel || "", sampleVars, false),
+    ctaUrl: interpolatePreviewVars(cfg.ctaUrl || "", sampleVars, false),
+    footerText: interpolatePreviewVars(cfg.footerText || "", sampleVars, false),
+    preview: true,
+  });
 }
 
 function createDefaultStep(
@@ -223,25 +180,28 @@ function createDefaultStep(
             "That doesn't look like a valid email address. Please reply with your email.",
         },
       };
-    case "SEND_EMAIL":
+    case "SEND_EMAIL": {
+      const preset = EMAIL_TEMPLATE_PRESETS[0];
       return {
         uid,
         stepType: "SEND_EMAIL",
         config: {
           emailMode: "TEMPLATE",
+          templateStyle: preset.id,
           toField: "email",
-          subject: "Here is your free guide, {name}!",
-          body: "Hey {name},\n\nThanks for reaching out on Instagram (@{username})! Here is the resource you requested.",
+          subject: preset.defaultSubject,
+          body: preset.defaultBody,
           htmlBody: "",
-          headerTitle: "Your Resource Is Ready",
-          brandColor: "#1D4ED8",
-          ctaLabel: "Open Resource",
-          ctaUrl: "https://yourdomain.com/resource",
-          footerText: "You received this email after messaging us on Instagram.",
+          headerTitle: preset.defaultHeaderTitle,
+          brandColor: preset.defaultBrandColor,
+          ctaLabel: preset.defaultCtaLabel,
+          ctaUrl: preset.defaultCtaUrl,
+          footerText: preset.defaultFooterText,
           fallbackDmMessage:
             "I couldn't deliver the email just now — reply with your email and I'll resend it!",
         },
       };
+    }
     case "MESSAGE":
       return {
         uid,
@@ -283,10 +243,89 @@ export default function SequencesView() {
   const [previewOpenByUid, setPreviewOpenByUid] = useState<
     Record<string, boolean>
   >({});
+  const [previewViewportByUid, setPreviewViewportByUid] = useState<
+    Record<string, "desktop" | "mobile">
+  >({});
   const [banner, setBanner] = useState<{
     type: "ok" | "err";
     text: string;
   } | null>(null);
+  const [savedTemplates, setSavedTemplates] = useState<SavedEmailTemplate[]>([]);
+  const [saveTplUid, setSaveTplUid] = useState<string | null>(null);
+  const [tplNameDraft, setTplNameDraft] = useState("");
+  const [savingTpl, setSavingTpl] = useState(false);
+
+  const selectedAccountId = useMemo(
+    () => rules.find((r) => r.id === selectedRuleId)?.accountId || "",
+    [rules, selectedRuleId]
+  );
+
+  useEffect(() => {
+    if (!selectedAccountId) {
+      setSavedTemplates([]);
+      return;
+    }
+    const controller = new AbortController();
+    fetch(
+      `/api/email-templates?accountId=${encodeURIComponent(selectedAccountId)}`,
+      { signal: controller.signal }
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.templates)) {
+          setSavedTemplates(data.templates);
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [selectedAccountId]);
+
+  const handleSaveSeqTemplate = async (cfg: SendEmailConfig) => {
+    const cleanName = tplNameDraft.trim();
+    if (!cleanName || !selectedAccountId) return;
+    setSavingTpl(true);
+    try {
+      const res = await fetch("/api/email-templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accountId: selectedAccountId,
+          name: cleanName,
+          emailMode: cfg.emailMode,
+          templateStyle: cfg.templateStyle || "creator-drop",
+          brandColor: cfg.brandColor || "#1D4ED8",
+          subject: cfg.subject || "",
+          headerTitle: cfg.headerTitle || "",
+          body: cfg.body || "",
+          ctaLabel: cfg.ctaLabel || "",
+          ctaUrl: cfg.ctaUrl || "",
+          footerText: cfg.footerText || "",
+          htmlBody: cfg.emailMode === "HTML" ? cfg.htmlBody || "" : "",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data?.templates)) {
+        setSavedTemplates(data.templates);
+        setSaveTplUid(null);
+        setTplNameDraft("");
+        setBanner({ type: "ok", text: `Saved "${cleanName}" to My Templates.` });
+      }
+    } finally {
+      setSavingTpl(false);
+    }
+  };
+
+  const handleDeleteSeqTemplate = async (id: string) => {
+    if (!selectedAccountId) return;
+    const res = await fetch(
+      `/api/email-templates?accountId=${encodeURIComponent(selectedAccountId)}&id=${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && Array.isArray(data?.templates)) {
+      setSavedTemplates(data.templates);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -337,12 +376,20 @@ export default function SequencesView() {
               };
             }
             if (row.stepType === "SEND_EMAIL") {
+              const rawStyle =
+                typeof cfg.templateStyle === "string" &&
+                (EMAIL_TEMPLATE_STYLES as readonly string[]).includes(
+                  cfg.templateStyle
+                )
+                  ? (cfg.templateStyle as EmailTemplateStyle)
+                  : "creator-drop";
               return {
                 uid: nextUid(),
                 stepType: "SEND_EMAIL",
                 config: {
                   emailMode:
                     cfg.emailMode === "HTML" ? "HTML" : ("TEMPLATE" as EmailMode),
+                  templateStyle: rawStyle,
                   toField: String(cfg.toField || "email"),
                   subject: String(cfg.subject || ""),
                   body: String(cfg.body || ""),
@@ -502,6 +549,7 @@ export default function SequencesView() {
       stepType: "SEND_EMAIL",
       config: {
         emailMode: "TEMPLATE",
+        templateStyle: "creator-drop",
         toField: "email",
         subject: "Your Free Lead Magnet Is Here, {name}!",
         body: "Hey {name},\n\nThanks for dropping a message on Instagram (@{username}). Tap the button below to access your resource immediately.",
@@ -553,15 +601,13 @@ export default function SequencesView() {
             stepType: "SEND_EMAIL",
             config: {
               emailMode: c.emailMode,
+              templateStyle: c.templateStyle || "creator-drop",
               toField: c.toField.trim() || "email",
               subject: c.subject.trim(),
               body: c.body || "",
               htmlBody: c.htmlBody || "",
               headerTitle: c.headerTitle?.trim() || null,
-              brandColor:
-                c.brandColor && /^#[0-9a-fA-F]{6}$/.test(c.brandColor)
-                  ? c.brandColor
-                  : "#1D4ED8",
+              brandColor: sanitizeBrandColor(c.brandColor),
               ctaLabel: c.ctaLabel?.trim() || null,
               ctaUrl: c.ctaUrl?.trim() || "",
               footerText: c.footerText?.trim() || null,
@@ -1007,7 +1053,47 @@ export default function SequencesView() {
                   {step.stepType === "SEND_EMAIL" && (() => {
                     const c = step.config as SendEmailConfig;
                     const showPreview = previewOpenByUid[step.uid] ?? true;
+                    const previewViewport =
+                      previewViewportByUid[step.uid] ?? "desktop";
                     const previewHtml = buildEmailPreviewHtml(c, sampleVars);
+                    const activeTemplateStyle =
+                      c.templateStyle || "creator-drop";
+                    const activePreset =
+                      EMAIL_TEMPLATE_PRESETS.find(
+                        (p) => p.id === activeTemplateStyle
+                      ) || EMAIL_TEMPLATE_PRESETS[0];
+
+                    const applyTemplatePreset = (
+                      preset: EmailTemplatePreset,
+                      replaceCopy: boolean
+                    ) => {
+                      const isUsingAnyPresetBody = EMAIL_TEMPLATE_PRESETS.some(
+                        (p) => p.defaultBody.trim() === (c.body || "").trim()
+                      );
+                      const shouldReplaceCopy =
+                        replaceCopy ||
+                        isUsingAnyPresetBody ||
+                        !(c.body || "").trim();
+
+                      if (shouldReplaceCopy) {
+                        updateStepConfig<SendEmailConfig>(step.uid, {
+                          templateStyle: preset.id,
+                          brandColor: preset.defaultBrandColor,
+                          subject: preset.defaultSubject,
+                          headerTitle: preset.defaultHeaderTitle,
+                          body: preset.defaultBody,
+                          ctaLabel: preset.defaultCtaLabel,
+                          ctaUrl:
+                            (c.ctaUrl || "").trim() || preset.defaultCtaUrl,
+                          footerText: preset.defaultFooterText,
+                        });
+                      } else {
+                        updateStepConfig<SendEmailConfig>(step.uid, {
+                          templateStyle: preset.id,
+                          brandColor: preset.defaultBrandColor,
+                        });
+                      }
+                    };
 
                     const insertVariable = (varName: string) => {
                       const token = `{${varName}}`;
@@ -1138,98 +1224,312 @@ export default function SequencesView() {
                           <div className="space-y-4">
                             {c.emailMode === "TEMPLATE" ? (
                               <>
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                  <div className="space-y-1.5">
-                                    <label
-                                      htmlFor={`header-${step.uid}`}
-                                      className="block text-xs font-bold text-[var(--lg-text-primary)]"
-                                    >
-                                      Header Title
-                                    </label>
-                                    <input
-                                      id={`header-${step.uid}`}
-                                      type="text"
-                                      maxLength={120}
-                                      value={c.headerTitle || ""}
-                                      onChange={(e) =>
-                                        updateStepConfig<SendEmailConfig>(
-                                          step.uid,
-                                          { headerTitle: e.target.value }
-                                        )
+                                {/* My Saved Templates (Reusable across automations) */}
+                                {selectedAccountId && (
+                                  <div className="space-y-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
+                                        My Saved Templates ({savedTemplates.length})
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setSaveTplUid(
+                                            saveTplUid === step.uid
+                                              ? null
+                                              : step.uid
+                                          )
+                                        }
+                                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-2.5 text-[11px] font-semibold text-[#1D4ED8] hover:border-[#1D4ED8]"
+                                      >
+                                        <BookmarkPlus
+                                          className="h-3.5 w-3.5"
+                                          aria-hidden="true"
+                                        />
+                                        Save as My Template
+                                      </button>
+                                    </div>
+                                    {saveTplUid === step.uid && (
+                                      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#1D4ED8]/30 bg-[var(--lg-surface)] p-2.5">
+                                        <input
+                                          type="text"
+                                          maxLength={60}
+                                          value={tplNameDraft}
+                                          onChange={(e) =>
+                                            setTplNameDraft(e.target.value)
+                                          }
+                                          placeholder="Template name..."
+                                          className="h-9 min-w-[140px] flex-1 rounded-lg border border-[var(--lg-glass-border)] bg-[var(--lg-canvas)] px-2.5 text-xs"
+                                        />
+                                        <button
+                                          type="button"
+                                          disabled={
+                                            savingTpl || !tplNameDraft.trim()
+                                          }
+                                          onClick={() =>
+                                            void handleSaveSeqTemplate(c)
+                                          }
+                                          className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 text-xs font-semibold text-white disabled:opacity-50"
+                                        >
+                                          Save
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setSaveTplUid(null);
+                                            setTplNameDraft("");
+                                          }}
+                                          className="inline-flex h-9 items-center rounded-lg border border-[var(--lg-glass-border)] px-2.5 text-xs text-[var(--lg-text-muted)]"
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    )}
+                                    {savedTemplates.length > 0 && (
+                                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                        {savedTemplates.map((tpl) => (
+                                          <div
+                                            key={tpl.id}
+                                            className="flex items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-2"
+                                          >
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                updateStepConfig<SendEmailConfig>(
+                                                  step.uid,
+                                                  {
+                                                    emailMode: tpl.emailMode,
+                                                    templateStyle:
+                                                      tpl.templateStyle,
+                                                    brandColor: tpl.brandColor,
+                                                    subject: tpl.subject,
+                                                    headerTitle: tpl.headerTitle,
+                                                    body: tpl.body,
+                                                    ctaLabel: tpl.ctaLabel,
+                                                    ctaUrl: tpl.ctaUrl,
+                                                    footerText: tpl.footerText,
+                                                    htmlBody: tpl.htmlBody,
+                                                  }
+                                                )
+                                              }
+                                              className="min-w-0 flex-1 text-left"
+                                            >
+                                              <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
+                                                {tpl.name}
+                                              </p>
+                                              <p className="truncate text-[10px] text-[var(--lg-text-muted)]">
+                                                {tpl.emailMode === "HTML"
+                                                  ? "Custom HTML"
+                                                  : tpl.templateStyle}{" "}
+                                                · Tap to apply
+                                              </p>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              aria-label={`Delete saved template ${tpl.name}`}
+                                              onClick={() =>
+                                                void handleDeleteSeqTemplate(
+                                                  tpl.id
+                                                )
+                                              }
+                                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--lg-text-muted)] hover:bg-[#fef2f2] hover:text-[#b91c1c]"
+                                            >
+                                              <Trash2
+                                                className="h-3.5 w-3.5"
+                                                aria-hidden="true"
+                                              />
+                                            </button>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* 2x2 Pre-Built Template Picker */}
+                                <div className="space-y-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
+                                      Pre-Built Templates
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        applyTemplatePreset(activePreset, true)
                                       }
-                                      placeholder="Your Resource Is Ready"
-                                      className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs text-[var(--lg-text-primary)] focus:border-[#0f0f0f] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-text-primary)]"
-                                    />
+                                      className="inline-flex min-h-[44px] items-center rounded-lg px-2 text-[11px] font-semibold text-[#1D4ED8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                                    >
+                                      Apply sample copy
+                                    </button>
                                   </div>
 
-                                  <div className="space-y-1.5">
-                                    <label
-                                      htmlFor={`color-${step.uid}`}
-                                      className="block text-xs font-bold text-[var(--lg-text-primary)]"
-                                    >
-                                      Brand Accent Color
-                                    </label>
-                                    <div className="flex items-center gap-2">
-                                      <input
-                                        id={`color-${step.uid}`}
-                                        type="color"
-                                        value={
-                                          /^#[0-9a-fA-F]{6}$/.test(
-                                            c.brandColor || ""
-                                          )
-                                            ? (c.brandColor as string)
-                                            : "#1D4ED8"
-                                        }
-                                        onChange={(e) =>
-                                          updateStepConfig<SendEmailConfig>(
-                                            step.uid,
-                                            { brandColor: e.target.value }
-                                          )
-                                        }
-                                        className="h-11 w-12 shrink-0 cursor-pointer rounded-xl border border-[var(--lg-glass-border)] bg-white p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-text-primary)]"
-                                      />
-                                      <input
-                                        type="text"
-                                        aria-label="Brand color hex code"
-                                        value={c.brandColor || ""}
-                                        onChange={(e) =>
-                                          updateStepConfig<SendEmailConfig>(
-                                            step.uid,
-                                            { brandColor: e.target.value }
-                                          )
-                                        }
-                                        placeholder="#1D4ED8"
-                                        className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 font-mono text-xs text-[var(--lg-text-primary)] focus:border-[#0f0f0f] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-text-primary)]"
-                                      />
-                                    </div>
-                                    <div className="flex flex-wrap gap-1 pt-1">
-                                      {BRAND_COLOR_PRESETS.map((hex) => (
+                                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    {EMAIL_TEMPLATE_PRESETS.map((preset) => {
+                                      const selected =
+                                        activeTemplateStyle === preset.id;
+                                      return (
                                         <button
-                                          key={hex}
+                                          key={preset.id}
                                           type="button"
-                                          aria-label={`Set brand color ${hex}`}
+                                          aria-pressed={selected}
+                                          onClick={() =>
+                                            applyTemplatePreset(preset, false)
+                                          }
+                                          className={`group flex min-h-[44px] flex-col gap-2 rounded-xl border p-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+                                            selected
+                                              ? "border-[#1D4ED8] bg-[var(--lg-surface)] ring-2 ring-[#1D4ED8]/20"
+                                              : "border-[var(--lg-glass-border)] bg-[var(--lg-surface)] hover:border-[#1D4ED8]/50"
+                                          }`}
+                                        >
+                                          <TemplateMiniWireframe
+                                            style={preset.id}
+                                            color={
+                                              selected
+                                                ? sanitizeBrandColor(
+                                                    c.brandColor,
+                                                    preset.defaultBrandColor
+                                                  )
+                                                : preset.defaultBrandColor
+                                            }
+                                          />
+                                          <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                              <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
+                                                {preset.name}
+                                              </p>
+                                              <p className="mt-0.5 truncate text-[11px] text-[var(--lg-text-muted)]">
+                                                {preset.badge}
+                                              </p>
+                                            </div>
+                                            {selected && (
+                                              <span
+                                                aria-hidden="true"
+                                                className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1D4ED8] text-white"
+                                              >
+                                                <Check className="h-3 w-3" />
+                                              </span>
+                                            )}
+                                          </div>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--lg-text-muted)]">
+                                      <Palette
+                                        className="h-3 w-3"
+                                        aria-hidden="true"
+                                      />
+                                      Brand Color
+                                    </span>
+                                    <span className="font-mono text-[11px] font-semibold text-[var(--lg-text-muted)]">
+                                      {sanitizeBrandColor(c.brandColor)}
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <label
+                                      className="relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] transition hover:border-[#1D4ED8]/50 focus-within:ring-2 focus-within:ring-[#1D4ED8]"
+                                      title="Pick custom brand color"
+                                    >
+                                      <span className="sr-only">
+                                        Pick custom brand color
+                                      </span>
+                                      <span
+                                        aria-hidden="true"
+                                        className="flex h-6 w-6 items-center justify-center rounded-full border border-black/15"
+                                        style={{
+                                          background:
+                                            "conic-gradient(from 0deg, #1D4ED8, #6D28D9, #BE123C, #B45309, #15803D, #1D4ED8)",
+                                        }}
+                                      >
+                                        <span
+                                          className="h-2.5 w-2.5 rounded-full border border-white/90"
+                                          style={{
+                                            backgroundColor: sanitizeBrandColor(
+                                              c.brandColor
+                                            ),
+                                          }}
+                                        />
+                                      </span>
+                                      <input
+                                        type="color"
+                                        value={sanitizeBrandColor(c.brandColor)}
+                                        onChange={(e) =>
+                                          updateStepConfig<SendEmailConfig>(
+                                            step.uid,
+                                            { brandColor: e.target.value }
+                                          )
+                                        }
+                                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                                      />
+                                    </label>
+                                    {BRAND_COLOR_PRESETS.map((swatch) => {
+                                      const active =
+                                        sanitizeBrandColor(
+                                          c.brandColor
+                                        ).toLowerCase() ===
+                                        swatch.hex.toLowerCase();
+                                      return (
+                                        <button
+                                          key={swatch.hex}
+                                          type="button"
+                                          aria-label={`Set brand color to ${swatch.label}`}
+                                          aria-pressed={active}
                                           onClick={() =>
                                             updateStepConfig<SendEmailConfig>(
                                               step.uid,
-                                              { brandColor: hex }
+                                              { brandColor: swatch.hex }
                                             )
                                           }
-                                          className="flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-[var(--lg-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-text-primary)]"
+                                          className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+                                            active
+                                              ? "border-[#1D4ED8] bg-[var(--lg-surface)] ring-2 ring-[#1D4ED8]/25"
+                                              : "border-[var(--lg-glass-border)] bg-[var(--lg-surface)] hover:border-[#1D4ED8]/50"
+                                          }`}
                                         >
                                           <span
-                                            aria-hidden="true"
-                                            style={{ backgroundColor: hex }}
-                                            className={`block h-6 w-6 rounded-full border-2 ${
-                                              c.brandColor?.toLowerCase() ===
-                                              hex.toLowerCase()
-                                                ? "border-[#fff100] ring-2 ring-[#0f0f0f]"
-                                                : "border-white/80"
-                                            }`}
-                                          />
+                                            className="flex h-6 w-6 items-center justify-center rounded-full border border-black/15"
+                                            style={{
+                                              backgroundColor: swatch.hex,
+                                            }}
+                                          >
+                                            {active && (
+                                              <Check
+                                                className="h-3.5 w-3.5 text-white"
+                                                aria-hidden="true"
+                                              />
+                                            )}
+                                          </span>
                                         </button>
-                                      ))}
-                                    </div>
+                                      );
+                                    })}
                                   </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                  <label
+                                    htmlFor={`header-${step.uid}`}
+                                    className="block text-xs font-bold text-[var(--lg-text-primary)]"
+                                  >
+                                    Header Title
+                                  </label>
+                                  <input
+                                    id={`header-${step.uid}`}
+                                    type="text"
+                                    maxLength={120}
+                                    value={c.headerTitle || ""}
+                                    onChange={(e) =>
+                                      updateStepConfig<SendEmailConfig>(
+                                        step.uid,
+                                        { headerTitle: e.target.value }
+                                      )
+                                    }
+                                    placeholder="Your Resource Is Ready"
+                                    className="h-11 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs text-[var(--lg-text-primary)] focus:border-[#0f0f0f] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-text-primary)]"
+                                  />
                                 </div>
 
                                 <div className="space-y-1.5">
@@ -1339,7 +1639,22 @@ export default function SequencesView() {
                                     onClick={() =>
                                       updateStepConfig<SendEmailConfig>(
                                         step.uid,
-                                        { htmlBody: STARTER_HTML_EMAIL }
+                                        {
+                                          htmlBody: buildStarterCustomHtml({
+                                            templateStyle:
+                                              c.templateStyle || "creator-drop",
+                                            headerTitle:
+                                              c.headerTitle || undefined,
+                                            brandColor:
+                                              c.brandColor || undefined,
+                                            subject: c.subject,
+                                            body: c.body,
+                                            ctaLabel: c.ctaLabel || undefined,
+                                            ctaUrl: c.ctaUrl || undefined,
+                                            footerText:
+                                              c.footerText || undefined,
+                                          }),
+                                        }
                                       )
                                     }
                                     className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-[11px] font-bold text-[var(--lg-text-primary)] hover:border-[#0f0f0f] hover:bg-[#fff100] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-text-primary)]"
@@ -1388,21 +1703,83 @@ export default function SequencesView() {
                           </div>
 
                           {showPreview && (
-                            <div className="space-y-2">
-                              <div className="flex items-center justify-between">
-                                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
-                                  Live Sandboxed Email Preview
-                                </span>
-                                <span className="font-mono text-[10px] text-[var(--lg-text-muted)]">
-                                  Scripts blocked
-                                </span>
+                            <div className="space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--lg-text-muted)]">
+                                    Live Email Preview
+                                  </p>
+                                  <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
+                                    {interpolatePreviewVars(
+                                      c.subject.trim() ||
+                                        "Your message from AutoDM Studio",
+                                      sampleVars,
+                                      false
+                                    )}
+                                  </p>
+                                </div>
+                                <JellyTabs<"desktop" | "mobile">
+                                  ariaLabel="Email preview viewport width"
+                                  value={previewViewport}
+                                  onChange={(mode) =>
+                                    setPreviewViewportByUid((prev) => ({
+                                      ...prev,
+                                      [step.uid]: mode,
+                                    }))
+                                  }
+                                  size="sm"
+                                  variant="light"
+                                  items={[
+                                    {
+                                      value: "desktop",
+                                      label: (
+                                        <>
+                                          <Monitor
+                                            className="h-3.5 w-3.5"
+                                            aria-hidden="true"
+                                          />
+                                          <span>Desktop</span>
+                                        </>
+                                      ),
+                                    },
+                                    {
+                                      value: "mobile",
+                                      label: (
+                                        <>
+                                          <Smartphone
+                                            className="h-3.5 w-3.5"
+                                            aria-hidden="true"
+                                          />
+                                          <span>Mobile</span>
+                                        </>
+                                      ),
+                                    },
+                                  ]}
+                                />
                               </div>
-                              <iframe
-                                title="Email preview"
-                                sandbox=""
-                                srcDoc={previewHtml}
-                                className="h-[300px] w-full rounded-xl border border-[var(--lg-glass-border)] bg-white"
-                              />
+
+                              <div
+                                className={
+                                  previewViewport === "mobile"
+                                    ? "overflow-hidden rounded-xl border border-[var(--lg-glass-border)] bg-[#f5f5f5]"
+                                    : "overflow-hidden rounded-xl border border-[var(--lg-glass-border)] bg-white"
+                                }
+                              >
+                                <div
+                                  className={
+                                    previewViewport === "mobile"
+                                      ? "mx-auto w-full max-w-[320px] border-x border-[var(--lg-glass-border)] bg-white"
+                                      : "w-full bg-white"
+                                  }
+                                >
+                                  <iframe
+                                    title="Email preview"
+                                    sandbox=""
+                                    srcDoc={previewHtml}
+                                    className="block h-[400px] w-full border-0 bg-white"
+                                  />
+                                </div>
+                              </div>
                             </div>
                           )}
                         </div>

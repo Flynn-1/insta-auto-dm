@@ -2,11 +2,13 @@ import crypto from "crypto";
 import { prisma } from "./prisma";
 import { decryptToken } from "./crypto";
 import {
+  buildSocialProfileButton,
   checkSocialUserFollows,
   getAccountPlatform,
   replyToSocialComment,
   sendSocialCarousel,
   sendSocialDm,
+  sendSocialMediaAttachment,
   sendSocialPostbackButton,
 } from "./social";
 import {
@@ -17,12 +19,14 @@ import {
   upsertContact,
 } from "./contacts";
 import { completeAiAgentJob } from "./aiAgent";
-import { startFlowExecution } from "./flows";
+import { extractRuleAdvancedSettings, startFlowExecution } from "./flows";
 import type { AutomationRule, DmJob, InstagramAccount } from "@prisma/client";
 
 export type TriggerType =
   | "COMMENT"
+  | "LIVE_COMMENT"
   | "DM"
+  | "CLICK_TO_DM_AD"
   | "STORY_REPLY"
   | "STORY_MENTION"
   | "WELCOME"
@@ -218,6 +222,12 @@ export async function findMatchingRule(params: {
         triggerType: type,
         isActive: true,
       },
+      include: {
+        steps: {
+          where: { stepType: "RULE_SETTINGS" },
+          select: { stepType: true, configJson: true },
+        },
+      },
       orderBy: { createdAt: "desc" },
     });
 
@@ -227,10 +237,31 @@ export async function findMatchingRule(params: {
       return 0;
     });
 
+    const nowMs = Date.now();
+    const lowerText = params.text.trim().toLowerCase();
+
     for (const rule of sorted) {
+      const adv = extractRuleAdvancedSettings(rule.steps);
+      if (adv.startsAt) {
+        const startMs = Date.parse(adv.startsAt);
+        if (!Number.isNaN(startMs) && nowMs < startMs) continue;
+      }
+      if (adv.endsAt) {
+        const endMs = Date.parse(adv.endsAt);
+        if (!Number.isNaN(endMs) && nowMs > endMs) continue;
+      }
+      if (adv.excludeKeywords.trim() && lowerText) {
+        const excluded = adv.excludeKeywords
+          .split(",")
+          .map((k) => k.trim().toLowerCase())
+          .filter(Boolean);
+        if (excluded.some((ex) => lowerText.includes(ex))) continue;
+      }
+
       if (
         type === "COMMENT" &&
         rule.mediaId !== "ALL" &&
+        rule.mediaId !== "NEXT_POST" &&
         params.mediaId &&
         rule.mediaId !== params.mediaId
       ) {
@@ -240,7 +271,8 @@ export async function findMatchingRule(params: {
       if (
         (type === "WELCOME" ||
           type === "DEFAULT_FALLBACK" ||
-          type === "STORY_MENTION") &&
+          type === "STORY_MENTION" ||
+          type === "CLICK_TO_DM_AD") &&
         !params.text.trim() &&
         !rule.keywords.trim()
       ) {
@@ -619,8 +651,31 @@ export async function enqueueAndRunAutomation(params: {
 
   await prisma.automationRule.update({
     where: { id: rule.id },
-    data: { triggerCount: { increment: 1 } },
+    data: {
+      triggerCount: { increment: 1 },
+      ...(rule.mediaId === "NEXT_POST" && params.mediaId && !isSimulated
+        ? { mediaId: params.mediaId }
+        : {}),
+    },
   });
+
+  const ruleSettingsRows = await prisma.automationStep.findMany({
+    where: { ruleId: rule.id, stepType: "RULE_SETTINGS" },
+    select: { stepType: true, configJson: true },
+  });
+  const advSettings = extractRuleAdvancedSettings(ruleSettingsRows);
+  if (advSettings.autoTags.length > 0 && !isSimulated) {
+    try {
+      await upsertContact({
+        accountId: params.account.id,
+        igUserId: params.recipientId,
+        username: params.recipientUsername,
+        addTags: advSettings.autoTags,
+      });
+    } catch (tagErr) {
+      console.warn("Auto-tag upsert warning:", tagErr);
+    }
+  }
 
   const pickedPublicReply = rule.publicReplyEnabled
     ? pickPublicReply(rule.publicReplyText)
@@ -680,6 +735,7 @@ export async function enqueueAndRunAutomation(params: {
             message: promptMessage,
             buttonTitle: buttonLabel,
             payload: `${FOLLOW_CHECK_PREFIX}${rule.id}`,
+            profileButton: buildSocialProfileButton(params.account),
           });
 
           if (params.commentId && publicReplyText) {
@@ -762,8 +818,31 @@ export async function enqueueAndRunAutomation(params: {
     };
   }
 
-  // Keep sends within Meta's 750 private replies/hour cap by queuing overflow for Cron.
+  // Keep sends within Meta's 750 private replies/hour cap and optional viral pacing cap.
   if (!isSimulated) {
+    if (advSettings.maxDmsPerMinute > 0) {
+      const sentLastMinute = await prisma.dmJob.count({
+        where: {
+          accountId: params.account.id,
+          ruleId: rule.id,
+          status: "SENT",
+          sentAt: { gte: new Date(Date.now() - 60_000) },
+        },
+      });
+      if (sentLastMinute >= advSettings.maxDmsPerMinute) {
+        await prisma.dmJob.update({
+          where: { id: job.id },
+          data: { nextRetryAt: new Date(Date.now() + 60_000) },
+        });
+        return {
+          matched: true,
+          jobId: job.id,
+          ruleId: rule.id,
+          status: "PENDING",
+        };
+      }
+    }
+
     const sentLastHour = await prisma.dmJob.count({
       where: {
         accountId: params.account.id,
@@ -782,6 +861,27 @@ export async function enqueueAndRunAutomation(params: {
   }
 
   const result = await executeDmJob(job);
+
+  if (
+    result.ok &&
+    !isSimulated &&
+    advSettings.mediaAttachmentType !== "NONE" &&
+    /^https:\/\//i.test(advSettings.mediaAttachmentUrl.trim())
+  ) {
+    try {
+      await sendSocialMediaAttachment(params.account, {
+        accessToken: decryptToken(params.account.accessTokenEnc),
+        recipientId: params.recipientId,
+        mediaType: advSettings.mediaAttachmentType.toLowerCase() as
+          | "audio"
+          | "image"
+          | "video",
+        url: advSettings.mediaAttachmentUrl.trim(),
+      });
+    } catch (mediaErr) {
+      console.warn("Rule media attachment send warning:", mediaErr);
+    }
+  }
 
   return {
     matched: true,
@@ -847,6 +947,7 @@ export async function handleFollowCheckPostback(params: {
       message: reminder,
       buttonTitle: buttonLabel,
       payload: `${FOLLOW_CHECK_PREFIX}${rule.id}`,
+      profileButton: buildSocialProfileButton(params.account),
     });
 
     await prisma.dmJob.create({

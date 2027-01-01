@@ -19,6 +19,13 @@
 3. Keep code comments minimal — explain non-obvious *why* only.
 4. Verify with `npm run build` before finishing.
 
+## Known Repo Pitfalls
+- **Keep `TriggerType` in sync:** When adding a trigger, update all 4 places together: `src/components/workspace/types.ts`, `src/components/portal/types.ts` (used by `demoStore.ts`), `src/lib/automation.ts`, and Zod enums in `src/app/api/rules/route.ts` + `[id]/route.ts`.
+- **`requireOwnedAccount()` is a partial select:** It only returns `{ id, igUserId, username }`. Fetch `prisma.instagramAccount.findUnique(...)` whenever `platform` or `accessTokenEnc` is needed.
+- **Never import server-only `src/lib/*` modules into `"use client"` files:** Keep pure helpers/defaults in zero-Node modules (e.g., `emailTemplates.ts`, `ruleSettings.ts`) — never import from `flows.ts`, `automation.ts`, `smtp.ts`, `aiAgent.ts`, or `contacts.ts` in client components.
+- **Check icon imports & verify via `tsc` first:** Confirm every new `lucide-react` icon is imported before saving, and run `npx tsc --noEmit` before `npx next build`.
+- **Windows Prisma DLL lock:** If `npm run build` hits `EPERM` renaming `query_engine-windows.dll.node` and `prisma/schema.prisma` was not changed, do not kill the user's dev server — verify with `npx tsc --noEmit` and `npx next build`.
+
 ## UI/UX Standards (UI-UX-Design-Skills)
 - **Design system:** Reel-First Visual Studio — alabaster canvas (`#FAF8F5`), rail (`#F2EFEA`), white cards (`#FFFFFF`), espresso ink (`#161412`), muted stone (`#524E48`), creator cobalt accent (`#1D4ED8`), mint status (`#15803D` on `#DCFCE7`).
 - **Typography:** `Bricolage Grotesque` (display), `Inter` (body/UI), `JetBrains Mono` (code/URLs/counters).

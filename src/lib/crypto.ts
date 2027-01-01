@@ -1,6 +1,16 @@
 import crypto from "crypto";
 
 const ALGORITHM = "aes-256-gcm";
+const TOKEN_V2_PREFIX = "v2";
+const HKDF_INFO = "autodm-token-v2";
+
+function isHexOfLength(value: string, expectedChars: number): boolean {
+  return value.length === expectedChars && /^[0-9a-fA-F]+$/.test(value);
+}
+
+function isEvenHex(value: string): boolean {
+  return value.length % 2 === 0 && /^[0-9a-fA-F]*$/.test(value);
+}
 
 function getKey(): Buffer {
   const raw = process.env.TOKEN_ENCRYPTION_KEY || "";
@@ -17,19 +27,53 @@ function getKey(): Buffer {
     .digest();
 }
 
+function deriveV2Key(salt: Buffer): Buffer {
+  return Buffer.from(
+    crypto.hkdfSync("sha256", getKey(), salt, HKDF_INFO, 32)
+  );
+}
+
 export function encryptToken(plaintext: string): string {
+  const salt = crypto.randomBytes(16);
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv(ALGORITHM, getKey(), iv);
+  const key = deriveV2Key(salt);
+  const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
   const encrypted = Buffer.concat([
     cipher.update(plaintext, "utf8"),
     cipher.final(),
   ]);
   const authTag = cipher.getAuthTag();
-  return `${iv.toString("hex")}:${authTag.toString("hex")}:${encrypted.toString("hex")}`;
+  return `${TOKEN_V2_PREFIX}:${salt.toString("hex")}:${iv.toString("hex")}:${authTag.toString("hex")}:${encrypted.toString("hex")}`;
 }
 
 export function decryptToken(payload: string): string {
   const parts = payload.split(":");
+
+  if (parts.length === 5 && parts[0] === TOKEN_V2_PREFIX) {
+    const [, saltHex, ivHex, tagHex, dataHex] = parts;
+    if (
+      !isHexOfLength(saltHex, 32) ||
+      !isHexOfLength(ivHex, 24) ||
+      !isHexOfLength(tagHex, 32) ||
+      !isEvenHex(dataHex)
+    ) {
+      throw new Error("Invalid encrypted token format");
+    }
+    const key = deriveV2Key(Buffer.from(saltHex, "hex"));
+    const decipher = crypto.createDecipheriv(
+      ALGORITHM,
+      key,
+      Buffer.from(ivHex, "hex"),
+      { authTagLength: 16 }
+    );
+    decipher.setAuthTag(Buffer.from(tagHex, "hex"));
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(dataHex, "hex")),
+      decipher.final(),
+    ]);
+    return decrypted.toString("utf8");
+  }
+
   if (parts.length !== 3) {
     throw new Error("Invalid encrypted token format");
   }

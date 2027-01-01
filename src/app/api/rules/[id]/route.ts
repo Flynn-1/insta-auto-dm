@@ -16,7 +16,9 @@ const updateRuleSchema = z.object({
   triggerType: z
     .enum([
       "COMMENT",
+      "LIVE_COMMENT",
       "DM",
+      "CLICK_TO_DM_AD",
       "STORY_REPLY",
       "STORY_MENTION",
       "WELCOME",

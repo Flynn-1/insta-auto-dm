@@ -25,6 +25,22 @@ export interface EmailTemplatePreset {
   defaultFooterText: string;
 }
 
+export interface SavedEmailTemplate {
+  id: string;
+  name: string;
+  emailMode: "TEMPLATE" | "HTML";
+  templateStyle: EmailTemplateStyle;
+  brandColor: string;
+  subject: string;
+  headerTitle: string;
+  body: string;
+  ctaLabel: string;
+  ctaUrl: string;
+  footerText: string;
+  htmlBody: string;
+  createdAt: string;
+}
+
 export const EMAIL_TEMPLATE_PRESETS: EmailTemplatePreset[] = [
   {
     id: "creator-drop",
@@ -86,6 +102,7 @@ export const EMAIL_TEMPLATE_PRESETS: EmailTemplatePreset[] = [
 
 export interface StudioLeadEmailConfig {
   collectLeadEnabled: boolean;
+  collectEmail: boolean;
   collectName: boolean;
   namePrompt: string;
   emailPrompt: string;
@@ -113,6 +130,7 @@ const DEFAULT_PRESET = EMAIL_TEMPLATE_PRESETS[0];
 
 export const DEFAULT_STUDIO_LEAD_EMAIL_CONFIG: StudioLeadEmailConfig = {
   collectLeadEnabled: false,
+  collectEmail: true,
   collectName: false,
   namePrompt: "What's your first name so I can personalize this for you?",
   emailPrompt: "Drop your best email below and I'll send it straight to your inbox!",
@@ -212,6 +230,72 @@ export interface RenderEmailTemplateOptions {
   ctaLabel?: string | null;
   ctaUrl?: string | null;
   footerText?: string | null;
+  preview?: boolean;
+}
+
+function getSafeAccentTextOnLight(hex: string): string {
+  const clean = hex.replace("#", "");
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const linear = [r, g, b].map((c) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+  );
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  return luminance > 0.5 ? "#262626" : hex;
+}
+
+const PREVIEW_SCROLLBAR_STYLE = `<style>html,body{scrollbar-width:thin;scrollbar-color:#d4d4d8 transparent;}body::-webkit-scrollbar{width:6px;height:6px;}body::-webkit-scrollbar-thumb{background:#d4d4d8;border-radius:999px;}body::-webkit-scrollbar-track{background:transparent;}</style>`;
+
+function wrapEmailDocument(opts: {
+  title: string;
+  outerBg: string;
+  cardBg: string;
+  borderColor: string;
+  borderRadius: number;
+  maxWidth: number;
+  preview: boolean;
+  innerRows: string;
+}): string {
+  const fontStack =
+    "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const headStyle = opts.preview ? `\n  ${PREVIEW_SCROLLBAR_STYLE}` : "";
+
+  if (opts.preview) {
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${opts.title}</title>${headStyle}
+</head>
+<body style="margin:0;padding:0;background-color:${opts.cardBg};font-family:${fontStack};-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:${opts.cardBg};border-collapse:collapse;">
+    ${opts.innerRows}
+  </table>
+</body>
+</html>`;
+  }
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${opts.title}</title>
+</head>
+<body style="margin:0;padding:0;background-color:${opts.outerBg};font-family:${fontStack};-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${opts.outerBg};padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${opts.maxWidth}px;background-color:${opts.cardBg};border-radius:${opts.borderRadius}px;overflow:hidden;border:1px solid ${opts.borderColor};">
+          ${opts.innerRows}
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
 export function renderEmailTemplateHtml(
@@ -227,6 +311,12 @@ export function renderEmailTemplateHtml(
     EMAIL_TEMPLATE_PRESETS.find((p) => p.id === style) || DEFAULT_PRESET;
   const accent = sanitizeBrandColor(opts.brandColor, preset.defaultBrandColor);
   const accentText = getContrastingTextColor(accent);
+  const accentOnLight = getSafeAccentTextOnLight(accent);
+  const preview = Boolean(opts.preview);
+  const fontStack =
+    "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const monoStack =
+    "ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace";
   const title = escapeHtml(
     opts.headerTitle?.trim() || opts.subject.trim() || "Message"
   );
@@ -242,73 +332,66 @@ export function renderEmailTemplateHtml(
   if (style === "editorial-newsletter") {
     const paragraphs = formatParagraphs(
       opts.body,
-      "margin:0 0 18px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.75;color:#292524;"
+      `margin:0 0 18px 0;font-family:${fontStack};font-size:15px;line-height:1.75;color:#292524;`
     );
     const ctaBlock =
       safeCtaUrl && safeCtaLabel
-        ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 4px 0;">
+        ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 2px 0;">
             <tr>
-              <td align="left" bgcolor="${accent}" style="border-radius:6px;border:2px solid ${accent};">
-                <a href="${escapeHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 26px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;letter-spacing:0.01em;color:${accentText};text-decoration:none;border-radius:4px;">${safeCtaLabel} &rarr;</a>
+              <td align="left" bgcolor="${accent}" style="border-radius:6px;">
+                <a href="${escapeHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 24px;font-family:${fontStack};font-size:14px;font-weight:600;letter-spacing:-0.005em;color:${accentText};text-decoration:none;border-radius:6px;">${safeCtaLabel} &rarr;</a>
               </td>
             </tr>
           </table>`
         : "";
 
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${safeSubject}</title>
-</head>
-<body style="margin:0;padding:0;background-color:#faf8f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#faf8f5;padding:32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #e7e5e4;">
-          <tr>
-            <td height="5" bgcolor="${accent}" style="background-color:${accent};font-size:0;line-height:0;">&nbsp;</td>
+    const innerRows = `<tr>
+            <td height="3" bgcolor="${accent}" style="background-color:${accent};font-size:0;line-height:0;">&nbsp;</td>
           </tr>
           <tr>
-            <td style="padding:32px 36px 20px 36px;border-bottom:1px solid #f5f5f4;">
-              <p style="margin:0 0 10px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${accent};">DISPATCH</p>
-              <h1 style="margin:0;font-family:Georgia,'Times New Roman',Times,serif;font-size:26px;line-height:1.25;font-weight:700;color:#161412;">${title}</h1>
+            <td style="padding:30px 32px 22px 32px;background-color:#faf8f5;border-bottom:1px solid #e7e5e4;">
+              <p style="margin:0 0 10px 0;font-family:${monoStack};font-size:10px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:${accentOnLight};">CREATOR DISPATCH</p>
+              <h1 style="margin:0;font-family:Georgia,'Times New Roman',Times,serif;font-size:27px;line-height:1.22;font-weight:700;letter-spacing:-0.015em;color:#161412;">${title}</h1>
             </td>
           </tr>
           <tr>
-            <td style="padding:28px 36px 28px 36px;">
+            <td style="padding:28px 32px 30px 32px;background-color:#ffffff;">
               ${paragraphs}
               ${ctaBlock}
             </td>
           </tr>
           <tr>
-            <td style="padding:20px 36px 28px 36px;border-top:1px solid #e7e5e4;background-color:#fcfbfa;">
+            <td style="padding:18px 32px 22px 32px;border-top:1px solid #e7e5e4;background-color:#faf8f5;">
               <p style="margin:0;font-size:12px;line-height:1.6;color:#78716c;">${safeFooter}</p>
             </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+          </tr>`;
+
+    return wrapEmailDocument({
+      title: safeSubject,
+      outerBg: "#faf8f5",
+      cardBg: "#ffffff",
+      borderColor: "#e7e5e4",
+      borderRadius: 8,
+      maxWidth: 560,
+      preview,
+      innerRows,
+    });
   }
 
   if (style === "offer-hero") {
     const paragraphs = formatParagraphs(
       opts.body,
-      "margin:0 0 14px 0;font-size:15px;line-height:1.65;color:#27272a;"
+      `margin:0 0 16px 0;font-family:${fontStack};font-size:15px;line-height:1.7;color:#27272a;`
     );
     const ctaBlock =
       safeCtaUrl && safeCtaLabel
-        ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 4px 0;">
+        ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 4px 0;">
             <tr>
               <td align="center">
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                   <tr>
-                    <td align="center" bgcolor="${accent}" style="border-radius:10px;">
-                      <a href="${escapeHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:15px 34px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;color:${accentText};text-decoration:none;border-radius:10px;">${safeCtaLabel}</a>
+                    <td align="center" bgcolor="${accent}" style="border-radius:8px;">
+                      <a href="${escapeHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 32px;font-family:${fontStack};font-size:14px;font-weight:600;letter-spacing:-0.005em;color:${accentText};text-decoration:none;border-radius:8px;">${safeCtaLabel}</a>
                     </td>
                   </tr>
                 </table>
@@ -317,166 +400,130 @@ export function renderEmailTemplateHtml(
           </table>`
         : "";
 
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${safeSubject}</title>
-</head>
-<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e4e4e7;">
-          <tr>
-            <td align="center" bgcolor="${accent}" style="padding:36px 32px;background-color:${accent};">
-              <p style="margin:0 0 12px 0;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${accentText};opacity:0.88;">SPECIAL INVITE</p>
-              <h1 style="margin:0;font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${accentText};">${title}</h1>
+    const innerRows = `<tr>
+            <td align="center" bgcolor="${accent}" style="padding:38px 32px 34px 32px;background-color:${accent};">
+              <p style="margin:0 0 12px 0;font-family:${fontStack};font-size:10px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:${accentText};opacity:0.85;">EXCLUSIVE ACCESS</p>
+              <h1 style="margin:0;font-family:${fontStack};font-size:28px;line-height:1.18;font-weight:800;letter-spacing:-0.03em;color:${accentText};">${title}</h1>
             </td>
           </tr>
           <tr>
-            <td style="padding:28px 32px 28px 32px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#fafafa;border:1px solid #e4e4e7;border-left:4px solid ${accent};border-radius:10px;">
-                <tr>
-                  <td style="padding:20px 22px;">
-                    ${paragraphs}
-                  </td>
-                </tr>
-              </table>
+            <td style="padding:32px 32px 30px 32px;background-color:#ffffff;">
+              ${paragraphs}
               ${ctaBlock}
             </td>
           </tr>
           <tr>
-            <td align="center" style="padding:18px 32px 24px 32px;border-top:1px solid #f4f4f5;">
+            <td align="center" style="padding:18px 32px 22px 32px;border-top:1px solid #f0f0f0;background-color:#fafafa;">
               <p style="margin:0;font-size:12px;line-height:1.5;color:#71717a;">${safeFooter}</p>
             </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+          </tr>`;
+
+    return wrapEmailDocument({
+      title: safeSubject,
+      outerBg: "#f5f5f5",
+      cardBg: "#ffffff",
+      borderColor: "#e5e5e5",
+      borderRadius: 12,
+      maxWidth: 560,
+      preview,
+      innerRows,
+    });
   }
 
   if (style === "vip-booking") {
     const paragraphs = formatParagraphs(
       opts.body,
-      "margin:0 0 16px 0;font-size:15px;line-height:1.65;color:#27272a;"
+      `margin:0 0 16px 0;font-family:${fontStack};font-size:15px;line-height:1.7;color:#27272a;`
     );
     const ctaBlock =
       safeCtaUrl && safeCtaLabel
-        ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 4px 0;">
+        ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 2px 0;">
             <tr>
-              <td align="center" bgcolor="${accent}" style="border-radius:10px;">
-                <a href="${escapeHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:block;padding:15px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;color:${accentText};text-decoration:none;border-radius:10px;text-align:center;">${safeCtaLabel}</a>
+              <td align="center" bgcolor="${accent}" style="border-radius:8px;">
+                <a href="${escapeHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:block;padding:14px 24px;font-family:${fontStack};font-size:14px;font-weight:600;letter-spacing:-0.005em;color:${accentText};text-decoration:none;border-radius:8px;text-align:center;">${safeCtaLabel}</a>
               </td>
             </tr>
           </table>`
         : "";
 
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${safeSubject}</title>
-</head>
-<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #d4d4d8;">
-          <tr>
-            <td bgcolor="#111113" style="padding:28px 32px;background-color:#111113;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px 0;">
-                <tr>
-                  <td bgcolor="#1f2937" style="padding:5px 12px;border-radius:999px;background-color:#1f2937;">
-                    <span style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#86efac;">&#9679;&nbsp; Confirmed / Next Step</span>
-                  </td>
-                </tr>
-              </table>
-              <h1 style="margin:0 0 14px 0;font-size:22px;line-height:1.3;font-weight:700;color:#ffffff;">${title}</h1>
+    const innerRows = `<tr>
+            <td bgcolor="#0f0f0f" style="padding:32px 32px 28px 32px;background-color:#0f0f0f;">
+              <p style="margin:0 0 14px 0;font-family:${monoStack};font-size:10px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#d4d4d8;"><span style="color:${accent};font-size:10px;line-height:1;">&#9679;</span>&nbsp;&nbsp;PRIORITY INVITE</p>
+              <h1 style="margin:0 0 18px 0;font-family:${fontStack};font-size:24px;line-height:1.24;font-weight:700;letter-spacing:-0.025em;color:#ffffff;">${title}</h1>
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td width="44" height="3" bgcolor="${accent}" style="background-color:${accent};font-size:0;line-height:0;border-radius:2px;">&nbsp;</td>
+                  <td width="32" height="2" bgcolor="${accent}" style="background-color:${accent};font-size:0;line-height:0;">&nbsp;</td>
                 </tr>
               </table>
             </td>
           </tr>
           <tr>
-            <td style="padding:28px 32px 26px 32px;">
+            <td style="padding:30px 32px 28px 32px;background-color:#ffffff;">
               ${paragraphs}
               ${ctaBlock}
             </td>
           </tr>
           <tr>
-            <td style="padding:18px 32px 22px 32px;border-top:1px solid #e4e4e7;background-color:#fafafa;">
+            <td style="padding:18px 32px 22px 32px;border-top:1px solid #ebebeb;background-color:#fafafa;">
               <p style="margin:0;font-size:12px;line-height:1.5;color:#71717a;">${safeFooter}</p>
             </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+          </tr>`;
+
+    return wrapEmailDocument({
+      title: safeSubject,
+      outerBg: "#f5f5f5",
+      cardBg: "#ffffff",
+      borderColor: "#e5e5e5",
+      borderRadius: 12,
+      maxWidth: 560,
+      preview,
+      innerRows,
+    });
   }
 
   // Default: "creator-drop" (Creator Resource Drop)
   const paragraphs = formatParagraphs(
     opts.body,
-    "margin:0 0 16px 0;font-size:15px;line-height:1.65;color:#3f3f46;"
+    `margin:0 0 16px 0;font-family:${fontStack};font-size:15px;line-height:1.7;color:#3f3f46;`
   );
   const ctaBlock =
     safeCtaUrl && safeCtaLabel
-      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 4px 0;">
+      ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 2px 0;">
           <tr>
-            <td align="center" bgcolor="${accent}" style="border-radius:10px;">
-              <a href="${escapeHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:block;padding:14px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;font-weight:700;color:${accentText};text-decoration:none;border-radius:10px;text-align:center;">${safeCtaLabel}</a>
+            <td align="left" bgcolor="${accent}" style="border-radius:8px;">
+              <a href="${escapeHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 26px;font-family:${fontStack};font-size:14px;font-weight:600;letter-spacing:-0.005em;color:${accentText};text-decoration:none;border-radius:8px;">${safeCtaLabel}</a>
             </td>
           </tr>
         </table>`
       : "";
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${safeSubject}</title>
-</head>
-<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e4e4e7;">
+  const innerRows = `<tr>
+            <td height="3" bgcolor="${accent}" style="background-color:${accent};font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
           <tr>
-            <td style="padding:32px 32px 26px 32px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;">
-                <tr>
-                  <td bgcolor="${accent}" style="padding:5px 12px;border-radius:999px;background-color:${accent};">
-                    <span style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${accentText};">RESOURCE DROP</span>
-                  </td>
-                </tr>
-              </table>
-              <h1 style="margin:0 0 16px 0;font-size:24px;line-height:1.28;font-weight:700;letter-spacing:-0.02em;color:#18181b;">${title}</h1>
+            <td style="padding:32px 32px 28px 32px;background-color:#ffffff;">
+              <p style="margin:0 0 12px 0;font-family:${fontStack};font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${accentOnLight};">RESOURCE DELIVERY</p>
+              <h1 style="margin:0 0 20px 0;font-family:${fontStack};font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.025em;color:#0f0f0f;">${title}</h1>
               ${paragraphs}
               ${ctaBlock}
             </td>
           </tr>
           <tr>
-            <td style="padding:18px 32px 24px 32px;border-top:1px solid #f4f4f5;">
+            <td style="padding:18px 32px 22px 32px;border-top:1px solid #f0f0f0;background-color:#fafafa;">
               <p style="margin:0;font-size:12px;line-height:1.5;color:#71717a;">${safeFooter}</p>
             </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+          </tr>`;
+
+  return wrapEmailDocument({
+    title: safeSubject,
+    outerBg: "#f5f5f5",
+    cardBg: "#ffffff",
+    borderColor: "#e5e5e5",
+    borderRadius: 12,
+    maxWidth: 560,
+    preview,
+    innerRows,
+  });
 }
 
 export function buildStarterCustomHtml(config?: Partial<StudioLeadEmailConfig>): string {
@@ -503,12 +550,15 @@ export function stepsToStudioLeadEmailConfig(
   const next: StudioLeadEmailConfig = { ...DEFAULT_STUDIO_LEAD_EMAIL_CONFIG };
   if (!Array.isArray(steps) || steps.length === 0) return next;
 
+  let hasAnyWaitForInput = false;
+  let hasEmailInput = false;
+
   for (const step of steps) {
     const cfg =
       step.config && typeof step.config === "object" ? step.config : {};
 
     if (step.stepType === "WAIT_FOR_INPUT") {
-      next.collectLeadEnabled = true;
+      hasAnyWaitForInput = true;
       const field = typeof cfg.field === "string" ? cfg.field : "";
       const prompt = typeof cfg.prompt === "string" ? cfg.prompt : "";
       const invalidPrompt =
@@ -518,6 +568,7 @@ export function stepsToStudioLeadEmailConfig(
         next.collectName = true;
         if (prompt) next.namePrompt = prompt;
       } else if (field === "email") {
+        hasEmailInput = true;
         if (prompt) next.emailPrompt = prompt;
         if (invalidPrompt) next.invalidEmailPrompt = invalidPrompt;
       } else if (field === "phone") {
@@ -569,6 +620,11 @@ export function stepsToStudioLeadEmailConfig(
     }
   }
 
+  if (hasAnyWaitForInput) {
+    next.collectLeadEnabled = true;
+    next.collectEmail = hasEmailInput;
+  }
+
   return next;
 }
 
@@ -598,19 +654,21 @@ export function studioLeadEmailConfigToSteps(
       });
     }
 
-    steps.push({
-      order: order++,
-      stepType: "WAIT_FOR_INPUT",
-      config: {
-        field: "email",
-        prompt:
-          config.emailPrompt.trim() ||
-          DEFAULT_STUDIO_LEAD_EMAIL_CONFIG.emailPrompt,
-        invalidPrompt:
-          config.invalidEmailPrompt.trim() ||
-          DEFAULT_STUDIO_LEAD_EMAIL_CONFIG.invalidEmailPrompt,
-      },
-    });
+    if (config.collectEmail) {
+      steps.push({
+        order: order++,
+        stepType: "WAIT_FOR_INPUT",
+        config: {
+          field: "email",
+          prompt:
+            config.emailPrompt.trim() ||
+            DEFAULT_STUDIO_LEAD_EMAIL_CONFIG.emailPrompt,
+          invalidPrompt:
+            config.invalidEmailPrompt.trim() ||
+            DEFAULT_STUDIO_LEAD_EMAIL_CONFIG.invalidEmailPrompt,
+        },
+      });
+    }
 
     if (config.collectPhone) {
       steps.push({
