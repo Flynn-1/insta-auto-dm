@@ -78,14 +78,48 @@ const FOOTER_COLUMNS = [
 
 export default function SiteFooter() {
   const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
   const year = new Date().getFullYear();
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    setSubscribed(true);
-    setEmail("");
+    const cleaned = email.trim();
+    if (!cleaned || submitting) return;
+    setSubmitting(true);
+    setStatusMsg(null);
+    try {
+      const res = await fetch("/api/newsletter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleaned, source: "footer" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusMsg({
+          type: "err",
+          text: data?.error || "Could not subscribe right now. Please try again.",
+        });
+        return;
+      }
+      setStatusMsg({
+        type: "ok",
+        text:
+          data?.message ||
+          "You're in! Watch your inbox for this week's DM playbook.",
+      });
+      setEmail("");
+    } catch {
+      setStatusMsg({
+        type: "err",
+        text: "Network error. Please try again.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -209,25 +243,28 @@ export default function SiteFooter() {
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
-                      if (subscribed) setSubscribed(false);
+                      if (statusMsg) setStatusMsg(null);
                     }}
                     placeholder="Enter your email"
                     className="h-12 w-full min-w-0 shrink-0 rounded-full border border-white/20 bg-black/50 px-5 text-base text-white placeholder:text-white/45 focus:border-[#fff100] focus:outline-none sm:w-auto sm:flex-1 sm:text-sm"
                   />
                   <button
                     type="submit"
-                    className="kinetic-cta h-12 shrink-0 whitespace-nowrap rounded-full bg-white px-6 font-mono text-xs font-bold uppercase tracking-[0.04em] text-[#0f0f0f] hover:bg-[#79ff72]"
+                    disabled={submitting}
+                    className="kinetic-cta h-12 shrink-0 whitespace-nowrap rounded-full bg-white px-6 font-mono text-xs font-bold uppercase tracking-[0.04em] text-[#0f0f0f] hover:bg-[#79ff72] disabled:opacity-60"
                   >
-                    Join Free
+                    {submitting ? "Joining..." : "Join Free"}
                   </button>
                 </div>
-                {subscribed && (
+                {statusMsg && (
                   <p
-                    role="status"
+                    role={statusMsg.type === "err" ? "alert" : "status"}
                     aria-live="polite"
-                    className="mt-2.5 font-mono text-xs text-[#79ff72]"
+                    className={`mt-2.5 font-mono text-xs ${
+                      statusMsg.type === "ok" ? "text-[#79ff72]" : "text-[#fca5a5]"
+                    }`}
                   >
-                    You&apos;re in! Watch your inbox for this week&apos;s DM playbook.
+                    {statusMsg.text}
                   </p>
                 )}
               </form>

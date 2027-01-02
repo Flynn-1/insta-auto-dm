@@ -7,6 +7,7 @@ export const SYSTEM_EMAIL_SLUGS = [
   "verify-email",
   "reset-password",
   "welcome",
+  "newsletter-welcome",
   "marketing",
 ] as const;
 
@@ -70,7 +71,7 @@ export const DEFAULT_SYSTEM_EMAIL_TEMPLATES: Record<
   },
   welcome: {
     slug: "welcome",
-    name: "Welcome Email",
+    name: "Onboarding Welcome",
     subject: "Welcome to cylrcDM Studio, {{name}}!",
     templateStyle: "creator-drop",
     brandColor: "#1D4ED8",
@@ -79,6 +80,20 @@ export const DEFAULT_SYSTEM_EMAIL_TEMPLATES: Record<
     ctaLabel: "Open Studio",
     ctaUrl: "https://dm.cylrc.in/dashboard",
     footerText: "Sent by cylrcDM Studio · Built for creators",
+    htmlBody: "",
+    useRawHtml: false,
+  },
+  "newsletter-welcome": {
+    slug: "newsletter-welcome",
+    name: "Newsletter Welcome",
+    subject: "You're in — Weekly Instagram Growth Playbooks",
+    templateStyle: "editorial-newsletter",
+    brandColor: "#0f0f0f",
+    headerTitle: "Welcome to the playbook",
+    body: "Hi {{name}},\n\nThanks for subscribing to cylrcDM's weekly Instagram growth playbooks.\n\nEvery week we share practical Reel-to-DM workflows, comment-trigger templates, and real creator experiments — straight to your inbox with zero fluff.",
+    ctaLabel: "Try cylrcDM Free",
+    ctaUrl: "https://cylrc.in",
+    footerText: "Sent by cylrcDM Studio · You subscribed at cylrc.in",
     htmlBody: "",
     useRawHtml: false,
   },

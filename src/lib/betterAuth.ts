@@ -64,6 +64,42 @@ export const auth = betterAuth({
           },
         }),
       },
+      update: {
+        before: async (data) => {
+          if (data.emailVerified === true && typeof data.id === "string") {
+            try {
+              const existing = await prisma.user.findUnique({
+                where: { id: data.id },
+                select: { email: true, name: true, emailVerified: true },
+              });
+              if (existing && !existing.emailVerified) {
+                const normalizedEmail = existing.email.trim().toLowerCase();
+                await prisma.newsletterSubscriber
+                  .upsert({
+                    where: { email: normalizedEmail },
+                    create: {
+                      email: normalizedEmail,
+                      name: existing.name || "",
+                      source: "onboarding",
+                      status: "subscribed",
+                    },
+                    update: {},
+                  })
+                  .catch(() => undefined);
+                await sendSystemTemplateEmail("welcome", normalizedEmail, {
+                  name: existing.name || "there",
+                  url: `${baseUrl}/dashboard`,
+                }).catch((err) =>
+                  console.warn("[mailer] onboarding welcome email failed:", err)
+                );
+              }
+            } catch {
+              // Never block verification if onboarding email or newsletter upsert fails.
+            }
+          }
+          return { data };
+        },
+      },
     },
   },
   emailAndPassword: {

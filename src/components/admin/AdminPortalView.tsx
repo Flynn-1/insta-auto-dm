@@ -12,6 +12,7 @@ import {
   LogOut,
   Mail,
   Monitor,
+  Newspaper,
   RefreshCw,
   Send,
   Settings2,
@@ -26,6 +27,7 @@ import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
 import JellySelect from "@/components/ui/JellySelect";
 import JellyTabs from "@/components/ui/JellyTabs";
 import AnnouncementBanner from "@/components/marketing/AnnouncementBanner";
+import NewsletterAdminTab from "./NewsletterAdminTab";
 import {
   EMAIL_TEMPLATE_PRESETS,
   type EmailTemplateStyle,
@@ -69,7 +71,7 @@ interface AdminHealth {
   smtpConfigured: boolean;
 }
 
-type AdminTab = "emails" | "site" | "overview";
+type AdminTab = "emails" | "newsletter" | "site" | "overview";
 
 export default function AdminPortalView({
   adminEmail,
@@ -85,7 +87,12 @@ export default function AdminPortalView({
   useEffect(() => {
     try {
       const param = new URLSearchParams(window.location.search).get("tab");
-      if (param === "emails" || param === "site" || param === "overview") {
+      if (
+        param === "emails" ||
+        param === "newsletter" ||
+        param === "site" ||
+        param === "overview"
+      ) {
         setTab(param);
       }
     } catch {
@@ -372,6 +379,12 @@ export default function AdminPortalView({
     icon: typeof Mail;
   }[] = [
     { id: "emails", label: "Email Studio", shortLabel: "Emails", icon: Mail },
+    {
+      id: "newsletter",
+      label: "Newsletter",
+      shortLabel: "News",
+      icon: Newspaper,
+    },
     { id: "site", label: "Site Studio", shortLabel: "Site", icon: Settings2 },
     {
       id: "overview",
@@ -1281,6 +1294,15 @@ export default function AdminPortalView({
               </div>
             </section>
           </div>
+        ) : tab === "newsletter" ? (
+          <NewsletterAdminTab
+            adminEmail={adminEmail}
+            onOpenEmailStudio={(slug) => {
+              setActiveSlug(slug);
+              setTab("emails");
+              setNotice(null);
+            }}
+          />
         ) : (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1289,8 +1311,8 @@ export default function AdminPortalView({
                   System Email Studio
                 </h1>
                 <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-                  Customize OTP, password reset, welcome, and marketing emails
-                  with live preview. Variables:{" "}
+                  Customize OTP, password reset, onboarding welcome, newsletter
+                  welcome, and marketing emails with live preview. Variables:{" "}
                   <code className="font-mono">{"{{name}}"}</code>,{" "}
                   <code className="font-mono">{"{{code}}"}</code>,{" "}
                   <code className="font-mono">{"{{url}}"}</code>,{" "}
