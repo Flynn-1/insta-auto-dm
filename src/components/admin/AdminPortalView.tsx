@@ -714,23 +714,48 @@ export default function AdminPortalView({
                     >
                       Scroll Speed
                     </label>
-                    <JellySelect
-                      id="site-marquee-speed"
-                      ariaLabel="Marquee scroll speed"
-                      value={siteSettings.announcementSpeed}
-                      onChange={(val) =>
-                        setSiteSettings((s) => ({
-                          ...s,
-                          announcementSpeed: val as SiteSettingsDto["announcementSpeed"],
-                        }))
-                      }
-                      options={[
-                        { value: "slow", label: "Slow (36s)" },
-                        { value: "normal", label: "Normal (22s)" },
-                        { value: "fast", label: "Fast (13s)" },
-                      ]}
-                      triggerClassName="h-10 rounded-xl bg-[var(--lg-surface-2)] text-xs"
-                    />
+                    <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <JellySelect
+                          id="site-marquee-speed"
+                          ariaLabel="Marquee scroll speed"
+                          value={siteSettings.announcementSpeed}
+                          onChange={(val) =>
+                            setSiteSettings((s) => ({
+                              ...s,
+                              announcementSpeed:
+                                val as SiteSettingsDto["announcementSpeed"],
+                            }))
+                          }
+                          options={[
+                            { value: "slow", label: "Slow (36s)" },
+                            { value: "normal", label: "Normal (22s)" },
+                            { value: "fast", label: "Fast (13s)" },
+                            { value: "custom", label: "Custom (seconds)" },
+                          ]}
+                          triggerClassName="h-10 rounded-xl bg-[var(--lg-surface-2)] text-xs"
+                        />
+                      </div>
+                      {siteSettings.announcementSpeed === "custom" && (
+                        <input
+                          type="number"
+                          min={5}
+                          max={120}
+                          aria-label="Custom scroll speed in seconds"
+                          value={siteSettings.announcementSpeedSec}
+                          onChange={(e) =>
+                            setSiteSettings((s) => ({
+                              ...s,
+                              announcementSpeedSec: Math.min(
+                                120,
+                                Math.max(5, Number(e.target.value) || 22)
+                              ),
+                            }))
+                          }
+                          className="h-10 w-20 shrink-0 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-2.5 text-center font-mono text-xs tabular-nums focus:outline-none"
+                        />
+                      )}
+                    </div>
                   </div>
                 </div>
 

@@ -1,11 +1,19 @@
 import Link from "next/link";
 import type { SiteSettingsDto } from "@/lib/siteSettingsDefaults";
 
-const SPEED_SECONDS: Record<SiteSettingsDto["announcementSpeed"], string> = {
+const SPEED_SECONDS: Record<Exclude<SiteSettingsDto["announcementSpeed"], "custom">, string> = {
   slow: "36s",
   normal: "22s",
   fast: "13s",
 };
+
+function getMarqueeDuration(site: SiteSettingsDto): string {
+  if (site.announcementSpeed === "custom") {
+    const sec = Math.min(120, Math.max(5, Math.round(Number(site.announcementSpeedSec) || 22)));
+    return `${sec}s`;
+  }
+  return SPEED_SECONDS[site.announcementSpeed] || "22s";
+}
 
 export default function AnnouncementBanner({
   site,
@@ -24,7 +32,7 @@ export default function AnnouncementBanner({
   }
 
   if (site.announcementMode === "marquee") {
-    const duration = SPEED_SECONDS[site.announcementSpeed] || "22s";
+    const duration = getMarqueeDuration(site);
     const items = Array.from({ length: 4 });
 
     const track = (

@@ -22,9 +22,15 @@ export async function getSiteSettings(): Promise<SiteSettingsDto> {
     const mode: AnnouncementMode =
       parsed.announcementMode === "marquee" ? "marquee" : "static";
     const speed: AnnouncementSpeed =
-      parsed.announcementSpeed === "slow" || parsed.announcementSpeed === "fast"
+      parsed.announcementSpeed === "slow" ||
+      parsed.announcementSpeed === "fast" ||
+      parsed.announcementSpeed === "custom"
         ? parsed.announcementSpeed
         : "normal";
+    const rawSec = Number(parsed.announcementSpeedSec);
+    const speedSec = Number.isFinite(rawSec)
+      ? Math.min(120, Math.max(5, Math.round(rawSec)))
+      : DEFAULT_SITE_SETTINGS.announcementSpeedSec;
 
     return {
       announcementEnabled:
@@ -67,6 +73,7 @@ export async function getSiteSettings(): Promise<SiteSettingsDto> {
       ),
       announcementBgImageUrl: sanitizeImageUrl(parsed.announcementBgImageUrl),
       announcementSpeed: speed,
+      announcementSpeedSec: speedSec,
       maintenanceEnabled:
         typeof parsed.maintenanceEnabled === "boolean"
           ? parsed.maintenanceEnabled

@@ -1,5 +1,5 @@
 export type AnnouncementMode = "static" | "marquee";
-export type AnnouncementSpeed = "slow" | "normal" | "fast";
+export type AnnouncementSpeed = "slow" | "normal" | "fast" | "custom";
 
 export interface SiteSettingsDto {
   announcementEnabled: boolean;
@@ -14,6 +14,7 @@ export interface SiteSettingsDto {
   announcementHref: string;
   announcementBgImageUrl: string;
   announcementSpeed: AnnouncementSpeed;
+  announcementSpeedSec: number;
   maintenanceEnabled: boolean;
   maintenanceMessage: string;
   allowSignups: boolean;
@@ -33,6 +34,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDto = {
   announcementHref: "/templates",
   announcementBgImageUrl: "",
   announcementSpeed: "normal",
+  announcementSpeedSec: 22,
   maintenanceEnabled: false,
   maintenanceMessage: "",
   allowSignups: true,
