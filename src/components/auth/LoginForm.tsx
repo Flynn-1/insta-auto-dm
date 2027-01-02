@@ -165,25 +165,25 @@ export default function LoginForm({
         />
       )}
 
-      {notice && (
-        <div
-          role="status"
-          className="mb-4 rounded-2xl border border-[#bbf7d0] bg-[#f0fdf4] px-3.5 py-2.5 text-xs font-medium text-[#166534] sm:mb-5 sm:text-sm"
-        >
-          {notice}
-        </div>
-      )}
-
-      {error && (
-        <div
-          id={errorId}
-          role="alert"
-          className="mb-4 flex items-start gap-2 rounded-2xl border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-xs font-medium text-[#991b1b] sm:mb-5 sm:text-sm"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
+      <div className="mb-3 min-h-[44px] sm:mb-4">
+        {notice ? (
+          <div
+            role="status"
+            className="rounded-2xl border border-[#bbf7d0] bg-[#f0fdf4] px-3.5 py-2.5 text-xs font-medium text-[#166534] sm:text-sm"
+          >
+            {notice}
+          </div>
+        ) : error ? (
+          <div
+            id={errorId}
+            role="alert"
+            className="flex items-start gap-2 rounded-2xl border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-xs font-medium text-[#991b1b] sm:text-sm"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        ) : null}
+      </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-3.5 sm:space-y-4">
         {mode === "register" && (
