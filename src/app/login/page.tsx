@@ -71,7 +71,7 @@ export default async function LoginPage() {
           </Link>
         </div>
 
-        <div className="mx-auto flex w-full max-w-[430px] flex-1 items-center py-4">
+        <div className="mx-auto flex w-full max-w-[450px] flex-1 items-start pb-6 pt-6 sm:pt-10 lg:pt-[12vh]">
           <div className="w-full">
             <LoginForm demoEnabled={isDemoModeEnabled()} />
           </div>

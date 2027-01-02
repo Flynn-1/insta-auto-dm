@@ -130,15 +130,15 @@ export default function LoginForm({
 
   return (
     <div className="rounded-[28px] border border-[#0f0f0f]/12 bg-white p-5 text-[#0f0f0f] shadow-[0_20px_50px_rgba(15,15,15,0.08)] sm:p-8">
-      <div className="mb-4 sm:mb-6">
-        <h2 className="heading-balance font-display text-2xl font-bold leading-tight tracking-[-0.025em] text-[#0f0f0f] sm:text-3xl">
+      <div className="mb-4 min-h-[80px] sm:mb-6 sm:min-h-[84px]">
+        <h2 className="heading-balance whitespace-nowrap font-display text-2xl font-bold leading-tight tracking-[-0.025em] text-[#0f0f0f] sm:text-[28px]">
           {mode === "login"
             ? "Welcome back"
             : mode === "forgot"
               ? "Reset your password"
               : "Create your free account"}
         </h2>
-        <p className="mt-1.5 text-xs text-[#525252] sm:text-sm">
+        <p className="mt-1.5 min-h-[36px] text-xs text-[#525252] sm:min-h-[40px] sm:text-sm">
           {mode === "login"
             ? "Sign in to manage your Instagram automations and inbox."
             : mode === "forgot"
