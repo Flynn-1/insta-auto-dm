@@ -382,8 +382,15 @@ export async function listRealInboxThreads(
     .map((c) => {
       const key = `${c.accountId}:${c.igUserId}`;
       const contactJobs = jobsByKey.get(key) || [];
-      const messages = contactJobs.flatMap((j) => expandJobToMessages(j));
       const customFields = parseCustomFieldsJson(c.customFieldsJson);
+      const deletedSet = new Set(
+        Array.isArray(customFields._deletedMessageIds)
+          ? (customFields._deletedMessageIds as string[])
+          : []
+      );
+      const messages = contactJobs
+        .flatMap((j) => expandJobToMessages(j))
+        .filter((m) => !deletedSet.has(m.id));
       const meta = readThreadMeta(customFields);
       const within24h = isWithin24HourWindow(c.lastInteractionAt);
       const lastIso = c.lastInteractionAt.toISOString();

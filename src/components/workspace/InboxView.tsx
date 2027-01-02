@@ -181,6 +181,35 @@ export default function InboxView() {
   const autoPopoverRef = useRef<HTMLDivElement>(null);
   const cannedEditorRef = useRef<HTMLDivElement>(null);
 
+  const handleDeleteMessage = async (contactId: string, messageId: string) => {
+    try {
+      const res = await fetch("/api/inbox", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contactId, messageId }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || "Could not delete message.");
+        return;
+      }
+      invalidateCachedJson("/api/inbox");
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.contactId !== contactId
+            ? t
+            : {
+                ...t,
+                messages: t.messages.filter((m) => m.id !== messageId),
+              }
+        )
+      );
+      showToast("Message deleted from Live Chat.");
+    } catch {
+      showToast("Network error deleting message.");
+    }
+  };
+
   const handleDeleteChat = async (contactId: string) => {
     setDeletingChat(true);
     try {
@@ -891,7 +920,9 @@ export default function InboxView() {
                   }}
                   label={
                     <span className="hidden whitespace-nowrap font-mono text-[11px] uppercase lg:inline">
-                      {activeThread.botPaused ? "Bot Paused" : "Bot Active"}
+                      {activeThread.botPaused
+                        ? `Bot Paused${activeThread.botPausedUntil ? ` · ${formatWindowRemaining(activeThread.botPausedUntil).replace(" left", "")}` : ""}`
+                        : "Bot Active"}
                     </span>
                   }
                 />
@@ -990,7 +1021,7 @@ export default function InboxView() {
                 activeThread.messages.map((m) => {
                   if (m.direction === "INBOUND") {
                     return (
-                      <div key={m.id} className="flex flex-col items-start">
+                      <div key={m.id} className="group flex flex-col items-start">
                         <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#525252]">
                           <span>
                             @{activeThread.username || activeThread.igUserId}
@@ -1002,8 +1033,21 @@ export default function InboxView() {
                           )}
                           <span>· {formatShortAge(m.createdAt)}</span>
                         </div>
-                        <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-[#0f0f0f]/10 bg-white px-4 py-2.5 text-sm leading-relaxed text-[#0f0f0f] shadow-2xs sm:max-w-[72%]">
-                          {m.text}
+                        <div className="flex max-w-[85%] items-center gap-1.5 sm:max-w-[72%]">
+                          <div className="rounded-2xl rounded-tl-sm border border-[#0f0f0f]/10 bg-white px-4 py-2.5 text-sm leading-relaxed text-[#0f0f0f] shadow-2xs">
+                            {m.text}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleDeleteMessage(activeThread.contactId, m.id)
+                            }
+                            aria-label="Delete message"
+                            title="Delete message"
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#fecaca] bg-white text-[#991b1b] opacity-0 transition hover:bg-[#fef2f2] focus-visible:opacity-100 group-hover:opacity-100"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
                         </div>
                       </div>
                     );
@@ -1012,7 +1056,7 @@ export default function InboxView() {
                   const isAgent = m.direction === "AGENT";
                   const isAi = m.direction === "AI";
                   return (
-                    <div key={m.id} className="flex flex-col items-end">
+                    <div key={m.id} className="group flex flex-col items-end">
                       <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#525252]">
                         {isAgent ? (
                           <>
@@ -1035,18 +1079,31 @@ export default function InboxView() {
                         )}
                       </div>
 
-                      <div
-                        className={`max-w-[85%] space-y-2 rounded-2xl rounded-tr-sm px-4 py-3 text-sm leading-relaxed text-white shadow-sm sm:max-w-[72%] ${
-                          isAgent ? "bg-[#0f0f0f]" : "bg-[#262626]"
-                        }`}
-                      >
-                        <p className="whitespace-pre-wrap">{m.text}</p>
-                        {m.buttonTitle && (
-                          <div className="flex items-center justify-center gap-1.5 rounded-xl bg-[#3a3a3c] px-3 py-2 text-xs font-semibold text-white">
-                            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{m.buttonTitle}</span>
-                          </div>
-                        )}
+                      <div className="flex max-w-[85%] items-center gap-1.5 sm:max-w-[72%]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleDeleteMessage(activeThread.contactId, m.id)
+                          }
+                          aria-label="Delete message"
+                          title="Delete message"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#fecaca] bg-white text-[#991b1b] opacity-0 transition hover:bg-[#fef2f2] focus-visible:opacity-100 group-hover:opacity-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <div
+                          className={`space-y-2 rounded-2xl rounded-tr-sm px-4 py-3 text-sm leading-relaxed text-white shadow-sm ${
+                            isAgent ? "bg-[#0f0f0f]" : "bg-[#262626]"
+                          }`}
+                        >
+                          <p className="whitespace-pre-wrap">{m.text}</p>
+                          {m.buttonTitle && (
+                            <div className="flex items-center justify-center gap-1.5 rounded-xl bg-[#3a3a3c] px-3 py-2 text-xs font-semibold text-white">
+                              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{m.buttonTitle}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );

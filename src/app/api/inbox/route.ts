@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { isDemoUser } from "@/lib/demoStore";
+import { parseCustomFieldsJson } from "@/lib/contacts";
 import {
   listDemoInboxThreads,
   listRealInboxThreads,
@@ -124,6 +125,7 @@ export async function PATCH(request: NextRequest) {
 
 const deleteThreadSchema = z.object({
   contactId: z.string().min(1).max(128),
+  messageId: z.string().min(1).max(256).optional(),
 });
 
 export async function DELETE(request: NextRequest) {
@@ -156,10 +158,33 @@ export async function DELETE(request: NextRequest) {
         id: parsed.data.contactId,
         account: { userId: user.id },
       },
-      select: { id: true, accountId: true, igUserId: true },
+      select: {
+        id: true,
+        accountId: true,
+        igUserId: true,
+        customFieldsJson: true,
+      },
     });
     if (!contact) {
       return NextResponse.json({ error: "Chat not found" }, { status: 404 });
+    }
+
+    if (parsed.data.messageId) {
+      const nextFields = parseCustomFieldsJson(contact.customFieldsJson);
+      const existingDeleted = Array.isArray(nextFields._deletedMessageIds)
+        ? (nextFields._deletedMessageIds as string[])
+        : [];
+      if (!existingDeleted.includes(parsed.data.messageId)) {
+        nextFields._deletedMessageIds = [
+          ...existingDeleted.slice(-499),
+          parsed.data.messageId,
+        ];
+      }
+      await prisma.contact.update({
+        where: { id: contact.id },
+        data: { customFieldsJson: JSON.stringify(nextFields) },
+      });
+      return NextResponse.json({ ok: true, deletedMessageId: parsed.data.messageId });
     }
 
     await prisma.$transaction([

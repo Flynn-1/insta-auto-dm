@@ -229,11 +229,7 @@ export async function POST(request: NextRequest) {
               },
             },
           });
-          if (
-            c &&
-            (c.tagsJson.includes("opted-out") ||
-              (await isContactBotPaused(account.id, recipientId)))
-          ) {
+          if (c && c.tagsJson.includes("opted-out")) {
             continue;
           }
 
@@ -305,7 +301,7 @@ export async function POST(request: NextRequest) {
           const c = await prisma.contact.findUnique({
             where: { accountId_igUserId: { accountId: account.id, igUserId: recipientId } }
           });
-          if (c && (c.tagsJson.includes("opted-out") || await isContactBotPaused(account.id, recipientId))) {
+          if (c && c.tagsJson.includes("opted-out")) {
             continue;
           }
 
