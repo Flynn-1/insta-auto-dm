@@ -119,9 +119,16 @@ export interface AuthUser {
 }
 
 function getSessionSecret(): string {
-  const secret = (process.env.SIG_K1 || process.env.SESSION_SECRET)?.trim();
+  const rawSig = process.env.SIG_K1;
+  const rawLegacy = process.env.SESSION_SECRET;
+  const secret = (rawSig || rawLegacy)?.trim().replace(/^["']|["']$/g, "");
   if (process.env.NODE_ENV === "production" && !secret) {
-    throw new Error("SIG_K1 must be set in production");
+    const envKeys = Object.keys(process.env).filter((k) =>
+      /SIG|SESS|CRON|ENC|DB_HOST/i.test(k)
+    );
+    throw new Error(
+      `SIG_K1 must be set in production (sigType=${typeof rawSig}, sigLen=${rawSig?.length ?? -1}, legacyLen=${rawLegacy?.length ?? -1}, keys=[${envKeys.join(",")}])`
+    );
   }
   return secret || "dev-session-secret";
 }
