@@ -120,16 +120,38 @@ export default function EmailAutomationsList({
 
   return (
     <div className="space-y-4">
-      {/* Header matching My Automations */}
+      {/* Folder Tabs Bar + New Template CTA */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight">
-            Email Studio
-          </h1>
-          <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-            Click any email automation to open its Flow Builder, or edit directly.
-          </p>
+        <div className="no-scrollbar flex max-w-full items-center overflow-x-auto">
+          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-1">
+            {folders.map((f) => {
+              const active = folder === f.key;
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setFolder(f.key)}
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition ${
+                    active
+                      ? "bg-[#0f0f0f] text-white"
+                      : "text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
+                  }`}
+                >
+                  <Folder className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
+                  <span>{f.label}</span>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      active ? "text-white/75" : "text-[var(--lg-text-muted)]"
+                    }`}
+                  >
+                    {f.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
+
         <button
           type="button"
           onClick={onNewTemplate}
@@ -138,37 +160,6 @@ export default function EmailAutomationsList({
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           New Template
         </button>
-      </div>
-
-      {/* Folder Tabs Bar */}
-      <div className="no-scrollbar flex max-w-full items-center overflow-x-auto">
-        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-1">
-          {folders.map((f) => {
-            const active = folder === f.key;
-            return (
-              <button
-                key={f.key}
-                type="button"
-                onClick={() => setFolder(f.key)}
-                className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition ${
-                  active
-                    ? "bg-[#0f0f0f] text-white"
-                    : "text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
-                }`}
-              >
-                <Folder className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
-                <span>{f.label}</span>
-                <span
-                  className={`font-mono text-[11px] tabular-nums ${
-                    active ? "text-white/75" : "text-[var(--lg-text-muted)]"
-                  }`}
-                >
-                  {f.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
       </div>
 
       {/* Search + View Toggle Row */}
