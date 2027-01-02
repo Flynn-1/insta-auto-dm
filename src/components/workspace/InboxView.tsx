@@ -68,6 +68,43 @@ function avatarTone(seed: string): string {
   return AVATAR_TONES[sum % AVATAR_TONES.length];
 }
 
+function ContactAvatar({
+  thread,
+  sizeClass,
+  textClass,
+}: {
+  thread: InboxThread;
+  sizeClass: string;
+  textClass: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  const src = thread.avatarUrl && !broken ? thread.avatarUrl : null;
+
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={thread.username ? `@${thread.username}` : thread.name || "Avatar"}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(true)}
+        className={`${sizeClass} shrink-0 rounded-full border border-[#0f0f0f]/10 bg-[#f5f5f5] object-cover`}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-full font-bold ${textClass} ${avatarTone(
+        thread.contactId
+      )}`}
+    >
+      {getInitials(thread)}
+    </span>
+  );
+}
+
 function getInitials(t: InboxThread): string {
   const raw = (t.name || t.username || t.igUserId || "?").replace(/^@/, "");
   return raw.slice(0, 2).toUpperCase();
@@ -683,13 +720,11 @@ export default function InboxView() {
                   }`}
                 >
                   <div className="relative shrink-0">
-                    <span
-                      className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold ${avatarTone(
-                        t.contactId
-                      )}`}
-                    >
-                      {getInitials(t)}
-                    </span>
+                    <ContactAvatar
+                      thread={t}
+                      sizeClass="h-10 w-10"
+                      textClass="text-xs"
+                    />
                     {t.within24h && (
                       <span
                         title="24h window open"
@@ -774,13 +809,11 @@ export default function InboxView() {
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarTone(
-                    activeThread.contactId
-                  )}`}
-                >
-                  {getInitials(activeThread)}
-                </span>
+                <ContactAvatar
+                  thread={activeThread}
+                  sizeClass="h-9 w-9"
+                  textClass="text-xs"
+                />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="truncate text-sm font-bold text-[#0f0f0f]">
@@ -1422,13 +1455,11 @@ export default function InboxView() {
 
           <div className="no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 text-xs">
             <div className="flex items-center gap-3">
-              <span
-                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold ${avatarTone(
-                  activeThread.contactId
-                )}`}
-              >
-                {getInitials(activeThread)}
-              </span>
+              <ContactAvatar
+                thread={activeThread}
+                sizeClass="h-12 w-12"
+                textClass="text-sm"
+              />
               <div className="min-w-0">
                 <p className="truncate font-display text-base font-bold text-[#0f0f0f]">
                   {activeThread.name ||

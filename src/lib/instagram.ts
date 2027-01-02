@@ -847,3 +847,40 @@ export async function fetchInstagramMediaComments(opts: {
 
   return results;
 }
+
+const IG_AVATAR_CACHE_TTL_MS = 60 * 60 * 1000;
+const igAvatarCache = new Map<string, { url: string | null; exp: number }>();
+
+export async function fetchInstagramUserProfilePic(
+  accessToken: string,
+  userId: string
+): Promise<string | null> {
+  if (!userId || userId.startsWith("demo_")) return null;
+  const cached = igAvatarCache.get(userId);
+  if (cached && cached.exp > Date.now()) {
+    return cached.url;
+  }
+
+  try {
+    const base = getGraphBaseForToken(accessToken);
+    const params = new URLSearchParams({
+      fields: "profile_pic",
+      access_token: accessToken,
+    });
+    const res = await fetch(`${base}/${encodeURIComponent(userId)}?${params.toString()}`);
+    if (!res.ok) {
+      igAvatarCache.set(userId, { url: null, exp: Date.now() + 10 * 60 * 1000 });
+      return null;
+    }
+    const data = (await res.json()) as { profile_pic?: string };
+    const url =
+      typeof data.profile_pic === "string" && /^https?:\/\//i.test(data.profile_pic)
+        ? data.profile_pic
+        : null;
+    igAvatarCache.set(userId, { url, exp: Date.now() + IG_AVATAR_CACHE_TTL_MS });
+    return url;
+  } catch {
+    igAvatarCache.set(userId, { url: null, exp: Date.now() + 5 * 60 * 1000 });
+    return null;
+  }
+}

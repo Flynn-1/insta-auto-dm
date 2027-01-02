@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { decryptToken } from "./crypto";
 import { sendSocialCarousel, sendSocialDm } from "./social";
+import { fetchInstagramUserProfilePic } from "./instagram";
 import {
   interpolateMessage,
   pickDmVariant,
@@ -43,6 +44,7 @@ export interface InboxThread {
   igUserId: string;
   username: string | null;
   name: string | null;
+  avatarUrl?: string | null;
   email: string | null;
   phone: string | null;
   tags: string[];
@@ -307,7 +309,15 @@ export async function listRealInboxThreads(
       ...(userId ? { account: { userId } } : {})
     },
     include: {
-      account: { select: { id: true, username: true } },
+      account: {
+        select: {
+          id: true,
+          username: true,
+          profilePictureUrl: true,
+          accessTokenEnc: true,
+          platform: true,
+        },
+      },
     },
     orderBy: { lastInteractionAt: "desc" },
     take: 250,
@@ -338,6 +348,36 @@ export async function listRealInboxThreads(
     jobsByKey.set(key, arr);
   }
 
+  const tokenByAccountId = new Map<string, string>();
+  for (const c of contacts) {
+    if (!tokenByAccountId.has(c.accountId) && c.account.platform !== "FACEBOOK") {
+      try {
+        tokenByAccountId.set(c.accountId, decryptToken(c.account.accessTokenEnc));
+      } catch {
+        tokenByAccountId.set(c.accountId, "");
+      }
+    }
+  }
+
+  const avatarEntries = await Promise.all(
+    contacts.slice(0, 60).map(async (c): Promise<[string, string | null]> => {
+      if (
+        c.username &&
+        c.account.username &&
+        c.username.replace(/^@/, "").toLowerCase() ===
+          c.account.username.replace(/^@/, "").toLowerCase() &&
+        c.account.profilePictureUrl
+      ) {
+        return [c.id, c.account.profilePictureUrl];
+      }
+      const token = tokenByAccountId.get(c.accountId);
+      if (!token) return [c.id, null];
+      const pic = await fetchInstagramUserProfilePic(token, c.igUserId);
+      return [c.id, pic];
+    })
+  );
+  const avatarByContactId = new Map<string, string | null>(avatarEntries);
+
   return contacts
     .map((c) => {
       const key = `${c.accountId}:${c.igUserId}`;
@@ -357,6 +397,7 @@ export async function listRealInboxThreads(
         igUserId: c.igUserId,
         username: c.username,
         name: c.name,
+        avatarUrl: avatarByContactId.get(c.id) || null,
         email: c.email,
         phone: c.phone,
         tags: parseTagsJson(c.tagsJson),
