@@ -3386,7 +3386,10 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
             </span>
           ) : (
             <span className="pointer-events-none min-w-0 truncate">
-              Tap step to edit · Scroll to pan · Ctrl+scroll to zoom
+              <span className="sm:hidden">Tap step · Drag to pan</span>
+              <span className="hidden sm:inline">
+                Tap step to edit · Scroll to pan · Ctrl+scroll to zoom
+              </span>
             </span>
           )}
         </div>

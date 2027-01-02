@@ -294,7 +294,7 @@ export default function WorkspaceShell({
       {/* Main Content */}
       <div
         className={`flex min-h-0 min-w-0 flex-1 flex-col md:pb-0 md:pt-0 ${
-          isInboxRoute
+          isInboxRoute || isStudioRoute
             ? "pb-0 pt-0"
             : "pb-[calc(92px+env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))]"
         }`}

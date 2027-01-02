@@ -861,7 +861,7 @@ export default function InboxView() {
         {activeThread ? (
           <>
             {/* Conversation Top Bar */}
-            <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--lg-glass-border)] bg-white px-3.5 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:flex-nowrap md:pt-2 sm:px-5">
+            <header className="flex shrink-0 flex-col gap-2 border-b border-[var(--lg-glass-border)] bg-white px-3.5 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-5 md:flex-row md:items-center md:justify-between md:pt-2">
               <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
                 <button
                   type="button"
@@ -876,8 +876,8 @@ export default function InboxView() {
                   sizeClass="h-9 w-9"
                   textClass="text-xs"
                 />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-2">
                     <h2 className="truncate text-sm font-bold text-[#0f0f0f]">
                       {activeThread.name ||
                         (activeThread.username
@@ -904,7 +904,7 @@ export default function InboxView() {
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <div className="flex w-full shrink-0 items-center justify-between gap-2 md:w-auto md:justify-end">
                 <JellySwitch
                   size="sm"
                   checked={!activeThread.botPaused}
@@ -919,13 +919,15 @@ export default function InboxView() {
                     );
                   }}
                   label={
-                    <span className="hidden whitespace-nowrap font-mono text-[11px] uppercase lg:inline">
+                    <span className="whitespace-nowrap font-mono text-[11px] uppercase md:hidden lg:inline">
                       {activeThread.botPaused
-                        ? `Bot Paused${activeThread.botPausedUntil ? ` · ${formatWindowRemaining(activeThread.botPausedUntil).replace(" left", "")}` : ""}`
+                        ? `Paused${activeThread.botPausedUntil ? ` · ${formatWindowRemaining(activeThread.botPausedUntil).replace(" left", "")}` : ""}`
                         : "Bot Active"}
                     </span>
                   }
                 />
+
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
 
                 <button
                   type="button"
@@ -1005,6 +1007,7 @@ export default function InboxView() {
                     <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
                   )}
                 </button>
+                </div>
               </div>
             </header>
 
@@ -1303,7 +1306,7 @@ export default function InboxView() {
                         )}
                         <span>{draftingAi ? "Drafting..." : "AI Draft"}</span>
                       </button>
-                      <span className="inline-flex shrink-0 items-center gap-1 pl-1 font-mono text-[10px] font-bold uppercase text-[#525252]">
+                      <span className="hidden shrink-0 items-center gap-1 pl-1 font-mono text-[10px] font-bold uppercase text-[#525252] sm:inline-flex">
                         Quick:
                       </span>
                       {cannedReplies.map((qr, idx) => (
@@ -1468,9 +1471,9 @@ export default function InboxView() {
                       }}
                       placeholder={`Message @${
                         activeThread.username || activeThread.igUserId
-                      }... (Enter to send)`}
+                      }...`}
                       aria-label="Reply in Instagram Direct"
-                      className="min-h-[42px] flex-1 resize-none rounded-2xl border border-[#0f0f0f]/15 bg-[#f5f5f5] px-4 py-2.5 text-base text-[#0f0f0f] placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none sm:text-sm"
+                      className="min-h-[42px] flex-1 resize-none rounded-2xl border border-[#0f0f0f]/15 bg-[#f5f5f5] px-4 py-2.5 text-base leading-snug text-[#0f0f0f] placeholder:truncate placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none sm:text-sm"
                     />
                     <button
                       type="submit"

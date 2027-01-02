@@ -865,12 +865,12 @@ export default function ReelStudio() {
     <div
       className={`flex flex-col bg-transparent text-[var(--lg-text-primary)] ${
         builderMode === "flow"
-          ? "h-[calc(100dvh-152px)] max-h-[calc(100dvh-152px)] shrink-0 overflow-hidden md:h-[100dvh] md:max-h-[100dvh]"
+          ? "h-[100dvh] max-h-[100dvh] shrink-0 overflow-hidden"
           : "min-h-[100dvh] flex-1 lg:h-[100dvh] lg:max-h-[100dvh] lg:flex-none lg:shrink-0 lg:overflow-hidden"
       }`}
     >
       {/* Liquid Glass Builder Top Bar */}
-      <header className="lg-clear-glass sticky top-0 z-40 flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-2 border-x-0 border-t-0 px-3 py-2 md:flex-nowrap md:gap-3 lg:px-4">
+      <header className="lg-clear-glass sticky top-0 z-40 flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-2 border-x-0 border-t-0 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:flex-nowrap md:gap-3 md:pt-2 lg:px-4">
         {/* Left: Breadcrumb Automations > Editable Title + LIVE/STOPPED badge */}
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
           <Link
