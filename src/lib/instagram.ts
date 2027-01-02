@@ -68,7 +68,6 @@ export function getInstagramOAuthUrl(state?: string): string {
       override_default_response_type: "true",
       redirect_uri: redirectUri,
       response_type: "code",
-      prompt: "login",
     });
     if (state) {
       params.set("state", state);
@@ -302,20 +301,28 @@ export async function refreshLongLivedToken(currentToken: string): Promise<{
 }
 
 export async function fetchInstagramProfile(
-  accessToken: string
+  accessToken: string,
+  igUserId?: string
 ): Promise<IgProfile> {
+  // Unified Login / Facebook tokens start with "EAA" and must query graph.facebook.com.
+  const useFbGraph = accessToken.startsWith("EAA") && Boolean(igUserId);
+  const endpoint = useFbGraph
+    ? `https://graph.facebook.com/v22.0/${encodeURIComponent(igUserId!)}`
+    : `${IG_GRAPH_BASE}/me`;
   const params = new URLSearchParams({
-    fields: "user_id,username,name,profile_picture_url",
+    fields: useFbGraph
+      ? "id,username,name,profile_picture_url"
+      : "user_id,username,name,profile_picture_url",
     access_token: accessToken,
   });
-  const res = await fetch(`${IG_GRAPH_BASE}/me?${params.toString()}`);
+  const res = await fetch(`${endpoint}?${params.toString()}`);
   const data = await res.json();
   if (!res.ok || !data.username) {
     throw new Error(`Failed to fetch IG profile: ${JSON.stringify(data)}`);
   }
   return {
-    id: String(data.user_id || data.id),
-    user_id: data.user_id ? String(data.user_id) : undefined,
+    id: String(data.user_id || data.id || igUserId),
+    user_id: data.user_id ? String(data.user_id) : igUserId,
     username: data.username,
     name: data.name,
     profile_picture_url: data.profile_picture_url,

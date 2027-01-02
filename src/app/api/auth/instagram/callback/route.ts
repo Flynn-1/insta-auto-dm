@@ -64,7 +64,10 @@ export async function GET(request: NextRequest) {
     }
 
     const tokenResult = await exchangeCodeForLongLivedToken(code);
-    const profile = await fetchInstagramProfile(tokenResult.accessToken);
+    const profile = await fetchInstagramProfile(
+      tokenResult.accessToken,
+      tokenResult.igUserId
+    );
     const igUserId = profile.id || tokenResult.igUserId;
 
     const existing = await prisma.instagramAccount.findUnique({
