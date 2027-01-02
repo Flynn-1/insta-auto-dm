@@ -5,7 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { requireAdminUser } from "@/lib/adminAuth";
 import { getSystemSmtpConfig } from "@/lib/mailer";
 import {
+  CUSTOM_EMAIL_SLUG_REGEX,
   DEFAULT_SYSTEM_EMAIL_TEMPLATES,
+  isBuiltInEmailSlug,
   renderSystemEmail,
 } from "@/lib/systemEmails";
 import type { EmailTemplateStyle } from "@/lib/emailTemplates";
@@ -16,7 +18,10 @@ const sendSchema = z.object({
   audience: z.enum(["all", "footer", "onboarding", "test"]).default("all"),
   testEmail: z.string().trim().toLowerCase().email().optional(),
   templateSlug: z
-    .enum(["newsletter-welcome", "welcome", "marketing"])
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(CUSTOM_EMAIL_SLUG_REGEX)
     .default("marketing"),
   subject: z.string().trim().min(1).max(200).optional(),
   headerTitle: z.string().trim().min(1).max(140).optional(),
@@ -80,7 +85,15 @@ export async function POST(request: NextRequest) {
   const customRow = await prisma.systemEmailTemplate
     .findUnique({ where: { slug: templateSlug } })
     .catch(() => null);
-  const baseDef = DEFAULT_SYSTEM_EMAIL_TEMPLATES[templateSlug];
+  const baseDef = isBuiltInEmailSlug(templateSlug)
+    ? DEFAULT_SYSTEM_EMAIL_TEMPLATES[templateSlug]
+    : DEFAULT_SYSTEM_EMAIL_TEMPLATES.marketing;
+  if (!customRow && !isBuiltInEmailSlug(templateSlug)) {
+    return NextResponse.json(
+      { error: "Selected custom template was not found." },
+      { status: 404 }
+    );
+  }
   const merged = {
     slug: templateSlug,
     name: customRow?.name ?? baseDef.name,

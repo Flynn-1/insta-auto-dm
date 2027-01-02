@@ -13,6 +13,7 @@ import {
   Mail,
   Monitor,
   Newspaper,
+  Plus,
   RefreshCw,
   Send,
   Settings2,
@@ -34,10 +35,9 @@ import {
 } from "@/lib/emailTemplates";
 import {
   DEFAULT_SYSTEM_EMAIL_TEMPLATES,
+  isBuiltInEmailSlug,
   renderSystemEmail,
   SYSTEM_EMAIL_SAMPLE_VARS,
-  SYSTEM_EMAIL_SLUGS,
-  type SystemEmailSlug,
   type SystemEmailTemplateDto,
 } from "@/lib/systemEmails";
 import {
@@ -138,10 +138,12 @@ export default function AdminPortalView({
   const [savingSite, setSavingSite] = useState(false);
 
   const [templates, setTemplates] = useState<
-    Record<SystemEmailSlug, SystemEmailTemplateDto>
+    Record<string, SystemEmailTemplateDto>
   >({ ...DEFAULT_SYSTEM_EMAIL_TEMPLATES });
-  const [activeSlug, setActiveSlug] =
-    useState<SystemEmailSlug>("verify-email");
+  const [activeSlug, setActiveSlug] = useState<string>("verify-email");
+  const [newTemplateOpen, setNewTemplateOpen] = useState(false);
+  const [newTemplateName, setNewTemplateName] = useState("");
+  const [deletingTemplate, setDeletingTemplate] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">(
     "desktop"
   );
@@ -172,7 +174,9 @@ export default function AdminPortalView({
       if (tplRes.ok) {
         const td = await tplRes.json();
         if (Array.isArray(td.templates)) {
-          const next = { ...DEFAULT_SYSTEM_EMAIL_TEMPLATES };
+          const next: Record<string, SystemEmailTemplateDto> = {
+            ...DEFAULT_SYSTEM_EMAIL_TEMPLATES,
+          };
           for (const t of td.templates as SystemEmailTemplateDto[]) {
             next[t.slug] = t;
           }
@@ -192,7 +196,92 @@ export default function AdminPortalView({
     void loadData();
   }, []);
 
-  const current = templates[activeSlug];
+  const current =
+    templates[activeSlug] ?? DEFAULT_SYSTEM_EMAIL_TEMPLATES["verify-email"];
+
+  const handleCreateCustomTemplate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const label = newTemplateName.trim();
+    if (!label) return;
+    const baseSlug = label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 50);
+    const slug = baseSlug.length >= 2 ? baseSlug : `custom-${Date.now()}`;
+    if (templates[slug]) {
+      setActiveSlug(slug);
+      setNewTemplateOpen(false);
+      setNewTemplateName("");
+      setNotice({ type: "ok", text: `Opened existing template "${label}".` });
+      return;
+    }
+    setTemplates((prev) => ({
+      ...prev,
+      [slug]: {
+        slug,
+        name: label,
+        subject: `${label} — cylrcDM Studio`,
+        templateStyle: "editorial-newsletter",
+        brandColor: "#0f0f0f",
+        headerTitle: label,
+        body: "Hi {{name}},\n\nWrite your custom message here.\n\nYou can edit the style, color, CTA button, or switch to Raw HTML.",
+        ctaLabel: "Open cylrcDM",
+        ctaUrl: "https://cylrc.in",
+        footerText: "Sent by cylrcDM Studio",
+        htmlBody: "",
+        useRawHtml: false,
+        isCustom: true,
+      },
+    }));
+    setActiveSlug(slug);
+    setNewTemplateOpen(false);
+    setNewTemplateName("");
+    setNotice({
+      type: "ok",
+      text: `Created draft "${label}". Click Save Template to persist it.`,
+    });
+  };
+
+  const handleDeleteCustomTemplate = async (slug: string) => {
+    if (isBuiltInEmailSlug(slug) || deletingTemplate) return;
+    const target = templates[slug];
+    if (!target?.updatedAt) {
+      setTemplates((prev) => {
+        const copy = { ...prev };
+        delete copy[slug];
+        return copy;
+      });
+      setActiveSlug("verify-email");
+      setNotice({ type: "ok", text: "Discarded unsaved template." });
+      return;
+    }
+    setDeletingTemplate(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/email-templates", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNotice({ type: "err", text: data?.error || "Delete failed." });
+        return;
+      }
+      setTemplates((prev) => {
+        const copy = { ...prev };
+        delete copy[slug];
+        return copy;
+      });
+      setActiveSlug("verify-email");
+      setNotice({ type: "ok", text: data?.message || "Custom template deleted." });
+    } catch {
+      setNotice({ type: "err", text: "Network error deleting template." });
+    } finally {
+      setDeletingTemplate(false);
+    }
+  };
 
   const updateCurrent = (patch: Partial<SystemEmailTemplateDto>) => {
     setTemplates((prev) => ({
@@ -1297,6 +1386,10 @@ export default function AdminPortalView({
         ) : tab === "newsletter" ? (
           <NewsletterAdminTab
             adminEmail={adminEmail}
+            availableTemplates={Object.values(templates).map((t) => ({
+              slug: t.slug,
+              name: t.name,
+            }))}
             onOpenEmailStudio={(slug) => {
               setActiveSlug(slug);
               setTab("emails");
@@ -1334,37 +1427,97 @@ export default function AdminPortalView({
               </button>
             </div>
 
-            {/* Template Selector Pills */}
-            <div className="flex flex-wrap gap-2">
-              {SYSTEM_EMAIL_SLUGS.map((slug) => {
-                const tpl = templates[slug];
-                const active = slug === activeSlug;
-                return (
+            {/* Template Selector Pills + Create Custom Template */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {Object.values(templates).map((tpl) => {
+                  const active = tpl.slug === activeSlug;
+                  return (
+                    <button
+                      key={tpl.slug}
+                      type="button"
+                      onClick={() => {
+                        setActiveSlug(tpl.slug);
+                        setNotice(null);
+                      }}
+                      className={`lg-jelly-btn inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-xs font-semibold transition ${
+                        active
+                          ? "border-[#0f0f0f] bg-[#0f0f0f] text-[#fff100]"
+                          : "border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
+                      }`}
+                    >
+                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                      {tpl.name}
+                      {tpl.isCustom && (
+                        <span className="rounded-full bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[var(--lg-text-muted)]">
+                          Custom
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setNewTemplateOpen((v) => !v)}
+                  className="lg-jelly-btn inline-flex min-h-[38px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-[var(--lg-text-muted)] bg-transparent px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  New Template
+                </button>
+              </div>
+
+              {newTemplateOpen && (
+                <form
+                  onSubmit={handleCreateCustomTemplate}
+                  className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-3"
+                >
+                  <input
+                    type="text"
+                    required
+                    value={newTemplateName}
+                    onChange={(e) => setNewTemplateName(e.target.value)}
+                    placeholder="Template name (e.g. Weekly Playbook #1, Promo Drop)"
+                    className="h-10 min-w-[220px] flex-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs focus:outline-none"
+                  />
                   <button
-                    key={slug}
+                    type="submit"
+                    className="lg-prominent inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+                  >
+                    Create Draft
+                  </button>
+                  <button
                     type="button"
                     onClick={() => {
-                      setActiveSlug(slug);
-                      setNotice(null);
+                      setNewTemplateOpen(false);
+                      setNewTemplateName("");
                     }}
-                    className={`lg-jelly-btn inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-xs font-semibold transition ${
-                      active
-                        ? "border-[#0f0f0f] bg-[#0f0f0f] text-[#fff100]"
-                        : "border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
-                    }`}
+                    className="inline-flex h-10 items-center rounded-full border border-[var(--lg-glass-border)] px-3 text-xs font-semibold text-[var(--lg-text-muted)]"
                   >
-                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                    {tpl.name}
+                    Cancel
                   </button>
-                );
-              })}
+                </form>
+              )}
             </div>
 
             <div className="grid gap-5 lg:grid-cols-12">
               {/* Editor Column */}
               <section className="lg-squircle-inner lg-surface-card space-y-4 p-5 lg:col-span-5">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold">{current.name}</h2>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <h2 className="truncate text-sm font-bold">{current.name}</h2>
+                    {!isBuiltInEmailSlug(current.slug) && (
+                      <button
+                        type="button"
+                        disabled={deletingTemplate}
+                        onClick={() => void handleDeleteCustomTemplate(current.slug)}
+                        aria-label={`Delete ${current.name}`}
+                        title="Delete custom template"
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-negative-bg)] text-[var(--lg-negative-text)] disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium">
                     <input
                       type="checkbox"

@@ -13,8 +13,14 @@ export const SYSTEM_EMAIL_SLUGS = [
 
 export type SystemEmailSlug = (typeof SYSTEM_EMAIL_SLUGS)[number];
 
+export const CUSTOM_EMAIL_SLUG_REGEX = /^[a-z0-9][a-z0-9-]{1,60}$/;
+
+export function isBuiltInEmailSlug(slug: string): slug is SystemEmailSlug {
+  return (SYSTEM_EMAIL_SLUGS as readonly string[]).includes(slug);
+}
+
 export interface SystemEmailTemplateDto {
-  slug: SystemEmailSlug;
+  slug: string;
   name: string;
   subject: string;
   templateStyle: EmailTemplateStyle;
@@ -26,6 +32,7 @@ export interface SystemEmailTemplateDto {
   footerText: string;
   htmlBody: string;
   useRawHtml: boolean;
+  isCustom?: boolean;
   updatedAt?: string | null;
 }
 

@@ -8,16 +8,17 @@ import {
   type EmailTemplateStyle,
 } from "@/lib/emailTemplates";
 import {
+  CUSTOM_EMAIL_SLUG_REGEX,
   DEFAULT_SYSTEM_EMAIL_TEMPLATES,
+  isBuiltInEmailSlug,
   SYSTEM_EMAIL_SLUGS,
-  type SystemEmailSlug,
   type SystemEmailTemplateDto,
 } from "@/lib/systemEmails";
 
 export const dynamic = "force-dynamic";
 
 const upsertSchema = z.object({
-  slug: z.enum(SYSTEM_EMAIL_SLUGS),
+  slug: z.string().trim().toLowerCase().regex(CUSTOM_EMAIL_SLUG_REGEX),
   name: z.string().trim().min(1).max(80),
   subject: z.string().trim().min(1).max(200),
   templateStyle: z.enum(EMAIL_TEMPLATE_STYLES).default("editorial-newsletter"),
@@ -60,17 +61,17 @@ export async function GET() {
   }
 
   const bySlug = new Map(rows.map((r) => [r.slug, r]));
-  const templates: SystemEmailTemplateDto[] = SYSTEM_EMAIL_SLUGS.map((slug) => {
+  const builtIn: SystemEmailTemplateDto[] = SYSTEM_EMAIL_SLUGS.map((slug) => {
     const def = DEFAULT_SYSTEM_EMAIL_TEMPLATES[slug];
     const row = bySlug.get(slug);
-    if (!row) return def;
+    if (!row) return { ...def, isCustom: false };
     const style = (EMAIL_TEMPLATE_STYLES as readonly string[]).includes(
       row.templateStyle
     )
       ? (row.templateStyle as EmailTemplateStyle)
       : def.templateStyle;
     return {
-      slug: slug as SystemEmailSlug,
+      slug,
       name: row.name || def.name,
       subject: row.subject || def.subject,
       templateStyle: style,
@@ -82,11 +83,35 @@ export async function GET() {
       footerText: row.footerText ?? def.footerText,
       htmlBody: row.htmlBody || "",
       useRawHtml: row.useRawHtml,
+      isCustom: false,
       updatedAt: row.updatedAt.toISOString(),
     };
   });
 
-  return NextResponse.json({ templates });
+  const custom: SystemEmailTemplateDto[] = rows
+    .filter((r) => !isBuiltInEmailSlug(r.slug))
+    .map((row) => ({
+      slug: row.slug,
+      name: row.name,
+      subject: row.subject,
+      templateStyle: (EMAIL_TEMPLATE_STYLES as readonly string[]).includes(
+        row.templateStyle
+      )
+        ? (row.templateStyle as EmailTemplateStyle)
+        : "editorial-newsletter",
+      brandColor: sanitizeBrandColor(row.brandColor, "#0f0f0f"),
+      headerTitle: row.headerTitle,
+      body: row.body,
+      ctaLabel: row.ctaLabel ?? "",
+      ctaUrl: row.ctaUrl ?? "",
+      footerText: row.footerText ?? "",
+      htmlBody: row.htmlBody || "",
+      useRawHtml: row.useRawHtml,
+      isCustom: true,
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+
+  return NextResponse.json({ templates: [...builtIn, ...custom] });
 }
 
 export async function PUT(request: NextRequest) {
@@ -149,7 +174,7 @@ export async function PUT(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     template: {
-      slug: saved.slug as SystemEmailSlug,
+      slug: saved.slug,
       name: saved.name,
       subject: saved.subject,
       templateStyle: saved.templateStyle as EmailTemplateStyle,
@@ -161,7 +186,38 @@ export async function PUT(request: NextRequest) {
       footerText: saved.footerText,
       htmlBody: saved.htmlBody || "",
       useRawHtml: saved.useRawHtml,
+      isCustom: !isBuiltInEmailSlug(saved.slug),
       updatedAt: saved.updatedAt.toISOString(),
     },
   });
+}
+
+export async function DELETE(request: NextRequest) {
+  const admin = await requireAdminUser();
+  if (!admin) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const body = await request.json().catch(() => ({}));
+  const slug = typeof body?.slug === "string" ? body.slug.trim().toLowerCase() : "";
+  if (!slug || !CUSTOM_EMAIL_SLUG_REGEX.test(slug)) {
+    return NextResponse.json({ error: "Invalid template slug." }, { status: 400 });
+  }
+  if (isBuiltInEmailSlug(slug)) {
+    return NextResponse.json(
+      { error: "Built-in system templates cannot be deleted." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    await prisma.systemEmailTemplate.delete({ where: { slug } });
+    return NextResponse.json({ ok: true, message: "Custom template deleted." });
+  } catch (err) {
+    console.error("Delete custom email template error:", err);
+    return NextResponse.json(
+      { error: "Template not found or could not be deleted." },
+      { status: 404 }
+    );
+  }
 }

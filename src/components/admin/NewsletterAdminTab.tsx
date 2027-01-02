@@ -33,10 +33,12 @@ interface NewsletterStats {
 
 export default function NewsletterAdminTab({
   adminEmail,
+  availableTemplates,
   onOpenEmailStudio,
 }: {
   adminEmail: string;
-  onOpenEmailStudio: (slug: "welcome" | "newsletter-welcome" | "marketing") => void;
+  availableTemplates: Array<{ slug: string; name: string }>;
+  onOpenEmailStudio: (slug: string) => void;
 }) {
   const [subscribers, setSubscribers] = useState<SubscriberRow[]>([]);
   const [stats, setStats] = useState<NewsletterStats>({
@@ -57,9 +59,7 @@ export default function NewsletterAdminTab({
 
   // Broadcast composer state
   const [audience, setAudience] = useState<"all" | "footer" | "onboarding" | "test">("test");
-  const [templateSlug, setTemplateSlug] = useState<
-    "marketing" | "newsletter-welcome" | "welcome"
-  >("marketing");
+  const [templateSlug, setTemplateSlug] = useState<string>("marketing");
   const [subject, setSubject] = useState("");
   const [headerTitle, setHeaderTitle] = useState("");
   const [body, setBody] = useState("");
@@ -346,14 +346,19 @@ export default function NewsletterAdminTab({
             <label className="text-xs font-semibold">Base Email Template</label>
             <JellySelect
               value={templateSlug}
-              onChange={(v) =>
-                setTemplateSlug(v as "marketing" | "newsletter-welcome" | "welcome")
+              onChange={(v) => setTemplateSlug(v)}
+              options={
+                availableTemplates.length > 0
+                  ? availableTemplates.map((t) => ({
+                      value: t.slug,
+                      label: t.name,
+                    }))
+                  : [
+                      { value: "marketing", label: "Marketing / Announcement" },
+                      { value: "newsletter-welcome", label: "Newsletter Welcome" },
+                      { value: "welcome", label: "Onboarding Welcome" },
+                    ]
               }
-              options={[
-                { value: "marketing", label: "Marketing / Announcement" },
-                { value: "newsletter-welcome", label: "Newsletter Welcome" },
-                { value: "welcome", label: "Onboarding Welcome" },
-              ]}
             />
           </div>
         </div>

@@ -7,9 +7,9 @@ import {
   sanitizeBrandColor,
 } from "@/lib/emailTemplates";
 import {
+  CUSTOM_EMAIL_SLUG_REGEX,
   renderSystemEmail,
   SYSTEM_EMAIL_SAMPLE_VARS,
-  SYSTEM_EMAIL_SLUGS,
 } from "@/lib/systemEmails";
 import {
   checkRateLimit,
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 const testSendSchema = z.object({
   toEmail: z.string().trim().email().max(254),
-  slug: z.enum(SYSTEM_EMAIL_SLUGS),
+  slug: z.string().trim().toLowerCase().regex(CUSTOM_EMAIL_SLUG_REGEX),
   name: z.string().trim().min(1).max(80),
   subject: z.string().trim().min(1).max(200),
   templateStyle: z.enum(EMAIL_TEMPLATE_STYLES).default("editorial-newsletter"),
