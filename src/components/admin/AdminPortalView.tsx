@@ -1512,6 +1512,7 @@ export default function AdminPortalView({
               template={current}
               smtpConfigured={health.smtpConfigured}
               onEditTemplate={() => setEditorDrawerOpen(true)}
+              onNewTemplate={() => setNewTemplateOpen(true)}
               onOpenNewsletter={() => {
                 setTab("newsletter");
                 setNotice(null);
