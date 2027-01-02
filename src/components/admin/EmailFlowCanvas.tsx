@@ -171,6 +171,7 @@ export default function EmailFlowCanvas({
   const [pos, setPos] = useState(DEFAULT_POSITIONS);
   const [showHelp, setShowHelp] = useState(false);
 
+  const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
     kind: "pan" | "node";
     nodeId?: keyof typeof DEFAULT_POSITIONS;
@@ -245,14 +246,22 @@ export default function EmailFlowCanvas({
     dragRef.current = null;
   };
 
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      setZoom((z) => Math.min(1.5, Math.max(0.5, Number((z - e.deltaY * 0.0015).toFixed(2)))));
-    } else {
-      setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
-    }
-  };
+  React.useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        setZoom((z) =>
+          Math.min(1.5, Math.max(0.5, Number((z - e.deltaY * 0.0015).toFixed(2))))
+        );
+      } else {
+        setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
 
   const fitView = () => {
     setZoom(0.92);
@@ -271,10 +280,10 @@ export default function EmailFlowCanvas({
 
   return (
     <div
+      ref={viewportRef}
       onPointerDown={handleCanvasPointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onWheel={handleWheel}
       className="bg-blueprint-grid-dark relative h-full min-h-0 w-full flex-1 touch-none select-none overflow-hidden bg-[#0f0f0f] cursor-grab active:cursor-grabbing"
     >
       {/* Top-center floating yellow mono pill */}
