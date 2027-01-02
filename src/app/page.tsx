@@ -361,14 +361,31 @@ function cleanHost(raw: string | null | undefined): string {
 export default async function LandingPage() {
   const hdrs = await headers();
   const host = cleanHost(hdrs.get("x-forwarded-host") || hdrs.get("host"));
+  const marketingHost = cleanHost(process.env.MARKETING_HOST) || "cylrc.in";
   const appHost = cleanHost(process.env.APP_HOST);
   const adminHost = cleanHost(process.env.ADMIN_HOST);
+  const subdomainRouting = process.env.ENABLE_SUBDOMAIN_ROUTING === "true";
 
-  if (appHost && host === appHost) {
-    redirect("/dashboard");
-  }
-  if (adminHost && host === adminHost) {
-    redirect("/admin");
+  if (subdomainRouting) {
+    if (appHost && host === appHost) {
+      redirect("/dashboard");
+    }
+    if (adminHost && host === adminHost) {
+      redirect("/admin");
+    }
+  } else {
+    if (
+      host.startsWith("staging-admin.") ||
+      (adminHost && adminHost !== marketingHost && host === adminHost)
+    ) {
+      redirect(`https://${marketingHost}/admin`);
+    }
+    if (
+      host.startsWith("dm.") ||
+      (appHost && appHost !== marketingHost && host === appHost)
+    ) {
+      redirect(`https://${marketingHost}/dashboard`);
+    }
   }
 
   const featuredScenarios = getFeaturedScenarios();

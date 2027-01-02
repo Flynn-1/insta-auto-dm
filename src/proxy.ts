@@ -18,11 +18,11 @@ function isAppPath(pathname: string): boolean {
 }
 
 export function proxy(request: NextRequest) {
-  const MARKETING_HOST = cleanEnvHost(process.env.MARKETING_HOST);
+  const MARKETING_HOST = cleanEnvHost(process.env.MARKETING_HOST) || "cylrc.in";
   const APP_HOST = cleanEnvHost(process.env.APP_HOST);
   const ADMIN_HOST = cleanEnvHost(process.env.ADMIN_HOST);
+  const subdomainRouting = process.env.ENABLE_SUBDOMAIN_ROUTING === "true";
 
-  // Skip subdomain routing when host env vars aren't configured (e.g. local dev).
   const rawHost =
     request.headers.get("x-forwarded-host") ||
     request.headers.get("host") ||
@@ -31,18 +31,64 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/.well-known/") ||
+    pathname === "/favicon.ico" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
+    pathname === "/llms.txt"
+  ) {
+    return NextResponse.next();
+  }
+
+  // Single-domain fallback (default until Hostinger injects full env vars on subdomains):
+  // Redirect dm.* and staging-admin.* cleanly onto the primary MARKETING_HOST so every
+  // auth, dashboard, OAuth, and /admin route runs with full process.env.
+  if (!subdomainRouting) {
+    const isAdminSub =
+      host.startsWith("staging-admin.") ||
+      (ADMIN_HOST && ADMIN_HOST !== MARKETING_HOST && host === ADMIN_HOST);
+    const isAppSub =
+      host.startsWith("dm.") ||
+      (APP_HOST && APP_HOST !== MARKETING_HOST && host === APP_HOST);
+
+    if (isAdminSub) {
+      const targetPath =
+        pathname === "/"
+          ? "/admin"
+          : pathname.startsWith("/admin") ||
+              pathname === "/login" ||
+              pathname === "/reset-password"
+            ? pathname
+            : `/admin${pathname}`;
+      return NextResponse.redirect(
+        `https://${MARKETING_HOST}${targetPath}${search}`,
+        307
+      );
+    }
+
+    if (isAppSub) {
+      const targetPath = pathname === "/" ? "/dashboard" : pathname;
+      return NextResponse.redirect(
+        `https://${MARKETING_HOST}${targetPath}${search}`,
+        307
+      );
+    }
+  }
+
+  // Agent-readiness headers & Accept: text/markdown negotiation on marketing homepage.
+  if (
     pathname === "/" &&
-    (!APP_HOST || host !== APP_HOST) &&
-    (!ADMIN_HOST || host !== ADMIN_HOST) &&
+    (!APP_HOST || host !== APP_HOST || !subdomainRouting) &&
+    (!ADMIN_HOST || host !== ADMIN_HOST || !subdomainRouting) &&
     !host.startsWith("dm.") &&
     !host.startsWith("staging-admin.")
   ) {
     const accept = request.headers.get("accept") || "";
-    const baseHost = MARKETING_HOST || host || "cylrc.in";
-    const baseUrl =
-      baseHost === "localhost" || baseHost === "127.0.0.1"
-        ? request.nextUrl.origin
-        : `https://${baseHost}`;
+    const baseUrl = `https://${MARKETING_HOST}`;
     const linkHeader = [
       `<${baseUrl}/llms.txt>; rel="alternate"; type="text/markdown"`,
       `<${baseUrl}/.well-known/mcp/server-card.json>; rel="describedby"; type="application/json"`,
@@ -64,25 +110,11 @@ export function proxy(request: NextRequest) {
     return res;
   }
 
-  if (!MARKETING_HOST && !APP_HOST && !ADMIN_HOST) {
+  if (!subdomainRouting) {
     return NextResponse.next();
   }
 
-  if (
-    host === "localhost" ||
-    host === "127.0.0.1" ||
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/api/") ||
-    pathname.startsWith("/.well-known/") ||
-    pathname === "/favicon.ico" ||
-    pathname === "/robots.txt" ||
-    pathname === "/sitemap.xml" ||
-    pathname === "/llms.txt"
-  ) {
-    return NextResponse.next();
-  }
-
-  // Block /admin from non-admin domains.
+  // Block /admin from non-admin domains when subdomain routing is explicitly enabled.
   if (
     ADMIN_HOST &&
     host !== ADMIN_HOST &&
