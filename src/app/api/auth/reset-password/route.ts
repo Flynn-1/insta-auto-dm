@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { hashPassword as hashBetterAuthPassword } from "better-auth/crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import {
@@ -60,10 +61,17 @@ export async function POST(request: NextRequest) {
     }
 
     const nextHash = await hashPasswordAsync(password);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash: nextHash },
-    });
+    const betterAuthHash = await hashBetterAuthPassword(password);
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash: nextHash },
+      }),
+      prisma.account.updateMany({
+        where: { userId: user.id, providerId: "credential" },
+        data: { password: betterAuthHash },
+      }),
+    ]);
 
     return NextResponse.json({
       ok: true,
