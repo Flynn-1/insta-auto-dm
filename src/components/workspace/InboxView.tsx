@@ -182,6 +182,54 @@ export default function InboxView() {
     void loadInbox();
   }, [loadInbox]);
 
+  // Silent live-chat polling: refreshes threads & messages every 4s while tab is visible.
+  useEffect(() => {
+    let cancelled = false;
+    let inFlight = false;
+    const url = accountFilter
+      ? `/api/inbox?accountId=${encodeURIComponent(accountFilter)}`
+      : "/api/inbox";
+
+    const pollInbox = async () => {
+      if (cancelled || inFlight || document.hidden) return;
+      inFlight = true;
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { threads?: InboxThread[] };
+        if (cancelled || !Array.isArray(data?.threads)) return;
+        setThreads(data.threads);
+        setSelectedId((prev) => {
+          if (prev && data.threads?.some((t) => t.contactId === prev)) {
+            return prev;
+          }
+          return data.threads?.[0]?.contactId || null;
+        });
+      } catch {
+        // Ignore transient network hiccups during background polling.
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void pollInbox();
+    }, 4000);
+
+    const handleVisibility = () => {
+      if (!document.hidden) void pollInbox();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("focus", handleVisibility);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("focus", handleVisibility);
+    };
+  }, [accountFilter]);
+
   const filteredThreads = useMemo(() => {
     const q = search.trim().toLowerCase();
     return threads.filter((t) => {
