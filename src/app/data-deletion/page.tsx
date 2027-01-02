@@ -86,18 +86,19 @@ export default function DataDeletionPage() {
 
           <li className="rounded-[24px] border border-[#0f0f0f]/12 bg-[#f5f5f5] p-6">
             <h2 className="font-display text-lg font-bold text-[#0f0f0f]">
-              Option 4: Full Workspace Account Deletion Request
+              Option 4: Delete Your Full cylrcDM Account
             </h2>
             <p className="mt-2">
-              To permanently delete your cylrcDM Studio login account itself (name, email, and password hash), email{" "}
+              To permanently delete your cylrcDM Studio login account itself (name, email, password hash, and all connected channels/data) immediately, log in and go to{" "}
+              <strong>Settings → General → Delete Account</strong> and confirm with your password. You may also email{" "}
               <a
                 href="mailto:support@cylrc.in"
                 className="font-bold text-[#0f0f0f] underline"
               >
                 support@cylrc.in
               </a>{" "}
-              from the email address registered to your account with the subject{" "}
-              <strong>&ldquo;Delete my cylrcDM account&rdquo;</strong>. Requests are processed within 7 business days.
+              from your registered email with the subject{" "}
+              <strong>&ldquo;Delete my cylrcDM account&rdquo;</strong> (processed within 7 business days).
             </p>
           </li>
         </ol>

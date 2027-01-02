@@ -128,6 +128,10 @@ export default function SetupView({
     type: "ok" | "err";
     text: string;
   } | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
   const [mobileView, setMobileView] = useState<"menu" | "detail">("menu");
   const [accounts, setAccounts] = useState<IgAccount[]>(
@@ -1296,6 +1300,32 @@ export default function SetupView({
                 help="Connect Instagram accounts and Facebook Pages, refresh permissions, pause, or disconnect any channel."
               />
               </SettingsCard>
+
+              <SettingsCard>
+                <SettingsRow
+                  label="Delete Account"
+                  control={
+                    <button
+                      type="button"
+                      disabled={!currentUser || currentUser.isDemo}
+                      onClick={() => {
+                        setDeleteOpen(true);
+                        setDeletePassword("");
+                        setDeleteError(null);
+                      }}
+                      className="lg-jelly-btn inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-negative-bg)] px-4 text-xs font-semibold text-[var(--lg-negative-text)] transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Delete Account
+                    </button>
+                  }
+                  help={
+                    currentUser?.isDemo
+                      ? "Account deletion is disabled for the shared Demo sandbox."
+                      : "Permanently remove your login account, connected Instagram/Facebook channels, automations, contacts, and logs."
+                  }
+                />
+              </SettingsCard>
             </div>
           )}
 
@@ -2179,6 +2209,125 @@ export default function SetupView({
           )}
         </div>
       </div>
+
+      {/* Portal-native Delete Account Confirmation Dialog */}
+      {deleteOpen && currentUser && !currentUser.isDemo && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          onClick={() => {
+            if (!deleteBusy) setDeleteOpen(false);
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-title"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setDeleteError(null);
+              if (!deletePassword) {
+                setDeleteError("Enter your current password to confirm.");
+                return;
+              }
+              setDeleteBusy(true);
+              try {
+                const res = await fetch("/api/auth/delete-account", {
+                  method: "DELETE",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ password: deletePassword }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setDeleteError(data.error || "Could not delete account.");
+                  return;
+                }
+                invalidateCachedJson();
+                router.push("/login");
+                router.refresh();
+              } catch {
+                setDeleteError("Network error. Please try again.");
+              } finally {
+                setDeleteBusy(false);
+              }
+            }}
+            className="lg-squircle w-full max-w-md space-y-4 border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-5 text-[var(--lg-text-primary)] shadow-[0_24px_64px_rgba(22,20,18,0.22)] sm:p-6"
+          >
+            <div className="flex items-start gap-3.5">
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--lg-negative-bg)] text-[var(--lg-negative-text)]"
+              >
+                <AlertTriangle className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2
+                  id="delete-account-title"
+                  className="font-display text-lg font-semibold leading-tight"
+                >
+                  Delete your account?
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--lg-text-muted)]">
+                  This permanently deletes <strong>{currentUser.email}</strong>,
+                  all linked Instagram/Facebook channels, automations, contacts,
+                  and message logs. This cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            {deleteError && (
+              <p
+                role="alert"
+                className="rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-negative-bg)] px-3.5 py-2 text-xs font-medium text-[var(--lg-negative-text)]"
+              >
+                {deleteError}
+              </p>
+            )}
+
+            <div className="space-y-1">
+              <label
+                htmlFor="delete-acc-password"
+                className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+              >
+                Confirm with your password
+              </label>
+              <input
+                id="delete-acc-password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                placeholder="Enter current password"
+                className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-sm focus:border-[var(--lg-negative-text)] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => setDeleteOpen(false)}
+                className="lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={deleteBusy}
+                className="lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--lg-negative-text)] px-4 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+              >
+                {deleteBusy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {deleteBusy ? "Deleting..." : "Permanently Delete"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Portal-native Disconnect Confirmation Dialog */}
       {pendingDisconnect && (
