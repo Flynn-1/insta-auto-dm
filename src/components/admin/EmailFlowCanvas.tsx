@@ -726,7 +726,7 @@ export default function EmailFlowCanvas({
       {/* Right-side floating vertical tool rail */}
       <div
         data-flow-ui="tools"
-        className="absolute right-4 top-1/2 z-20 flex -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#18181b]/92 text-white/85 shadow-xl"
+        className="absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-white/20 bg-[#18181b]/95 text-white shadow-2xl backdrop-blur-md sm:right-4"
       >
         <button
           type="button"
@@ -809,7 +809,10 @@ export default function EmailFlowCanvas({
       </div>
 
       {/* Bottom-right Help Button */}
-      <div data-flow-ui="help" className="absolute bottom-4 right-4 z-20">
+      <div
+        data-flow-ui="help"
+        className="absolute bottom-[calc(88px+env(safe-area-inset-bottom))] right-3 z-20 md:bottom-4 md:right-4"
+      >
         {showHelp && (
           <div className="mb-2 w-56 rounded-2xl border border-white/15 bg-[#18181b]/95 p-3 text-[11px] leading-relaxed text-white/85 shadow-xl">
             <p className="font-semibold text-[#fff100]">Canvas Controls</p>

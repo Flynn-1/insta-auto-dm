@@ -1472,21 +1472,22 @@ export default function AdminPortalView({
               />
             ) : (
               <>
-                <header className="lg-clear-glass sticky top-0 z-40 flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-2 border-x-0 border-t-0 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:flex-nowrap md:gap-3 md:pt-2 lg:px-4">
-                  <div className="flex min-w-0 items-center gap-2">
+                <header className="lg-clear-glass sticky top-0 z-40 flex min-h-[56px] shrink-0 flex-nowrap items-center justify-between gap-2 border-x-0 border-t-0 px-2.5 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-3 md:gap-3 md:pt-2 lg:px-4">
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => setFlowModeOpen(false)}
-                      className="lg-jelly-btn inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+                      aria-label="Back to all emails"
+                      className="lg-jelly-btn inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] sm:px-2.5"
                     >
-                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      <ArrowLeft className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                       <span className="hidden sm:inline">All Emails</span>
                     </button>
                     <h1 className="truncate font-display text-sm font-bold tracking-tight sm:text-base">
                       {current.name}
                     </h1>
                     <span
-                      className="shrink-0 rounded-md px-2 py-0.5 font-mono text-[10px] font-bold uppercase"
+                      className="hidden shrink-0 rounded-md px-2 py-0.5 font-mono text-[10px] font-bold uppercase sm:inline-flex"
                       style={
                         health.smtpConfigured
                           ? { backgroundColor: "#79ff72", color: "#0f0f0f" }
@@ -1499,26 +1500,28 @@ export default function AdminPortalView({
                       {health.smtpConfigured ? "LIVE" : "SMTP OFF"}
                     </span>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => setEditorDrawerOpen(true)}
-                      className="lg-jelly-btn inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold hover:bg-[var(--lg-surface-2)]"
+                      className="lg-jelly-btn inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold hover:bg-[var(--lg-surface-2)] sm:px-3.5"
                     >
-                      Edit Email
+                      <span>Edit</span>
+                      <span className="hidden sm:inline">Email</span>
                     </button>
                     <button
                       type="button"
                       disabled={saving}
                       onClick={() => void handleSaveTemplate()}
-                      className="lg-prominent inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-60"
+                      className="lg-prominent inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold disabled:opacity-60 sm:px-4"
                     >
                       {saving ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <Check className="h-3.5 w-3.5" />
                       )}
-                      {saving ? "Saving..." : "Save Template"}
+                      <span>{saving ? "Saving..." : "Save"}</span>
+                      {!saving && <span className="hidden sm:inline">Template</span>}
                     </button>
                   </div>
                 </header>
