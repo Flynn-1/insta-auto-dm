@@ -155,6 +155,11 @@ export function proxy(request: NextRequest) {
     if (pathname === "/login" || pathname === "/reset-password") {
       return NextResponse.next();
     }
+    if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      return NextResponse.redirect(url, 307);
+    }
     if (pathname === "/") {
       const url = request.nextUrl.clone();
       url.pathname = "/admin";

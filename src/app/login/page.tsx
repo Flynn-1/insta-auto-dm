@@ -42,17 +42,31 @@ const FLOW_STEPS = [
 ];
 
 export default async function LoginPage() {
-  const user = await getCurrentUser();
-  if (user) {
-    redirect("/dashboard");
-  }
-
   const hdrs = await headers();
   const reqHost = (hdrs.get("x-forwarded-host") || hdrs.get("host") || "")
     .split(",")[0]
     .trim()
     .toLowerCase()
     .split(":")[0];
+
+  const envAdminHost = (process.env.ADMIN_HOST || "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase();
+
+  const isAdminHost =
+    (process.env.APP_MODE || "").trim().toLowerCase() === "admin" ||
+    (Boolean(envAdminHost) && reqHost === envAdminHost) ||
+    reqHost.startsWith("staging-admin.");
+
+  const redirectTo = isAdminHost ? "/admin" : "/dashboard";
+
+  const user = await getCurrentUser();
+  if (user) {
+    redirect(redirectTo);
+  }
 
   const envMarketingHost = (process.env.MARKETING_HOST || "")
     .trim()
@@ -96,7 +110,10 @@ export default async function LoginPage() {
 
         <div className="mx-auto flex w-full max-w-[450px] flex-1 items-start pb-6 pt-6 sm:pt-10 lg:pt-[12vh]">
           <div className="w-full">
-            <LoginForm demoEnabled={isDemoModeEnabled()} />
+            <LoginForm
+              demoEnabled={isDemoModeEnabled() && !isAdminHost}
+              redirectTo={redirectTo}
+            />
           </div>
         </div>
       </main>

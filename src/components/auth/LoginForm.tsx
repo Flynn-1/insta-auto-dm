@@ -16,8 +16,10 @@ type AuthMode = "login" | "register" | "forgot";
 
 export default function LoginForm({
   demoEnabled = false,
+  redirectTo = "/dashboard",
 }: {
   demoEnabled?: boolean;
+  redirectTo?: string;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("login");
@@ -98,7 +100,7 @@ export default function LoginForm({
         return;
       }
 
-      router.push("/dashboard");
+      router.push(redirectTo);
       router.refresh();
     } catch {
       setError("Network error. Check your connection and try again.");
@@ -117,7 +119,7 @@ export default function LoginForm({
         setError(data.error || "Demo mode is currently unavailable.");
         return;
       }
-      router.push("/dashboard");
+      router.push(redirectTo);
       router.refresh();
     } catch {
       setError("Network error while starting demo mode.");
