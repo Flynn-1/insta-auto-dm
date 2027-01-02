@@ -759,6 +759,32 @@ export default function AdminPortalView({
                   </div>
                 </div>
 
+                <div className="space-y-1">
+                  <label
+                    htmlFor="site-marquee-hover"
+                    className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                  >
+                    On Mouse Hover
+                  </label>
+                  <JellySelect
+                    id="site-marquee-hover"
+                    ariaLabel="Marquee hover behavior"
+                    value={siteSettings.announcementHoverBehavior}
+                    onChange={(val) =>
+                      setSiteSettings((s) => ({
+                        ...s,
+                        announcementHoverBehavior:
+                          val as SiteSettingsDto["announcementHoverBehavior"],
+                      }))
+                    }
+                    options={[
+                      { value: "continue", label: "Keep Scrolling" },
+                      { value: "pause", label: "Pause on Hover" },
+                    ]}
+                    triggerClassName="h-10 rounded-xl bg-[var(--lg-surface-2)] text-xs"
+                  />
+                </div>
+
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="space-y-1">
                     <label

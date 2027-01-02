@@ -5,6 +5,7 @@ import {
   sanitizeHexColor,
   sanitizeImageUrl,
   sanitizeSiteHref,
+  type AnnouncementHoverBehavior,
   type AnnouncementMode,
   type AnnouncementSpeed,
   type SiteSettingsDto,
@@ -31,6 +32,8 @@ export async function getSiteSettings(): Promise<SiteSettingsDto> {
     const speedSec = Number.isFinite(rawSec)
       ? Math.min(120, Math.max(5, Math.round(rawSec)))
       : DEFAULT_SITE_SETTINGS.announcementSpeedSec;
+    const hoverBehavior: AnnouncementHoverBehavior =
+      parsed.announcementHoverBehavior === "pause" ? "pause" : "continue";
 
     return {
       announcementEnabled:
@@ -74,6 +77,7 @@ export async function getSiteSettings(): Promise<SiteSettingsDto> {
       announcementBgImageUrl: sanitizeImageUrl(parsed.announcementBgImageUrl),
       announcementSpeed: speed,
       announcementSpeedSec: speedSec,
+      announcementHoverBehavior: hoverBehavior,
       maintenanceEnabled:
         typeof parsed.maintenanceEnabled === "boolean"
           ? parsed.maintenanceEnabled

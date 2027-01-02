@@ -881,7 +881,7 @@ button:disabled,
   will-change: transform;
 }
 
-.cylrc-marquee:hover .cylrc-marquee-track {
+.cylrc-marquee-pause:hover .cylrc-marquee-track {
   animation-play-state: paused;
 }
 

@@ -76,7 +76,9 @@ export default function AnnouncementBanner({
 
     const inner = (
       <div
-        className={`cylrc-marquee group relative flex min-h-[52px] w-full items-center overflow-hidden ${
+        className={`cylrc-marquee ${
+          site.announcementHoverBehavior === "pause" ? "cylrc-marquee-pause" : ""
+        } group relative flex min-h-[52px] w-full items-center overflow-hidden ${
           preview ? "rounded-xl" : ""
         }`}
         style={{
