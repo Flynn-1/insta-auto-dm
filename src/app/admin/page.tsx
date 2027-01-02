@@ -1,4 +1,5 @@
-import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdminUser } from "@/lib/adminAuth";
@@ -6,7 +7,35 @@ import AdminPortalView from "@/components/admin/AdminPortalView";
 
 export const dynamic = "force-dynamic";
 
+function cleanHost(raw: string | null | undefined): string {
+  return (raw || "")
+    .split(",")[0]
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase()
+    .split(":")[0];
+}
+
 export default async function AdminPage() {
+  const hdrs = await headers();
+  const host = cleanHost(hdrs.get("x-forwarded-host") || hdrs.get("host"));
+  const adminHost = cleanHost(process.env.ADMIN_HOST);
+  const blockAdminOnPublic =
+    (process.env.ADMIN_BLOCK_ON_PUBLIC || "").trim().toLowerCase() === "true";
+  const subdomainRouting = process.env.ENABLE_SUBDOMAIN_ROUTING === "true";
+  const isAdminDeployment =
+    (process.env.APP_MODE || "").trim().toLowerCase() === "admin";
+
+  if (
+    !isAdminDeployment &&
+    ((blockAdminOnPublic && host !== adminHost) ||
+      (subdomainRouting && adminHost && host !== adminHost))
+  ) {
+    notFound();
+  }
+
   const user = await getCurrentUser();
   if (!user) {
     redirect("/login");

@@ -64,11 +64,12 @@ export function proxy(request: NextRequest) {
   }
 
   // Optional: hide /admin on the public app once standalone admin deployment is live.
+  // Allow AdminPage itself to invoke notFound() so it renders the custom 404 page.
   if (
     blockAdminOnPublic &&
     (pathname === "/admin" || pathname.startsWith("/admin/"))
   ) {
-    return new NextResponse("Not Found", { status: 404 });
+    return NextResponse.next();
   }
 
   // Single-domain fallback (default until Hostinger injects full env vars on subdomains):
@@ -141,13 +142,13 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Block /admin from non-admin domains when subdomain routing is explicitly enabled.
+  // Let AdminPage call notFound() on non-admin domains so it renders custom not-found.tsx.
   if (
     ADMIN_HOST &&
     host !== ADMIN_HOST &&
     (pathname === "/admin" || pathname.startsWith("/admin/"))
   ) {
-    return new NextResponse("Not Found", { status: 404 });
+    return NextResponse.next();
   }
 
   // Admin host: rewrite root and subpaths into /admin/*
