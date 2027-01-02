@@ -18,13 +18,10 @@ import {
   Lock,
   Mail,
   MessageSquare,
-  PanelRightClose,
-  PanelRightOpen,
   Pencil,
   Phone,
   Plus,
   RefreshCw,
-  RotateCcw,
   Search,
   Send,
   Sparkles,
@@ -34,6 +31,13 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import {
+  Aricon,
+  iconCheck,
+  iconPanelLeft,
+  iconPanelRight,
+  iconRotateLeft,
+} from "@aricons/react";
 import JellySelect from "@/components/ui/JellySelect";
 import JellySwitch from "@/components/ui/JellySwitch";
 import JellyTabs from "@/components/ui/JellyTabs";
@@ -984,29 +988,20 @@ export default function InboxView() {
                       : "border border-[#0f0f0f]/15 bg-[#f5f5f5] text-[#0f0f0f] hover:border-[#15803d]/40 hover:bg-[#dcfce7] hover:text-[#15803d]"
                   }`}
                 >
-                  {activeThread.resolved ? (
-                    <>
-                      <RotateCcw
-                        key={`${activeThread.contactId}-resolved`}
-                        className="lg-icon-pop h-4 w-4 sm:h-3.5 sm:w-3.5"
-                        aria-hidden="true"
-                      />
-                      <span className="hidden whitespace-nowrap sm:inline">
-                        Reopen
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2
-                        key={`${activeThread.contactId}-open`}
-                        className="lg-icon-pop h-4 w-4 sm:h-3.5 sm:w-3.5"
-                        aria-hidden="true"
-                      />
-                      <span className="hidden whitespace-nowrap sm:inline">
-                        Mark Done
-                      </span>
-                    </>
-                  )}
+                  <Aricon
+                    icon={iconCheck}
+                    size={16}
+                    strokeWidth={2}
+                    morph={{
+                      state: activeThread.resolved ? "done" : null,
+                      states: { done: iconRotateLeft },
+                      easing: "spring",
+                      duration: 320,
+                    }}
+                  />
+                  <span className="hidden whitespace-nowrap sm:inline">
+                    {activeThread.resolved ? "Reopen" : "Mark Done"}
+                  </span>
                 </button>
 
                 {confirmDeleteId === activeThread.contactId ? (
@@ -1051,11 +1046,17 @@ export default function InboxView() {
                   aria-label="Toggle contact details"
                   className="lg-jelly-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] text-[#0f0f0f] 2xl:hidden"
                 >
-                  {detailsOpen ? (
-                    <PanelRightClose className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
-                  )}
+                  <Aricon
+                    icon={iconPanelRight}
+                    size={16}
+                    strokeWidth={1.9}
+                    morph={{
+                      state: detailsOpen ? "open" : null,
+                      states: { open: iconPanelLeft },
+                      easing: "spring",
+                      duration: 300,
+                    }}
+                  />
                 </button>
                 </div>
               </div>

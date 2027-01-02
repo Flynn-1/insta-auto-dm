@@ -929,7 +929,7 @@ export default function SetupView({
                           </span>
                         )}
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
                             <span className="truncate text-sm font-semibold text-[var(--lg-text-primary)]">
                               {page.name}
                             </span>
@@ -1454,9 +1454,9 @@ export default function SetupView({
                       return (
                         <li
                           key={acc.id}
-                          className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6"
+                          className="flex flex-col gap-3.5 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-4"
                         >
-                          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                          <div className="flex min-w-0 items-center gap-3.5 lg:flex-1">
                             {acc.profilePictureUrl ? (
                               <img
                                 src={acc.profilePictureUrl}
@@ -1476,8 +1476,8 @@ export default function SetupView({
                                 {acc.username.slice(0, 2)}
                               </span>
                             )}
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
                                 <span
                                   className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                                     isFb
@@ -1532,7 +1532,7 @@ export default function SetupView({
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
                             <button
                               type="button"
                               disabled={isBusy}
@@ -1845,7 +1845,7 @@ export default function SetupView({
                         className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-6"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
                             <Link
                               href={`/dashboard/studio?edit=${encodeURIComponent(r.id)}`}
                               className="inline-flex min-h-[44px] items-center truncate text-sm font-semibold text-[var(--lg-text-primary)] hover:text-[var(--lg-accent-text)]"
