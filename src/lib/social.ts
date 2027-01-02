@@ -161,7 +161,7 @@ export function fetchSocialMedia(
   if (getAccountPlatform(account) === "FACEBOOK") {
     return fetchFacebookMedia(account.igUserId, accessToken, limit);
   }
-  return fetchInstagramMedia(accessToken, limit);
+  return fetchInstagramMedia(accessToken, limit, account.igUserId);
 }
 
 export async function checkSocialUserFollows(

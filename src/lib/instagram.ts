@@ -1,4 +1,9 @@
 const IG_GRAPH_BASE = "https://graph.instagram.com/v22.0";
+const FB_GRAPH_BASE = "https://graph.facebook.com/v22.0";
+
+function getGraphBaseForToken(accessToken: string): string {
+  return accessToken.startsWith("EAA") ? FB_GRAPH_BASE : IG_GRAPH_BASE;
+}
 
 export interface IgProfile {
   id: string;
@@ -331,8 +336,14 @@ export async function fetchInstagramProfile(
 
 export async function fetchInstagramMedia(
   accessToken: string,
-  limit = 24
+  limit = 24,
+  igUserId?: string
 ): Promise<IgMediaItem[]> {
+  const useFbGraph = accessToken.startsWith("EAA") && Boolean(igUserId);
+  const base = useFbGraph
+    ? `${FB_GRAPH_BASE}/${encodeURIComponent(igUserId!)}`
+    : `${IG_GRAPH_BASE}/me`;
+
   const params = new URLSearchParams({
     fields:
       "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp",
@@ -341,9 +352,9 @@ export async function fetchInstagramMedia(
   });
 
   const [mediaRes, storiesRes] = await Promise.all([
-    fetch(`${IG_GRAPH_BASE}/me/media?${params.toString()}`),
+    fetch(`${base}/media?${params.toString()}`),
     fetch(
-      `${IG_GRAPH_BASE}/me/stories?${new URLSearchParams({
+      `${base}/stories?${new URLSearchParams({
         fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp",
         access_token: accessToken,
       }).toString()}`
@@ -414,7 +425,7 @@ export async function sendInstagramDm(opts: {
         }
       : { text: opts.message };
 
-  const res = await fetch(`${IG_GRAPH_BASE}/me/messages`, {
+  const res = await fetch(`${getGraphBaseForToken(opts.accessToken)}/me/messages`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -443,7 +454,7 @@ export async function replyToInstagramComment(opts: {
     access_token: opts.accessToken,
   });
   const res = await fetch(
-    `${IG_GRAPH_BASE}/${opts.commentId}/replies?${params.toString()}`,
+    `${getGraphBaseForToken(opts.accessToken)}/${opts.commentId}/replies?${params.toString()}`,
     { method: "POST" }
   );
   const data = await res.json();
@@ -463,7 +474,7 @@ export async function hideInstagramComment(opts: {
     access_token: opts.accessToken,
   });
   const res = await fetch(
-    `${IG_GRAPH_BASE}/${opts.commentId}?${params.toString()}`,
+    `${getGraphBaseForToken(opts.accessToken)}/${opts.commentId}?${params.toString()}`,
     { method: "POST" }
   );
   const data = await res.json();
@@ -504,7 +515,7 @@ export async function sendInstagramPostbackButton(opts: {
     payload: opts.payload,
   });
 
-  const res = await fetch(`${IG_GRAPH_BASE}/me/messages`, {
+  const res = await fetch(`${getGraphBaseForToken(opts.accessToken)}/me/messages`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -553,7 +564,7 @@ export async function sendInstagramQuickReplies(opts: {
     messagePayload.quick_replies = quickReplies;
   }
 
-  const res = await fetch(`${IG_GRAPH_BASE}/me/messages`, {
+  const res = await fetch(`${getGraphBaseForToken(opts.accessToken)}/me/messages`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -605,7 +616,7 @@ export async function sendInstagramCarousel(opts: {
     return item;
   });
 
-  const res = await fetch(`${IG_GRAPH_BASE}/me/messages`, {
+  const res = await fetch(`${getGraphBaseForToken(opts.accessToken)}/me/messages`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -640,7 +651,7 @@ export async function checkInstagramUserFollows(opts: {
   accessToken: string;
   userId: string;
 }): Promise<boolean | null> {
-  const url = new URL(`${IG_GRAPH_BASE}/${opts.userId}`);
+  const url = new URL(`${getGraphBaseForToken(opts.accessToken)}/${opts.userId}`);
   url.searchParams.set("fields", "is_user_follow_business");
 
   try {
@@ -664,7 +675,7 @@ export async function sendInstagramMediaAttachment(opts: {
   mediaType: "audio" | "image" | "video";
   url: string;
 }): Promise<unknown> {
-  const res = await fetch(`${IG_GRAPH_BASE}/me/messages`, {
+  const res = await fetch(`${getGraphBaseForToken(opts.accessToken)}/me/messages`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -787,7 +798,7 @@ export async function fetchInstagramMediaComments(opts: {
     access_token: opts.accessToken,
   });
   let nextUrl: string | null =
-    `${IG_GRAPH_BASE}/${encodeURIComponent(opts.mediaId)}/comments?${params.toString()}`;
+    `${getGraphBaseForToken(opts.accessToken)}/${encodeURIComponent(opts.mediaId)}/comments?${params.toString()}`;
 
   while (nextUrl && results.length < maxItems) {
     const parsedUrl: URL = new URL(nextUrl);
