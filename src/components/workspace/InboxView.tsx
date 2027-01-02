@@ -1021,33 +1021,37 @@ export default function InboxView() {
                 activeThread.messages.map((m) => {
                   if (m.direction === "INBOUND") {
                     return (
-                      <div key={m.id} className="group flex flex-col items-start">
-                        <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#525252]">
-                          <span>
-                            @{activeThread.username || activeThread.igUserId}
-                          </span>
-                          {m.triggerType && (
-                            <span className="rounded bg-white px-1.5 py-0.5 text-[9px] font-bold text-[#0f0f0f] shadow-2xs">
+                      <div key={m.id} className="group flex items-end gap-2">
+                        <ContactAvatar
+                          thread={activeThread}
+                          sizeClass="h-7 w-7"
+                          textClass="text-[10px]"
+                        />
+                        <div className="flex max-w-[78%] flex-col items-start gap-0.5 sm:max-w-[68%]">
+                          {m.triggerType && m.triggerType !== "DM" && (
+                            <span className="ml-2 font-mono text-[9px] font-bold uppercase tracking-wider text-[#737373]">
                               {m.triggerType.replace("_", " ")}
                             </span>
                           )}
-                          <span>· {formatShortAge(m.createdAt)}</span>
-                        </div>
-                        <div className="flex max-w-[85%] items-center gap-1.5 sm:max-w-[72%]">
-                          <div className="rounded-2xl rounded-tl-sm border border-[#0f0f0f]/10 bg-white px-4 py-2.5 text-sm leading-relaxed text-[#0f0f0f] shadow-2xs">
-                            {m.text}
+                          <div className="flex items-center gap-1.5">
+                            <div className="rounded-[22px] rounded-bl-[6px] bg-[#efefef] px-4 py-2 text-[14px] leading-[1.35] text-[#0f0f0f]">
+                              {m.text}
+                            </div>
+                            <span className="hidden whitespace-nowrap font-mono text-[10px] text-[#8e8e8e] group-hover:inline">
+                              {formatShortAge(m.createdAt)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleDeleteMessage(activeThread.contactId, m.id)
+                              }
+                              aria-label="Delete message"
+                              title="Delete message"
+                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#fecaca] bg-white text-[#991b1b] opacity-0 transition hover:bg-[#fef2f2] focus-visible:opacity-100 group-hover:opacity-100"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleDeleteMessage(activeThread.contactId, m.id)
-                            }
-                            aria-label="Delete message"
-                            title="Delete message"
-                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#fecaca] bg-white text-[#991b1b] opacity-0 transition hover:bg-[#fef2f2] focus-visible:opacity-100 group-hover:opacity-100"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
                         </div>
                       </div>
                     );
@@ -1056,30 +1060,21 @@ export default function InboxView() {
                   const isAgent = m.direction === "AGENT";
                   const isAi = m.direction === "AI";
                   return (
-                    <div key={m.id} className="group flex flex-col items-end">
-                      <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#525252]">
-                        {isAgent ? (
-                          <>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#79ff72] px-2 py-0.5 text-[9px] font-bold text-[#0f0f0f]">
-                              <User className="h-2.5 w-2.5" aria-hidden="true" />
-                              You · Live Chat
-                            </span>
-                            <span>· {formatShortAge(m.createdAt)}</span>
-                          </>
-                        ) : isAi ? (
-                          <>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#fa0cf7] px-2 py-0.5 text-[9px] font-bold text-[#0f0f0f]">
+                    <div key={m.id} className="group flex flex-col items-end gap-0.5">
+                      {(isAi || !isAgent) && (
+                        <div className="mr-2 flex items-center gap-1.5 font-mono text-[9px] uppercase text-[#737373]">
+                          {isAi ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#fa0cf7]/20 px-2 py-0.5 font-bold text-[#701a75]">
                               <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                              AI Agent &middot; BYOK
+                              AI Agent
                             </span>
-                            <span>· {formatShortAge(m.createdAt)}</span>
-                          </>
-                        ) : (
-                          <span>{formatShortAge(m.createdAt)}</span>
-                        )}
-                      </div>
+                          ) : (
+                            <span>Auto-DM · {formatShortAge(m.createdAt)}</span>
+                          )}
+                        </div>
+                      )}
 
-                      <div className="flex max-w-[85%] items-center gap-1.5 sm:max-w-[72%]">
+                      <div className="flex max-w-[78%] items-center gap-1.5 sm:max-w-[68%]">
                         <button
                           type="button"
                           onClick={() =>
@@ -1091,14 +1086,19 @@ export default function InboxView() {
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
+                        {isAgent && (
+                          <span className="hidden whitespace-nowrap font-mono text-[10px] text-[#8e8e8e] group-hover:inline">
+                            {formatShortAge(m.createdAt)}
+                          </span>
+                        )}
                         <div
-                          className={`space-y-2 rounded-2xl rounded-tr-sm px-4 py-3 text-sm leading-relaxed text-white shadow-sm ${
-                            isAgent ? "bg-[#0f0f0f]" : "bg-[#262626]"
+                          className={`space-y-2 rounded-[22px] rounded-br-[6px] px-4 py-2 text-[14px] leading-[1.35] text-white ${
+                            isAgent ? "bg-[#3797f0]" : "bg-[#0095f6]"
                           }`}
                         >
                           <p className="whitespace-pre-wrap">{m.text}</p>
                           {m.buttonTitle && (
-                            <div className="flex items-center justify-center gap-1.5 rounded-xl bg-[#3a3a3c] px-3 py-2 text-xs font-semibold text-white">
+                            <div className="flex items-center justify-center gap-1.5 rounded-xl bg-white/20 px-3 py-1.5 text-xs font-semibold text-white">
                               <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>{m.buttonTitle}</span>
                             </div>
