@@ -64,9 +64,6 @@ export async function POST(request: NextRequest) {
       where: { id: user.id },
       data: { passwordHash: nextHash },
     });
-    console.info(
-      `[reset-diag] host=${request.headers.get("host") || ""} updated=true hashPrefix=${nextHash.slice(0, 3)} pwLen=${password.length} pepperLen=${process.env.PASSWORD_PEPPER?.length ?? -1} sigLen=${process.env.SIG_K1?.length ?? -1}`
-    );
 
     return NextResponse.json({
       ok: true,

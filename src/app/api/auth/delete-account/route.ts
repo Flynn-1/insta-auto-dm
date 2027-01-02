@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -6,6 +7,7 @@ import {
   getCurrentUser,
   verifyPasswordAsync,
 } from "@/lib/auth";
+import { verifyPassword as verifyBetterAuthPassword } from "better-auth/crypto";
 import { isDemoUser } from "@/lib/demoStore";
 import {
   checkRateLimit,
@@ -55,10 +57,21 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Account not found." }, { status: 404 });
     }
 
-    const valid = await verifyPasswordAsync(
-      parsed.data.password,
-      dbUser.passwordHash
-    );
+    let valid = false;
+    if (dbUser.passwordHash) {
+      valid = await verifyPasswordAsync(parsed.data.password, dbUser.passwordHash);
+    } else {
+      const credAccount = await prisma.account.findFirst({
+        where: { userId: dbUser.id, providerId: "credential" },
+        select: { password: true },
+      });
+      if (credAccount?.password) {
+        valid = await verifyBetterAuthPassword({
+          hash: credAccount.password,
+          password: parsed.data.password,
+        });
+      }
+    }
     if (!valid) {
       return NextResponse.json(
         { error: "Incorrect password. Account was not deleted." },

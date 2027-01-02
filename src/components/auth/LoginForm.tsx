@@ -8,11 +8,15 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  MailCheck,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import JellyTabs from "@/components/ui/JellyTabs";
+import { authClient } from "@/lib/authClient";
 
-type AuthMode = "login" | "register" | "forgot";
+type AuthMode = "login" | "register" | "forgot" | "verify-otp" | "two-factor";
+type TwoFactorMethod = "totp" | "otp" | "backup";
 
 export default function LoginForm({
   demoEnabled = false,
@@ -26,16 +30,64 @@ export default function LoginForm({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [twoFactorMethod, setTwoFactorMethod] = useState<TwoFactorMethod>("totp");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
   const [enteringDemo, setEnteringDemo] = useState(false);
+
+  const errorId = "auth-form-error";
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
     setError(null);
     setNotice(null);
+    if (next !== "verify-otp" && next !== "two-factor") {
+      setOtpCode("");
+    }
+  };
+
+  const handleResendVerificationOtp = async () => {
+    if (!email.trim()) return;
+    setResending(true);
+    setError(null);
+    try {
+      const { error: sendErr } = await authClient.emailOtp.sendVerificationOtp({
+        email: email.trim(),
+        type: "email-verification",
+      });
+      if (sendErr) {
+        setError(sendErr.message || "Could not resend verification code.");
+        return;
+      }
+      setNotice("A fresh 6-digit verification code was sent to your email.");
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleSendTwoFactorEmailOtp = async () => {
+    setResending(true);
+    setError(null);
+    try {
+      const { error: sendErr } = await authClient.twoFactor.sendOtp();
+      if (sendErr) {
+        setError(sendErr.message || "Could not send 2FA email code.");
+        return;
+      }
+      setTwoFactorMethod("otp");
+      setOtpCode("");
+      setNotice("We sent a 6-digit security code to your email.");
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setResending(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -72,6 +124,62 @@ export default function LoginForm({
       return;
     }
 
+    if (mode === "verify-otp") {
+      const code = otpCode.replace(/\D/g, "").slice(0, 6);
+      if (code.length !== 6) {
+        setError("Enter the 6-digit code sent to your email.");
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const { error: verifyErr } = await authClient.emailOtp.verifyEmail({
+          email: email.trim(),
+          otp: code,
+        });
+        if (verifyErr) {
+          setError(verifyErr.message || "Invalid or expired verification code.");
+          return;
+        }
+        setNotice("Email verified! You can now log in.");
+        setOtpCode("");
+        setMode("login");
+      } catch {
+        setError("Network error. Please try again.");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (mode === "two-factor") {
+      const cleaned = otpCode.trim();
+      if (!cleaned) {
+        setError("Enter your verification code.");
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const result =
+          twoFactorMethod === "backup"
+            ? await authClient.twoFactor.verifyBackupCode({ code: cleaned })
+            : twoFactorMethod === "otp"
+              ? await authClient.twoFactor.verifyOtp({ code: cleaned })
+              : await authClient.twoFactor.verifyTotp({ code: cleaned });
+
+        if (result.error) {
+          setError(result.error.message || "Invalid security code.");
+          return;
+        }
+        router.push(redirectTo);
+        router.refresh();
+      } catch {
+        setError("Network error. Please try again.");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     if (mode === "register" && !name.trim()) {
       setError("Please enter your name.");
       return;
@@ -83,20 +191,58 @@ export default function LoginForm({
 
     setSubmitting(true);
     try {
-      const endpoint =
-        mode === "login" ? "/api/auth/login" : "/api/auth/register";
-      const payload =
-        mode === "login" ? { email, password } : { name, email, password };
+      if (mode === "register") {
+        const { error: signUpErr } = await authClient.signUp.email({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        });
+        if (signUpErr) {
+          setError(signUpErr.message || "Could not create account.");
+          return;
+        }
+        setOtpCode("");
+        setMode("verify-otp");
+        setNotice("We sent a 6-digit verification code to your email.");
+        return;
+      }
 
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+      const { data, error: signInErr } = await authClient.signIn.email({
+        email: email.trim(),
+        password,
       });
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error || "Something went wrong. Please try again.");
+      if (signInErr) {
+        const msg = signInErr.message || "Invalid email or password";
+        if (
+          signInErr.code === "EMAIL_NOT_VERIFIED" ||
+          /not verified/i.test(msg)
+        ) {
+          await authClient.emailOtp
+            .sendVerificationOtp({
+              email: email.trim(),
+              type: "email-verification",
+            })
+            .catch(() => null);
+          setOtpCode("");
+          setMode("verify-otp");
+          setNotice("Please verify your email — we sent a fresh 6-digit code.");
+          return;
+        }
+        setError(msg);
+        return;
+      }
+
+      if (
+        data &&
+        typeof data === "object" &&
+        "twoFactorRedirect" in data &&
+        (data as { twoFactorRedirect?: boolean }).twoFactorRedirect
+      ) {
+        setOtpCode("");
+        setTwoFactorMethod("totp");
+        setMode("two-factor");
+        setNotice("Enter the 6-digit code from your authenticator app.");
         return;
       }
 
@@ -114,50 +260,62 @@ export default function LoginForm({
     setEnteringDemo(true);
     try {
       const res = await fetch("/api/auth/demo", { method: "POST" });
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Demo mode is currently unavailable.");
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || "Unable to open demo workspace.");
         return;
       }
       router.push(redirectTo);
       router.refresh();
     } catch {
-      setError("Network error while starting demo mode.");
+      setError("Network error. Please try again.");
     } finally {
       setEnteringDemo(false);
     }
   };
 
-  const errorId = "auth-form-error";
+  const heading =
+    mode === "login"
+      ? "Welcome back"
+      : mode === "forgot"
+        ? "Reset your password"
+        : mode === "verify-otp"
+          ? "Verify your email"
+          : mode === "two-factor"
+            ? "Two-factor check"
+            : "Create your free account";
+
+  const subtitle =
+    mode === "login"
+      ? "Sign in to manage your Instagram automations and inbox."
+      : mode === "forgot"
+        ? "Enter your account email and we'll send a secure reset link."
+        : mode === "verify-otp"
+          ? `Enter the 6-digit code we sent to ${email || "your inbox"}.`
+          : mode === "two-factor"
+            ? "Confirm your identity to finish signing in."
+            : "Start automating comments, Story replies, and DMs in minutes.";
 
   return (
-    <div className="rounded-[28px] border border-[#0f0f0f]/12 bg-white p-5 text-[#0f0f0f] shadow-[0_20px_50px_rgba(15,15,15,0.08)] sm:p-8">
-      <div className="mb-4 min-h-[80px] sm:mb-6 sm:min-h-[84px]">
-        <h2 className="heading-balance whitespace-nowrap font-display text-2xl font-bold leading-tight tracking-[-0.025em] text-[#0f0f0f] sm:text-[28px]">
-          {mode === "login"
-            ? "Welcome back"
-            : mode === "forgot"
-              ? "Reset your password"
-              : "Create your free account"}
-        </h2>
-        <p className="mt-1.5 min-h-[36px] text-xs text-[#525252] sm:min-h-[40px] sm:text-sm">
-          {mode === "login"
-            ? "Sign in to manage your Instagram automations and inbox."
-            : mode === "forgot"
-              ? "Enter your email and we'll send a reset link that expires in 15 minutes."
-              : "Start automating comments, Story replies, and DMs in minutes."}
+    <div className="rounded-[28px] border border-[#0f0f0f]/12 bg-white p-5 shadow-[0_24px_60px_rgba(15,15,15,0.08)] sm:p-8">
+      <div className="mb-5 sm:mb-6">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-[#0f0f0f] sm:text-3xl">
+          {heading}
+        </h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#525252]">
+          {subtitle}
         </p>
       </div>
 
-      {mode !== "forgot" && (
-        <JellyTabs<"login" | "register">
+      {(mode === "login" || mode === "register") && (
+        <JellyTabs
           ariaLabel="Authentication mode"
           value={mode}
           onChange={switchMode}
           fullWidth
           size="sm"
           variant="editorial"
-          className="mb-4 sm:mb-6"
+          className="mb-4 sm:mb-5"
           items={[
             { value: "login", label: "Log in" },
             { value: "register", label: "Sign up free" },
@@ -210,30 +368,32 @@ export default function LoginForm({
           </div>
         )}
 
-        <div>
-          <label
-            htmlFor="auth-email"
-            className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[#444444]"
-          >
-            Email address
-          </label>
-          <input
-            id="auth-email"
-            name="email"
-            type="email"
-            required
-            autoComplete="email"
-            inputMode="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            aria-invalid={Boolean(error)}
-            aria-describedby={error ? errorId : undefined}
-            placeholder="you@brand.com"
-            className="h-11 w-full rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] px-4 text-base text-[#0f0f0f] placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none sm:text-sm"
-          />
-        </div>
+        {(mode === "login" || mode === "register" || mode === "forgot") && (
+          <div>
+            <label
+              htmlFor="auth-email"
+              className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[#444444]"
+            >
+              Email address
+            </label>
+            <input
+              id="auth-email"
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              inputMode="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? errorId : undefined}
+              placeholder="you@brand.com"
+              className="h-11 w-full rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] px-4 text-base text-[#0f0f0f] placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none sm:text-sm"
+            />
+          </div>
+        )}
 
-        {mode !== "forgot" && (
+        {(mode === "login" || mode === "register") && (
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <label
@@ -287,6 +447,42 @@ export default function LoginForm({
           </div>
         )}
 
+        {(mode === "verify-otp" || mode === "two-factor") && (
+          <div>
+            <label
+              htmlFor="auth-otp"
+              className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#444444]"
+            >
+              {mode === "verify-otp" ? (
+                <MailCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {mode === "two-factor" && twoFactorMethod === "backup"
+                  ? "Backup code"
+                  : "6-digit code"}
+              </span>
+            </label>
+            <input
+              id="auth-otp"
+              name="otp"
+              type="text"
+              inputMode={twoFactorMethod === "backup" ? "text" : "numeric"}
+              autoComplete="one-time-code"
+              required
+              value={otpCode}
+              onChange={(e) => setOtpCode(e.target.value)}
+              placeholder={
+                mode === "two-factor" && twoFactorMethod === "backup"
+                  ? "Enter backup code"
+                  : "000000"
+              }
+              className="h-12 w-full rounded-full border border-[#0f0f0f]/15 bg-[#f5f5f5] px-4 text-center font-mono text-lg font-bold tracking-[0.25em] text-[#0f0f0f] placeholder:tracking-[0.2em] placeholder:text-[#737373] focus:border-[#0f0f0f] focus:bg-white focus:outline-none"
+            />
+          </div>
+        )}
+
         <button
           type="submit"
           disabled={submitting || enteringDemo}
@@ -299,7 +495,11 @@ export default function LoginForm({
                 ? "Logging in..."
                 : mode === "forgot"
                   ? "Sending reset link..."
-                  : "Creating account..."}
+                  : mode === "verify-otp"
+                    ? "Verifying..."
+                    : mode === "two-factor"
+                      ? "Checking code..."
+                      : "Creating account..."}
             </>
           ) : (
             <>
@@ -307,11 +507,77 @@ export default function LoginForm({
                 ? "Log In"
                 : mode === "forgot"
                   ? "Send Reset Link"
-                  : "Get Started Free"}
+                  : mode === "verify-otp"
+                    ? "Verify Email"
+                    : mode === "two-factor"
+                      ? "Verify & Sign In"
+                      : "Get Started Free"}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </>
           )}
         </button>
+
+        {mode === "verify-otp" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              disabled={resending}
+              onClick={handleResendVerificationOtp}
+              className="min-h-[40px] font-mono text-xs font-semibold text-[#0f0f0f] underline underline-offset-4 disabled:opacity-60"
+            >
+              {resending ? "Sending..." : "Resend code"}
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode("login")}
+              className="min-h-[40px] font-mono text-xs font-semibold text-[#525252] hover:text-[#0f0f0f]"
+            >
+              Back to log in
+            </button>
+          </div>
+        )}
+
+        {mode === "two-factor" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-xs">
+            {twoFactorMethod !== "otp" ? (
+              <button
+                type="button"
+                disabled={resending}
+                onClick={handleSendTwoFactorEmailOtp}
+                className="min-h-[40px] font-semibold text-[#0f0f0f] underline underline-offset-4 disabled:opacity-60"
+              >
+                {resending ? "Sending..." : "Email me a code"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setTwoFactorMethod("totp");
+                  setOtpCode("");
+                  setError(null);
+                }}
+                className="min-h-[40px] font-semibold text-[#0f0f0f] underline underline-offset-4"
+              >
+                Use authenticator app
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setTwoFactorMethod(
+                  twoFactorMethod === "backup" ? "totp" : "backup"
+                );
+                setOtpCode("");
+                setError(null);
+              }}
+              className="min-h-[40px] font-semibold text-[#525252] hover:text-[#0f0f0f]"
+            >
+              {twoFactorMethod === "backup"
+                ? "Use 6-digit code"
+                : "Use backup code"}
+            </button>
+          </div>
+        )}
 
         {mode === "forgot" && (
           <button
@@ -324,7 +590,7 @@ export default function LoginForm({
         )}
       </form>
 
-      {demoEnabled && (
+      {demoEnabled && (mode === "login" || mode === "register") && (
         <>
           <div className="my-4 flex items-center gap-3 font-mono text-[11px] uppercase text-[#737373] sm:my-5">
             <span className="h-px flex-1 bg-[#0f0f0f]/12" aria-hidden="true" />

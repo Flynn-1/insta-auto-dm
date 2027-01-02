@@ -73,7 +73,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Account not found." }, { status: 404 });
     }
 
-    const valid = await verifyPasswordAsync(currentPassword, dbUser.passwordHash);
+    const valid = dbUser.passwordHash
+      ? await verifyPasswordAsync(currentPassword, dbUser.passwordHash)
+      : false;
     if (!valid) {
       return NextResponse.json(
         { error: "Current password is incorrect." },

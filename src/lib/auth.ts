@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "./prisma";
 import { DEMO_USER, DEMO_USER_ID, isDemoModeEnabled } from "./demoStore";
 
@@ -123,12 +123,7 @@ function getSessionSecret(): string {
   const rawLegacy = process.env.SESSION_SECRET;
   const secret = (rawSig || rawLegacy)?.trim().replace(/^["']|["']$/g, "");
   if (process.env.NODE_ENV === "production" && !secret) {
-    const envKeys = Object.keys(process.env).filter((k) =>
-      /SIG|SESS|CRON|ENC|DB_HOST/i.test(k)
-    );
-    throw new Error(
-      `SIG_K1 must be set in production (sigType=${typeof rawSig}, sigLen=${rawSig?.length ?? -1}, legacyLen=${rawLegacy?.length ?? -1}, keys=[${envKeys.join(",")}])`
-    );
+    throw new Error("SIG_K1 must be set in production");
   }
   return secret || "dev-session-secret";
 }
@@ -307,7 +302,7 @@ function signPasswordReset(encoded: string, passwordHash: string): string {
 
 export function createPasswordResetToken(user: {
   id: string;
-  passwordHash: string;
+  passwordHash: string | null;
 }): string {
   const payload = {
     uid: user.id,
@@ -316,7 +311,7 @@ export function createPasswordResetToken(user: {
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString(
     "base64url"
   );
-  return `${encoded}.${signPasswordReset(encoded, user.passwordHash)}`;
+  return `${encoded}.${signPasswordReset(encoded, user.passwordHash || "")}`;
 }
 
 export function parsePasswordResetTokenUid(token: string): string | null {
@@ -344,14 +339,14 @@ export function parsePasswordResetTokenUid(token: string): string | null {
 
 export function verifyPasswordResetToken(
   token: string,
-  user: { id: string; passwordHash: string }
+  user: { id: string; passwordHash: string | null }
 ): boolean {
   const parts = token.split(".");
   if (parts.length !== 2) return false;
   const [encoded, signature] = parts;
   if (!encoded || !signature) return false;
 
-  const expectedSig = signPasswordReset(encoded, user.passwordHash);
+  const expectedSig = signPasswordReset(encoded, user.passwordHash || "");
   const sigBuf = Buffer.from(signature, "utf8");
   const expBuf = Buffer.from(expectedSig, "utf8");
   if (sigBuf.length !== expBuf.length) return false;
@@ -372,6 +367,24 @@ export async function clearSessionCookie(): Promise<void> {
 }
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
+  // 1. Check Better Auth session first.
+  try {
+    const { auth: betterAuth } = await import("./betterAuth");
+    const session = await betterAuth.api.getSession({
+      headers: await headers(),
+    });
+    if (session?.user?.id) {
+      const user = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { id: true, name: true, email: true, role: true },
+      });
+      if (user) return user;
+    }
+  } catch {
+    // Fallback to legacy session cookie below.
+  }
+
+  // 2. Legacy HMAC session cookie fallback (demo workspace / pre-migration sessions).
   const store = await cookies();
   const token = store.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
