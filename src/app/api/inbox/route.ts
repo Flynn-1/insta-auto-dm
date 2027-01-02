@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { isDemoUser } from "@/lib/demoStore";
 import {
@@ -119,4 +120,66 @@ export async function PATCH(request: NextRequest) {
   });
 
   return NextResponse.json({ ok: true });
+}
+
+const deleteThreadSchema = z.object({
+  contactId: z.string().min(1).max(128),
+});
+
+export async function DELETE(request: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (isDemoUser(user)) {
+    return NextResponse.json(
+      { error: "Demo workspace chats cannot be deleted." },
+      { status: 403 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = deleteThreadSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid contactId" }, { status: 400 });
+  }
+
+  try {
+    const contact = await prisma.contact.findFirst({
+      where: {
+        id: parsed.data.contactId,
+        account: { userId: user.id },
+      },
+      select: { id: true, accountId: true, igUserId: true },
+    });
+    if (!contact) {
+      return NextResponse.json({ error: "Chat not found" }, { status: 404 });
+    }
+
+    await prisma.$transaction([
+      prisma.dmJob.deleteMany({
+        where: {
+          accountId: contact.accountId,
+          recipientId: contact.igUserId,
+        },
+      }),
+      prisma.contact.delete({
+        where: { id: contact.id },
+      }),
+    ]);
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("Inbox DELETE error:", err);
+    return NextResponse.json(
+      { error: "Failed to delete chat." },
+      { status: 500 }
+    );
+  }
 }

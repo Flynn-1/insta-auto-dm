@@ -163,6 +163,8 @@ export default function InboxView() {
   const [savingNote, setSavingNote] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingChat, setDeletingChat] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [autoPopoverOpen, setAutoPopoverOpen] = useState(false);
   const [autoSearch, setAutoSearch] = useState("");
@@ -178,6 +180,37 @@ export default function InboxView() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const autoPopoverRef = useRef<HTMLDivElement>(null);
   const cannedEditorRef = useRef<HTMLDivElement>(null);
+
+  const handleDeleteChat = async (contactId: string) => {
+    setDeletingChat(true);
+    try {
+      const res = await fetch("/api/inbox", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contactId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "Could not delete chat.");
+        return;
+      }
+      invalidateCachedJson("/api/inbox");
+      setThreads((prev) => {
+        const remaining = prev.filter((t) => t.contactId !== contactId);
+        setSelectedId((curr) =>
+          curr === contactId ? remaining[0]?.contactId || null : curr
+        );
+        return remaining;
+      });
+      setConfirmDeleteId(null);
+      setMobileThreadOpen(false);
+      showToast("Chat deleted from Live Chat.");
+    } catch {
+      showToast("Network error deleting chat.");
+    } finally {
+      setDeletingChat(false);
+    }
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -892,6 +925,42 @@ export default function InboxView() {
                     </>
                   )}
                 </button>
+
+                {confirmDeleteId === activeThread.contactId ? (
+                  <div className="inline-flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={deletingChat}
+                      onClick={() => void handleDeleteChat(activeThread.contactId)}
+                      className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-full bg-[#991b1b] px-3 font-mono text-[10px] font-bold uppercase text-white transition hover:bg-[#7f1d1d] disabled:opacity-60"
+                    >
+                      {deletingChat ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3 w-3" />
+                      )}
+                      Delete
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingChat}
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="inline-flex min-h-[34px] items-center rounded-full border border-[#0f0f0f]/15 bg-white px-2.5 font-mono text-[10px] font-bold uppercase text-[#525252] hover:text-[#0f0f0f]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(activeThread.contactId)}
+                    title="Delete chat from cylrcDM"
+                    aria-label="Delete chat"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#fecaca] bg-[#fef2f2] text-[#991b1b] transition hover:bg-[#fee2e2]"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
 
                 <button
                   type="button"
