@@ -20,6 +20,53 @@ interface AccountSummary {
   username: string;
   igUserId?: string;
   platform?: "INSTAGRAM" | "FACEBOOK";
+  profilePictureUrl?: string | null;
+}
+
+function AccountAvatar({
+  account,
+  sizeClass,
+  fallbackClass,
+  isFb,
+  iconSizeClass = "h-5 w-5",
+}: {
+  account?: AccountSummary;
+  sizeClass: string;
+  fallbackClass: string;
+  isFb: boolean;
+  iconSizeClass?: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  const src = account?.profilePictureUrl && !broken ? account.profilePictureUrl : null;
+
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={account?.username ? `@${account.username}` : "Account avatar"}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(true)}
+        className={`${sizeClass} shrink-0 rounded-full border-2 object-cover ${
+          isFb ? "border-[#1877F2]" : "border-[#0f0f0f]/15"
+        }`}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-full font-bold uppercase ${fallbackClass}`}
+    >
+      {isFb ? (
+        <FacebookMark className={iconSizeClass} />
+      ) : (
+        (account?.username || "IG").slice(0, 2)
+      )}
+    </span>
+  );
 }
 
 function FacebookMark({ className = "h-3.5 w-3.5" }: { className?: string }) {
@@ -371,20 +418,17 @@ export default function AnalyticsPanel({
         const primaryMeta = getChannelMeta(primaryAccount);
         return (
           <div className="flex items-center gap-4">
-            <span
-              aria-hidden="true"
-              className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full font-display text-lg font-bold uppercase sm:h-16 sm:w-16 sm:text-xl ${
+            <AccountAvatar
+              account={primaryAccount}
+              sizeClass="h-14 w-14 sm:h-16 sm:w-16"
+              fallbackClass={
                 primaryMeta.isFb
-                  ? "border-2 border-[#1877F2] bg-[#1877F2] text-white"
-                  : "border-2 border-[#0f0f0f] bg-[#fff100] text-[#0f0f0f]"
-              }`}
-            >
-              {primaryMeta.isFb ? (
-                <FacebookMark className="h-7 w-7" />
-              ) : (
-                (primaryAccount?.username || "IG").slice(0, 2)
-              )}
-            </span>
+                  ? "border-2 border-[#1877F2] bg-[#1877F2] font-display text-lg text-white sm:text-xl"
+                  : "border-2 border-[#0f0f0f] bg-[#fff100] font-display text-lg text-[#0f0f0f] sm:text-xl"
+              }
+              isFb={primaryMeta.isFb}
+              iconSizeClass="h-7 w-7"
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="truncate font-display text-2xl font-bold tracking-tight text-[var(--lg-text-primary)]">
@@ -447,16 +491,17 @@ export default function AnalyticsPanel({
                   </div>
 
                   <div className="flex items-center gap-2.5">
-                    <span
-                      aria-hidden="true"
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold uppercase ${
+                    <AccountAvatar
+                      account={acct}
+                      sizeClass="h-9 w-9"
+                      fallbackClass={
                         meta.isFb
-                          ? "border-[#1877F2]/25 bg-[#EFF6FF] text-[#1877F2]"
-                          : "border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)]"
-                      }`}
-                    >
-                      {acct.username.slice(0, 2)}
-                    </span>
+                          ? "border border-[#1877F2]/25 bg-[#EFF6FF] text-[11px] text-[#1877F2]"
+                          : "border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[11px] text-[var(--lg-text-primary)]"
+                      }
+                      isFb={meta.isFb}
+                      iconSizeClass="h-4 w-4"
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
                         @{acct.username}
