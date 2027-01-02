@@ -940,21 +940,39 @@ export default function InboxView() {
                       next ? "Marked conversation Done." : "Reopened chat."
                     );
                   }}
-                  className={`lg-jelly-btn inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 font-mono text-[11px] font-bold uppercase transition-colors ${
+                  aria-label={
                     activeThread.resolved
-                      ? "border border-[#0f0f0f]/15 bg-[#f5f5f5] text-[#0f0f0f] hover:bg-[#fff100]"
-                      : "bg-[#79ff72] text-[#0f0f0f] hover:bg-[#5ef256]"
+                      ? "Reopen conversation"
+                      : "Mark conversation done"
+                  }
+                  title={activeThread.resolved ? "Reopen" : "Mark Done"}
+                  className={`lg-jelly-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold uppercase transition-colors sm:h-auto sm:min-h-[34px] sm:w-auto sm:gap-1.5 sm:px-3 ${
+                    activeThread.resolved
+                      ? "bg-[#79ff72] text-[#0f0f0f] hover:bg-[#5ef256]"
+                      : "border border-[#0f0f0f]/15 bg-[#f5f5f5] text-[#0f0f0f] hover:border-[#15803d]/40 hover:bg-[#dcfce7] hover:text-[#15803d]"
                   }`}
                 >
                   {activeThread.resolved ? (
                     <>
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      Reopen
+                      <RotateCcw
+                        key={`${activeThread.contactId}-resolved`}
+                        className="lg-icon-pop h-4 w-4 sm:h-3.5 sm:w-3.5"
+                        aria-hidden="true"
+                      />
+                      <span className="hidden whitespace-nowrap sm:inline">
+                        Reopen
+                      </span>
                     </>
                   ) : (
                     <>
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Mark Done
+                      <CheckCircle2
+                        key={`${activeThread.contactId}-open`}
+                        className="lg-icon-pop h-4 w-4 sm:h-3.5 sm:w-3.5"
+                        aria-hidden="true"
+                      />
+                      <span className="hidden whitespace-nowrap sm:inline">
+                        Mark Done
+                      </span>
                     </>
                   )}
                 </button>

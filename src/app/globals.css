@@ -337,6 +337,22 @@ button:disabled,
   transform: scale3d(0.95, 0.93, 1);
 }
 
+@keyframes lg-icon-pop {
+  0% {
+    transform: scale3d(0.55, 0.55, 1) rotate(-18deg);
+  }
+  55% {
+    transform: scale3d(1.18, 1.18, 1) rotate(6deg);
+  }
+  100% {
+    transform: scale3d(1, 1, 1) rotate(0deg);
+  }
+}
+
+.lg-icon-pop {
+  animation: lg-icon-pop 320ms cubic-bezier(0.34, 1.45, 0.64, 1) both;
+}
+
 /* Concentric squircle geometry: 28px outer - 12px padding = 16px inner */
 .lg-squircle {
   border-radius: 28px;
@@ -845,7 +861,8 @@ button:disabled,
   .jelly-pill-squish-y,
   .mc-marquee-track,
   .cylrc-marquee-track,
-  .jelly-menu-panel {
+  .jelly-menu-panel,
+  .lg-icon-pop {
     animation: none;
   }
   .lg-capsule-press:active,
