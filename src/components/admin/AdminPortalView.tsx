@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   Check,
   CheckCircle2,
   Database,
@@ -32,6 +33,7 @@ import JellyTabs from "@/components/ui/JellyTabs";
 import AnnouncementBanner from "@/components/marketing/AnnouncementBanner";
 import NewsletterAdminTab from "./NewsletterAdminTab";
 import EmailFlowCanvas from "./EmailFlowCanvas";
+import EmailAutomationsList from "./EmailAutomationsList";
 import {
   EMAIL_TEMPLATE_PRESETS,
   type EmailTemplateStyle,
@@ -151,6 +153,7 @@ export default function AdminPortalView({
     "desktop"
   );
   const [editorDrawerOpen, setEditorDrawerOpen] = useState(false);
+  const [flowModeOpen, setFlowModeOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -241,6 +244,7 @@ export default function AdminPortalView({
     setActiveSlug(slug);
     setNewTemplateOpen(false);
     setNewTemplateName("");
+    setFlowModeOpen(true);
     setEditorDrawerOpen(true);
     setNotice({
       type: "ok",
@@ -1403,43 +1407,7 @@ export default function AdminPortalView({
             }}
           />
         ) : (
-          <div className="space-y-5">
-            {/* Header + Primary Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="font-display text-2xl font-bold tracking-tight">
-                  Email Studio
-                </h1>
-                <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-                  Design and save system, onboarding, newsletter, and custom
-                  email templates with live preview.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setNewTemplateOpen((v) => !v)}
-                  className="lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  New Template
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void handleSaveTemplate()}
-                  className="lg-prominent inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-5 text-xs font-semibold disabled:opacity-60"
-                >
-                  {saving ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Check className="h-3.5 w-3.5" />
-                  )}
-                  {saving ? "Saving..." : "Save Template"}
-                </button>
-              </div>
-            </div>
-
+          <div className="space-y-4">
             {newTemplateOpen && (
               <form
                 onSubmit={handleCreateCustomTemplate}
@@ -1472,52 +1440,88 @@ export default function AdminPortalView({
               </form>
             )}
 
-            {/* Single-line scrollable Template Switcher Strip */}
-            <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
-              {Object.values(templates).map((tpl) => {
-                const active = tpl.slug === activeSlug;
-                return (
-                  <button
-                    key={tpl.slug}
-                    type="button"
-                    onClick={() => {
-                      setActiveSlug(tpl.slug);
-                      setNotice(null);
-                    }}
-                    className={`lg-jelly-btn inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-xs font-semibold transition ${
-                      active
-                        ? "border-[#0f0f0f] bg-[#0f0f0f] text-[#fff100]"
-                        : "border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
-                    }`}
-                  >
-                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                    {tpl.name}
-                    {tpl.isCustom && (
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
-                          active
-                            ? "bg-white/15 text-white"
-                            : "bg-[var(--lg-surface-2)] text-[var(--lg-text-muted)]"
-                        }`}
-                      >
-                        Custom
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            {!flowModeOpen ? (
+              <EmailAutomationsList
+                templates={Object.values(templates)}
+                smtpConfigured={health.smtpConfigured}
+                onOpenFlow={(slug) => {
+                  setActiveSlug(slug);
+                  setFlowModeOpen(true);
+                  setNotice(null);
+                }}
+                onEditTemplate={(slug) => {
+                  setActiveSlug(slug);
+                  setEditorDrawerOpen(true);
+                  setNotice(null);
+                }}
+                onNewTemplate={() => setNewTemplateOpen(true)}
+                onDeleteCustom={(slug) => void handleDeleteCustomTemplate(slug)}
+              />
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setFlowModeOpen(false)}
+                      className="lg-jelly-btn inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold hover:bg-[var(--lg-surface-2)]"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      All Emails
+                    </button>
+                    <h1 className="truncate font-display text-xl font-bold tracking-tight">
+                      {current.name}
+                    </h1>
+                    <span
+                      className="rounded-md px-2 py-0.5 font-mono text-[10px] font-bold uppercase"
+                      style={
+                        health.smtpConfigured
+                          ? { backgroundColor: "#79ff72", color: "#0f0f0f" }
+                          : {
+                              backgroundColor: "var(--lg-negative-bg)",
+                              color: "var(--lg-negative-text)",
+                            }
+                      }
+                    >
+                      {health.smtpConfigured ? "LIVE" : "SMTP OFF"}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditorDrawerOpen(true)}
+                      className="lg-jelly-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 text-xs font-semibold"
+                    >
+                      Edit Email
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void handleSaveTemplate()}
+                      className="lg-prominent inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-5 text-xs font-semibold disabled:opacity-60"
+                    >
+                      {saving ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5" />
+                      )}
+                      {saving ? "Saving..." : "Save Template"}
+                    </button>
+                  </div>
+                </div>
 
-            <EmailFlowCanvas
-              template={current}
-              smtpConfigured={health.smtpConfigured}
-              onEditTemplate={() => setEditorDrawerOpen(true)}
-              onNewTemplate={() => setNewTemplateOpen(true)}
-              onOpenNewsletter={() => {
-                setTab("newsletter");
-                setNotice(null);
-              }}
-            />
+                <EmailFlowCanvas
+                  template={current}
+                  smtpConfigured={health.smtpConfigured}
+                  onEditTemplate={() => setEditorDrawerOpen(true)}
+                  onNewTemplate={() => setNewTemplateOpen(true)}
+                  onOpenNewsletter={() => {
+                    setTab("newsletter");
+                    setNotice(null);
+                  }}
+                />
+              </>
+            )}
 
             {editorDrawerOpen && (
               <div
