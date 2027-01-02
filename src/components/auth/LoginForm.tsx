@@ -199,7 +199,20 @@ export default function LoginForm({
           password,
         });
         if (signUpErr) {
-          setError(signUpErr.message || "Could not create account.");
+          const msg = signUpErr.message || "Could not create account.";
+          if (
+            signUpErr.code === "USER_ALREADY_EXISTS" ||
+            /already exists/i.test(msg)
+          ) {
+            setEmail(normalizedEmail);
+            setOtpCode("");
+            setMode("login");
+            setNotice(
+              "An account with this email already exists. Please log in below."
+            );
+            return;
+          }
+          setError(msg);
           return;
         }
         // Explicitly send the 6-digit OTP so Hostinger doesn't drop unawaited signup hooks.
