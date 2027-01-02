@@ -87,10 +87,10 @@ export default async function LoginPage() {
   return (
     <div
       data-theme="light"
-      className="bg-blueprint-grid flex min-h-[100dvh] flex-col bg-[#f5f5f5] text-[#0f0f0f] lg:grid lg:grid-cols-12"
+      className="bg-blueprint-grid flex min-h-[100dvh] flex-col bg-[#f5f5f5] text-[#0f0f0f] lg:grid lg:h-[100dvh] lg:grid-cols-12 lg:overflow-hidden"
     >
       {/* Right on desktop / First on mobile: Clean Auth Form */}
-      <main className="flex flex-1 flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-10 lg:order-2 lg:col-span-6 lg:justify-center lg:px-14 lg:py-12">
+      <main className="flex flex-1 flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-10 lg:order-2 lg:col-span-6 lg:h-full lg:overflow-y-auto lg:px-12 lg:py-8 xl:px-14">
         <div className="flex shrink-0 items-center justify-between lg:hidden">
           <a
             href={marketingUrl}
@@ -108,7 +108,7 @@ export default async function LoginPage() {
           </a>
         </div>
 
-        <div className="mx-auto flex w-full max-w-[450px] flex-1 items-start pb-6 pt-6 sm:pt-10 lg:pt-[12vh]">
+        <div className="mx-auto flex w-full max-w-[450px] flex-1 items-start pb-6 pt-6 sm:pt-10 lg:my-auto lg:flex-none lg:items-center lg:py-4">
           <div className="w-full">
             <LoginForm
               demoEnabled={isDemoModeEnabled() && !isAdminHost}
@@ -119,7 +119,7 @@ export default async function LoginPage() {
       </main>
 
       {/* Left Obsidian Editorial Statement Panel */}
-      <aside className="bg-blueprint-grid-dark hidden bg-[#0f0f0f] text-white lg:order-1 lg:col-span-6 lg:flex lg:flex-col lg:justify-between lg:px-14 lg:py-12">
+      <aside className="bg-blueprint-grid-dark hidden bg-[#0f0f0f] text-white lg:order-1 lg:col-span-6 lg:flex lg:h-full lg:flex-col lg:justify-between lg:overflow-y-auto lg:px-12 lg:py-8 xl:px-14 xl:py-10">
         <div className="flex items-center justify-between gap-4">
           <a
             href={marketingUrl}
@@ -150,11 +150,11 @@ export default async function LoginPage() {
             Connect your Instagram Creator or Business account in 60 seconds — unlimited contacts with zero surprise bills.
           </p>
 
-          <ol className="mt-8 divide-y divide-white/15 border-y border-white/15">
+          <ol className="mt-6 divide-y divide-white/15 border-y border-white/15 xl:mt-8">
             {FLOW_STEPS.map((item) => {
               const Icon = item.icon;
               return (
-                <li key={item.step} className="flex items-start gap-4 py-4">
+                <li key={item.step} className="flex items-start gap-4 py-3 xl:py-4">
                   <span
                     className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold text-[#0f0f0f]"
                     style={{ backgroundColor: item.badge }}
