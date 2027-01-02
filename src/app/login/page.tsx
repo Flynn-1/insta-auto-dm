@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight, Film, MessageCircle, Send } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
@@ -47,12 +47,28 @@ export default async function LoginPage() {
     redirect("/dashboard");
   }
 
-  const marketingHost = (process.env.MARKETING_HOST || "")
+  const hdrs = await headers();
+  const reqHost = (hdrs.get("x-forwarded-host") || hdrs.get("host") || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase()
+    .split(":")[0];
+
+  const envMarketingHost = (process.env.MARKETING_HOST || "")
     .trim()
     .replace(/^["']|["']$/g, "")
     .replace(/^https?:\/\//i, "")
-    .replace(/\/.*$/, "");
-  const marketingUrl = marketingHost ? `https://${marketingHost}` : "/";
+    .replace(/\/.*$/, "")
+    .toLowerCase();
+
+  let marketingUrl = "/";
+  if (envMarketingHost && envMarketingHost !== reqHost) {
+    marketingUrl = `https://${envMarketingHost}`;
+  } else if (reqHost.startsWith("dm.")) {
+    marketingUrl = `https://${reqHost.slice(3)}`;
+  } else if (reqHost.startsWith("staging-admin.")) {
+    marketingUrl = `https://${reqHost.slice("staging-admin.".length)}`;
+  }
 
   return (
     <div
@@ -62,20 +78,20 @@ export default async function LoginPage() {
       {/* Right on desktop / First on mobile: Clean Auth Form */}
       <main className="flex flex-1 flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-10 lg:order-2 lg:col-span-6 lg:justify-center lg:px-14 lg:py-12">
         <div className="flex shrink-0 items-center justify-between lg:hidden">
-          <Link
+          <a
             href={marketingUrl}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-full pr-2 text-[#0f0f0f]"
           >
             <BrandLogo size={28} priority className="rounded-full" />
             <span className="font-display text-base font-bold">cylrcDM</span>
-          </Link>
-          <Link
+          </a>
+          <a
             href={marketingUrl}
             className="kinetic-cta inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-4 font-mono text-xs font-bold uppercase text-[#0f0f0f] transition-colors hover:border-[#0f0f0f] hover:bg-[#fff100]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Home
-          </Link>
+          </a>
         </div>
 
         <div className="mx-auto flex w-full max-w-[450px] flex-1 items-start pb-6 pt-6 sm:pt-10 lg:pt-[12vh]">
@@ -88,7 +104,7 @@ export default async function LoginPage() {
       {/* Left Obsidian Editorial Statement Panel */}
       <aside className="bg-blueprint-grid-dark hidden bg-[#0f0f0f] text-white lg:order-1 lg:col-span-6 lg:flex lg:flex-col lg:justify-between lg:px-14 lg:py-12">
         <div className="flex items-center justify-between gap-4">
-          <Link
+          <a
             href={marketingUrl}
             className="inline-flex min-h-[44px] items-center gap-2.5 text-white transition hover:opacity-90"
           >
@@ -96,14 +112,14 @@ export default async function LoginPage() {
             <span className="font-display text-xl font-bold tracking-tight">
               cylrcDM
             </span>
-          </Link>
-          <Link
+          </a>
+          <a
             href={marketingUrl}
             className="inline-flex min-h-[44px] items-center gap-1.5 font-mono text-xs uppercase text-white/75 transition hover:text-[#fff100]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to site
-          </Link>
+          </a>
         </div>
 
         <div className="max-w-lg">
@@ -120,14 +136,7 @@ export default async function LoginPage() {
           <ol className="mt-8 divide-y divide-white/15 border-y border-white/15">
             {FLOW_STEPS.map((item) => {
               const Icon = item.icon;
-              const marketingHost = (process.env.MARKETING_HOST || "")
-    .trim()
-    .replace(/^["']|["']$/g, "")
-    .replace(/^https?:\/\//i, "")
-    .replace(/\/.*$/, "");
-  const marketingUrl = marketingHost ? `https://${marketingHost}` : "/";
-
-  return (
+              return (
                 <li key={item.step} className="flex items-start gap-4 py-4">
                   <span
                     className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold text-[#0f0f0f]"
