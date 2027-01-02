@@ -275,7 +275,7 @@ export default function EmailFlowCanvas({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onWheel={handleWheel}
-      className="bg-blueprint-grid-dark relative h-[max(560px,calc(100dvh-230px))] w-full touch-none select-none overflow-hidden rounded-3xl border border-white/10 bg-[#0f0f0f] cursor-grab active:cursor-grabbing"
+      className="bg-blueprint-grid-dark relative h-full min-h-0 w-full flex-1 touch-none select-none overflow-hidden bg-[#0f0f0f] cursor-grab active:cursor-grabbing"
     >
       {/* Top-center floating yellow mono pill */}
       <div
