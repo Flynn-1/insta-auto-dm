@@ -53,17 +53,17 @@ export default function AnnouncementBanner({
                 {site.announcementBadge}
               </span>
             )}
-            <span className="whitespace-nowrap font-display text-lg font-extrabold uppercase tracking-[-0.02em] sm:text-2xl">
+            <span className="whitespace-nowrap font-display text-sm font-bold tracking-[-0.02em] sm:text-base">
               {site.announcementText}
             </span>
             {site.announcementSecondaryText && (
-              <span className="whitespace-nowrap font-mono text-[11px] font-bold uppercase leading-tight tracking-[0.04em] opacity-90 sm:text-xs">
+              <span className="whitespace-nowrap font-mono text-[11px] font-medium uppercase leading-tight tracking-[0.04em] opacity-85">
                 {site.announcementSecondaryText}
               </span>
             )}
             {site.announcementCtaLabel && (
               <span
-                className="shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.04em] text-[#0f0f0f] shadow-sm"
+                className="shrink-0 whitespace-nowrap rounded-full px-3.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.04em] text-[#0f0f0f]"
                 style={{ backgroundColor: site.announcementBadgeColor }}
               >
                 {site.announcementCtaLabel}
