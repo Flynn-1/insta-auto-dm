@@ -26,6 +26,8 @@ import {
 import BrandLogo from "@/components/BrandLogo";
 import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
 import JellySelect from "@/components/ui/JellySelect";
+import JellyTabs from "@/components/ui/JellyTabs";
+import AnnouncementBanner from "@/components/marketing/AnnouncementBanner";
 import {
   EMAIL_TEMPLATE_PRESETS,
   type EmailTemplateStyle,
@@ -564,31 +566,16 @@ export default function AdminPortalView({
 
             {/* Live Announcement Bar Preview */}
             <section className="lg-squircle-inner lg-surface-card overflow-hidden">
-              <div className="border-b border-[var(--lg-glass-border)] px-5 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
-                Live Announcement Bar Preview
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--lg-glass-border)] px-5 py-2.5">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                  Live Announcement Bar Preview
+                </span>
+                <span className="font-mono text-[10px] uppercase text-[var(--lg-text-muted)]">
+                  Mode: {siteSettings.announcementMode}
+                </span>
               </div>
               <div className="p-4">
-                {siteSettings.announcementEnabled ? (
-                  <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl bg-[#0f0f0f] px-3 py-2.5 text-center text-white">
-                    {siteSettings.announcementBadge && (
-                      <span
-                        className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#0f0f0f]"
-                        style={{
-                          backgroundColor: siteSettings.announcementBadgeColor,
-                        }}
-                      >
-                        {siteSettings.announcementBadge}
-                      </span>
-                    )}
-                    <span className="font-mono text-[11px] uppercase tracking-[0.03em] text-white/90">
-                      {siteSettings.announcementText}
-                    </span>
-                  </div>
-                ) : (
-                  <p className="rounded-xl border border-dashed border-[var(--lg-glass-border)] py-3 text-center text-xs text-[var(--lg-text-muted)]">
-                    Announcement bar is hidden on the live site.
-                  </p>
-                )}
+                <AnnouncementBanner site={siteSettings} preview />
               </div>
             </section>
 
@@ -610,6 +597,93 @@ export default function AdminPortalView({
                     />
                     Visible
                   </label>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]">
+                    Banner Style
+                  </span>
+                  <JellyTabs<"static" | "marquee">
+                    ariaLabel="Announcement banner style"
+                    value={siteSettings.announcementMode}
+                    onChange={(mode) =>
+                      setSiteSettings((s) => ({
+                        ...s,
+                        announcementMode: mode,
+                      }))
+                    }
+                    fullWidth
+                    size="sm"
+                    variant="light"
+                    items={[
+                      { value: "static", label: "Static Bar" },
+                      { value: "marquee", label: "Marquee Ticker" },
+                    ]}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="site-announcement-text"
+                    className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                  >
+                    Headline / Message
+                  </label>
+                  <input
+                    id="site-announcement-text"
+                    value={siteSettings.announcementText}
+                    onChange={(e) =>
+                      setSiteSettings((s) => ({
+                        ...s,
+                        announcementText: e.target.value,
+                      }))
+                    }
+                    placeholder="CREATORWORLD 27"
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="site-secondary-text"
+                      className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      Date / Secondary Tag
+                    </label>
+                    <input
+                      id="site-secondary-text"
+                      value={siteSettings.announcementSecondaryText}
+                      onChange={(e) =>
+                        setSiteSettings((s) => ({
+                          ...s,
+                          announcementSecondaryText: e.target.value,
+                        }))
+                      }
+                      placeholder="FEB 17, 2027"
+                      className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 font-mono text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="site-cta-label"
+                      className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      CTA Pill Button
+                    </label>
+                    <input
+                      id="site-cta-label"
+                      value={siteSettings.announcementCtaLabel}
+                      onChange={(e) =>
+                        setSiteSettings((s) => ({
+                          ...s,
+                          announcementCtaLabel: e.target.value,
+                        }))
+                      }
+                      placeholder="REGISTER FOR FREE"
+                      className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 font-mono text-xs focus:outline-none"
+                    />
+                  </div>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -635,12 +709,108 @@ export default function AdminPortalView({
                   </div>
                   <div className="space-y-1">
                     <label
+                      htmlFor="site-marquee-speed"
+                      className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      Scroll Speed
+                    </label>
+                    <JellySelect
+                      id="site-marquee-speed"
+                      ariaLabel="Marquee scroll speed"
+                      value={siteSettings.announcementSpeed}
+                      onChange={(val) =>
+                        setSiteSettings((s) => ({
+                          ...s,
+                          announcementSpeed: val as SiteSettingsDto["announcementSpeed"],
+                        }))
+                      }
+                      options={[
+                        { value: "slow", label: "Slow (36s)" },
+                        { value: "normal", label: "Normal (22s)" },
+                        { value: "fast", label: "Fast (13s)" },
+                      ]}
+                      triggerClassName="h-10 rounded-xl bg-[var(--lg-surface-2)] text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="site-bg-color"
+                      className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      Background
+                    </label>
+                    <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-2">
+                      <input
+                        id="site-bg-color"
+                        type="color"
+                        value={siteSettings.announcementBgColor}
+                        onChange={(e) =>
+                          setSiteSettings((s) => ({
+                            ...s,
+                            announcementBgColor: e.target.value,
+                          }))
+                        }
+                        className="h-6 w-7 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Banner background hex"
+                        value={siteSettings.announcementBgColor}
+                        onChange={(e) =>
+                          setSiteSettings((s) => ({
+                            ...s,
+                            announcementBgColor: e.target.value,
+                          }))
+                        }
+                        className="w-full min-w-0 bg-transparent font-mono text-[11px] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="site-text-color"
+                      className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      Text Color
+                    </label>
+                    <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-2">
+                      <input
+                        id="site-text-color"
+                        type="color"
+                        value={siteSettings.announcementTextColor}
+                        onChange={(e) =>
+                          setSiteSettings((s) => ({
+                            ...s,
+                            announcementTextColor: e.target.value,
+                          }))
+                        }
+                        className="h-6 w-7 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Banner text color hex"
+                        value={siteSettings.announcementTextColor}
+                        onChange={(e) =>
+                          setSiteSettings((s) => ({
+                            ...s,
+                            announcementTextColor: e.target.value,
+                          }))
+                        }
+                        className="w-full min-w-0 bg-transparent font-mono text-[11px] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label
                       htmlFor="site-badge-color"
                       className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
                     >
-                      Badge Color
+                      Accent / CTA
                     </label>
-                    <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-2.5">
+                    <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-2">
                       <input
                         id="site-badge-color"
                         type="color"
@@ -651,11 +821,11 @@ export default function AdminPortalView({
                             announcementBadgeColor: e.target.value,
                           }))
                         }
-                        className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent p-0"
+                        className="h-6 w-7 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
                       />
                       <input
                         type="text"
-                        aria-label="Badge color hex"
+                        aria-label="Accent color hex"
                         value={siteSettings.announcementBadgeColor}
                         onChange={(e) =>
                           setSiteSettings((s) => ({
@@ -663,7 +833,7 @@ export default function AdminPortalView({
                             announcementBadgeColor: e.target.value,
                           }))
                         }
-                        className="w-full bg-transparent font-mono text-xs focus:outline-none"
+                        className="w-full min-w-0 bg-transparent font-mono text-[11px] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -671,21 +841,22 @@ export default function AdminPortalView({
 
                 <div className="space-y-1">
                   <label
-                    htmlFor="site-announcement-text"
+                    htmlFor="site-bg-image"
                     className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
                   >
-                    Announcement Message
+                    Background Image URL (optional)
                   </label>
                   <input
-                    id="site-announcement-text"
-                    value={siteSettings.announcementText}
+                    id="site-bg-image"
+                    value={siteSettings.announcementBgImageUrl}
                     onChange={(e) =>
                       setSiteSettings((s) => ({
                         ...s,
-                        announcementText: e.target.value,
+                        announcementBgImageUrl: e.target.value,
                       }))
                     }
-                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs focus:outline-none"
+                    placeholder="https://... (subtle overlay applied automatically)"
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 font-mono text-xs focus:outline-none"
                   />
                 </div>
 

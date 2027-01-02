@@ -1,9 +1,19 @@
+export type AnnouncementMode = "static" | "marquee";
+export type AnnouncementSpeed = "slow" | "normal" | "fast";
+
 export interface SiteSettingsDto {
   announcementEnabled: boolean;
+  announcementMode: AnnouncementMode;
   announcementBadge: string;
   announcementBadgeColor: string;
+  announcementBgColor: string;
+  announcementTextColor: string;
   announcementText: string;
+  announcementSecondaryText: string;
+  announcementCtaLabel: string;
   announcementHref: string;
+  announcementBgImageUrl: string;
+  announcementSpeed: AnnouncementSpeed;
   maintenanceEnabled: boolean;
   maintenanceMessage: string;
   allowSignups: boolean;
@@ -12,10 +22,17 @@ export interface SiteSettingsDto {
 
 export const DEFAULT_SITE_SETTINGS: SiteSettingsDto = {
   announcementEnabled: true,
+  announcementMode: "static",
   announcementBadge: "New",
   announcementBadgeColor: "#79ff72",
+  announcementBgColor: "#0f0f0f",
+  announcementTextColor: "#ffffff",
   announcementText: "29 Ready-to-Run Instagram DM Playbooks — Launch Free →",
+  announcementSecondaryText: "",
+  announcementCtaLabel: "",
   announcementHref: "/templates",
+  announcementBgImageUrl: "",
+  announcementSpeed: "normal",
   maintenanceEnabled: false,
   maintenanceMessage: "",
   allowSignups: true,
@@ -35,4 +52,12 @@ export function sanitizeSiteHref(raw: string | undefined, fallback: string): str
   if (val.startsWith("/") && !val.startsWith("//")) return val;
   if (/^https:\/\//i.test(val)) return val;
   return fallback;
+}
+
+export function sanitizeImageUrl(raw: string | undefined): string {
+  const val = (raw || "").trim();
+  if (!val) return "";
+  if (val.startsWith("/") && !val.startsWith("//")) return val;
+  if (/^https:\/\//i.test(val)) return val;
+  return "";
 }

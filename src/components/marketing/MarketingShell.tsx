@@ -1,7 +1,7 @@
-import Link from "next/link";
 import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
 import SiteNavbar from "@/components/landing/SiteNavbar";
 import SiteFooter from "@/components/landing/SiteFooter";
+import AnnouncementBanner from "@/components/marketing/AnnouncementBanner";
 import { serializeJsonLd } from "@/lib/seo";
 import { getSiteSettings } from "@/lib/siteSettings";
 
@@ -37,24 +37,7 @@ export default async function MarketingShell({
         </div>
       )}
 
-      {site.announcementEnabled && (
-        <div className="flex flex-wrap items-center justify-center gap-2 bg-[#0f0f0f] px-3 py-2 text-center text-white">
-          {site.announcementBadge && (
-            <span
-              className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#0f0f0f]"
-              style={{ backgroundColor: site.announcementBadgeColor }}
-            >
-              {site.announcementBadge}
-            </span>
-          )}
-          <Link
-            href={site.announcementHref}
-            className="font-mono text-[11px] uppercase tracking-[0.03em] text-white/90 hover:text-[#fff100]"
-          >
-            {site.announcementText}
-          </Link>
-        </div>
-      )}
+      <AnnouncementBanner site={site} />
 
       <SiteNavbar />
       <main className="min-w-0">{children}</main>

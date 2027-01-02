@@ -7,6 +7,7 @@ import {
   DEFAULT_SITE_SETTINGS,
   SITE_SETTINGS_STORAGE_KEY,
   sanitizeHexColor,
+  sanitizeImageUrl,
   sanitizeSiteHref,
 } from "@/lib/siteSettingsDefaults";
 
@@ -14,10 +15,17 @@ export const dynamic = "force-dynamic";
 
 const siteSettingsSchema = z.object({
   announcementEnabled: z.boolean(),
+  announcementMode: z.enum(["static", "marquee"]).default("static"),
   announcementBadge: z.string().trim().max(24),
   announcementBadgeColor: z.string().trim().max(20),
+  announcementBgColor: z.string().trim().max(20).default("#0f0f0f"),
+  announcementTextColor: z.string().trim().max(20).default("#ffffff"),
   announcementText: z.string().trim().min(1).max(160),
+  announcementSecondaryText: z.string().trim().max(48).default(""),
+  announcementCtaLabel: z.string().trim().max(32).default(""),
   announcementHref: z.string().trim().max(300),
+  announcementBgImageUrl: z.string().trim().max(500).default(""),
+  announcementSpeed: z.enum(["slow", "normal", "fast"]).default("normal"),
   maintenanceEnabled: z.boolean(),
   maintenanceMessage: z.string().trim().max(240),
   allowSignups: z.boolean(),
@@ -54,10 +62,19 @@ export async function PUT(request: NextRequest) {
       parsed.data.announcementBadgeColor,
       DEFAULT_SITE_SETTINGS.announcementBadgeColor
     ),
+    announcementBgColor: sanitizeHexColor(
+      parsed.data.announcementBgColor,
+      DEFAULT_SITE_SETTINGS.announcementBgColor
+    ),
+    announcementTextColor: sanitizeHexColor(
+      parsed.data.announcementTextColor,
+      DEFAULT_SITE_SETTINGS.announcementTextColor
+    ),
     announcementHref: sanitizeSiteHref(
       parsed.data.announcementHref,
       DEFAULT_SITE_SETTINGS.announcementHref
     ),
+    announcementBgImageUrl: sanitizeImageUrl(parsed.data.announcementBgImageUrl),
   };
 
   try {

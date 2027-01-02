@@ -3,7 +3,10 @@ import {
   DEFAULT_SITE_SETTINGS,
   SITE_SETTINGS_STORAGE_KEY,
   sanitizeHexColor,
+  sanitizeImageUrl,
   sanitizeSiteHref,
+  type AnnouncementMode,
+  type AnnouncementSpeed,
   type SiteSettingsDto,
 } from "./siteSettingsDefaults";
 
@@ -16,11 +19,19 @@ export async function getSiteSettings(): Promise<SiteSettingsDto> {
     if (!row?.value) return { ...DEFAULT_SITE_SETTINGS };
 
     const parsed = JSON.parse(row.value) as Partial<SiteSettingsDto>;
+    const mode: AnnouncementMode =
+      parsed.announcementMode === "marquee" ? "marquee" : "static";
+    const speed: AnnouncementSpeed =
+      parsed.announcementSpeed === "slow" || parsed.announcementSpeed === "fast"
+        ? parsed.announcementSpeed
+        : "normal";
+
     return {
       announcementEnabled:
         typeof parsed.announcementEnabled === "boolean"
           ? parsed.announcementEnabled
           : DEFAULT_SITE_SETTINGS.announcementEnabled,
+      announcementMode: mode,
       announcementBadge:
         typeof parsed.announcementBadge === "string"
           ? parsed.announcementBadge.slice(0, 24)
@@ -29,15 +40,33 @@ export async function getSiteSettings(): Promise<SiteSettingsDto> {
         parsed.announcementBadgeColor,
         DEFAULT_SITE_SETTINGS.announcementBadgeColor
       ),
+      announcementBgColor: sanitizeHexColor(
+        parsed.announcementBgColor,
+        DEFAULT_SITE_SETTINGS.announcementBgColor
+      ),
+      announcementTextColor: sanitizeHexColor(
+        parsed.announcementTextColor,
+        DEFAULT_SITE_SETTINGS.announcementTextColor
+      ),
       announcementText:
         typeof parsed.announcementText === "string" &&
         parsed.announcementText.trim()
           ? parsed.announcementText.slice(0, 160)
           : DEFAULT_SITE_SETTINGS.announcementText,
+      announcementSecondaryText:
+        typeof parsed.announcementSecondaryText === "string"
+          ? parsed.announcementSecondaryText.slice(0, 48)
+          : "",
+      announcementCtaLabel:
+        typeof parsed.announcementCtaLabel === "string"
+          ? parsed.announcementCtaLabel.slice(0, 32)
+          : "",
       announcementHref: sanitizeSiteHref(
         parsed.announcementHref,
         DEFAULT_SITE_SETTINGS.announcementHref
       ),
+      announcementBgImageUrl: sanitizeImageUrl(parsed.announcementBgImageUrl),
+      announcementSpeed: speed,
       maintenanceEnabled:
         typeof parsed.maintenanceEnabled === "boolean"
           ? parsed.maintenanceEnabled
