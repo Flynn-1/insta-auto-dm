@@ -21,6 +21,10 @@ export function proxy(request: NextRequest) {
   const MARKETING_HOST = cleanEnvHost(process.env.MARKETING_HOST) || "cylrc.in";
   const APP_HOST = cleanEnvHost(process.env.APP_HOST);
   const ADMIN_HOST = cleanEnvHost(process.env.ADMIN_HOST);
+  const appMode = (process.env.APP_MODE || "").trim().toLowerCase();
+  const isAdminDeployment = appMode === "admin";
+  const blockAdminOnPublic =
+    (process.env.ADMIN_BLOCK_ON_PUBLIC || "").trim().toLowerCase() === "true";
   const subdomainRouting = process.env.ENABLE_SUBDOMAIN_ROUTING === "true";
 
   const rawHost =
@@ -42,6 +46,29 @@ export function proxy(request: NextRequest) {
     pathname === "/llms.txt"
   ) {
     return NextResponse.next();
+  }
+
+  // Standalone admin deployment (APP_MODE=admin): serve only /admin, /login, /reset-password.
+  if (isAdminDeployment) {
+    if (
+      pathname === "/admin" ||
+      pathname.startsWith("/admin/") ||
+      pathname === "/login" ||
+      pathname === "/reset-password"
+    ) {
+      return NextResponse.next();
+    }
+    const url = request.nextUrl.clone();
+    url.pathname = "/admin";
+    return NextResponse.redirect(url, 307);
+  }
+
+  // Optional: hide /admin on the public app once standalone admin deployment is live.
+  if (
+    blockAdminOnPublic &&
+    (pathname === "/admin" || pathname.startsWith("/admin/"))
+  ) {
+    return new NextResponse("Not Found", { status: 404 });
   }
 
   // Single-domain fallback (default until Hostinger injects full env vars on subdomains):

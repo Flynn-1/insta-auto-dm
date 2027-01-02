@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { isAdminUser } from "@/lib/adminAuth";
 import {
   SESSION_COOKIE_NAME,
   createSessionToken,
@@ -90,6 +91,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: INVALID_CREDENTIALS_ERROR },
         { status: 401 }
+      );
+    }
+
+    if (
+      (process.env.APP_MODE || "").trim().toLowerCase() === "admin" &&
+      !isAdminUser(record)
+    ) {
+      return NextResponse.json(
+        { error: "Admin access required." },
+        { status: 403 }
       );
     }
 

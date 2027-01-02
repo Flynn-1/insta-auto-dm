@@ -359,6 +359,9 @@ function cleanHost(raw: string | null | undefined): string {
 }
 
 export default async function LandingPage() {
+  if ((process.env.APP_MODE || "").trim().toLowerCase() === "admin") {
+    redirect("/admin");
+  }
   const hdrs = await headers();
   const host = cleanHost(hdrs.get("x-forwarded-host") || hdrs.get("host"));
   const marketingHost = cleanHost(process.env.MARKETING_HOST) || "cylrc.in";

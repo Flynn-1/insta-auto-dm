@@ -26,6 +26,12 @@ const REGISTER_RATE_LIMIT = 5;
 const REGISTER_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: NextRequest) {
+  if ((process.env.APP_MODE || "").trim().toLowerCase() === "admin") {
+    return NextResponse.json(
+      { error: "Account registration is disabled on the admin portal." },
+      { status: 403 }
+    );
+  }
   try {
     const ip = getClientIp(request);
     const limit = checkRateLimit(
