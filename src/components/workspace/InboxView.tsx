@@ -157,6 +157,18 @@ export default function InboxView() {
     () => threads[0]?.contactId || null
   );
   const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const param = new URLSearchParams(window.location.search).get("thread");
+      if (param) {
+        setSelectedId(param);
+        setMobileThreadOpen(true);
+      }
+    } catch {
+      // Ignore URL parsing errors
+    }
+  }, []);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const [replyText, setReplyText] = useState("");
@@ -237,6 +249,13 @@ export default function InboxView() {
       });
       setConfirmDeleteId(null);
       setMobileThreadOpen(false);
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("thread");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      } catch {
+        // Ignore history API errors
+      }
       showToast("Chat deleted from Live Chat.");
     } catch {
       showToast("Network error deleting chat.");
@@ -596,6 +615,13 @@ export default function InboxView() {
   const selectConversation = (thread: InboxThread) => {
     setSelectedId(thread.contactId);
     setMobileThreadOpen(true);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("thread", thread.contactId);
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    } catch {
+      // Ignore history API errors
+    }
     if (thread.unread) {
       setThreads((prev) =>
         prev.map((item) =>
@@ -869,7 +895,16 @@ export default function InboxView() {
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setMobileThreadOpen(false)}
+                  onClick={() => {
+                    setMobileThreadOpen(false);
+                    try {
+                      const url = new URL(window.location.href);
+                      url.searchParams.delete("thread");
+                      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+                    } catch {
+                      // Ignore history API errors
+                    }
+                  }}
                   aria-label="Back to conversation list"
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#0f0f0f]/12 bg-[#f5f5f5] md:hidden"
                 >

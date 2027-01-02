@@ -80,6 +80,32 @@ export default function AdminPortalView({
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<AdminTab>("emails");
+  const didSyncAdminTab = React.useRef(false);
+
+  useEffect(() => {
+    try {
+      const param = new URLSearchParams(window.location.search).get("tab");
+      if (param === "emails" || param === "site" || param === "overview") {
+        setTab(param);
+      }
+    } catch {
+      // Ignore URL parsing errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!didSyncAdminTab.current) {
+      didSyncAdminTab.current = true;
+      return;
+    }
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tab);
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    } catch {
+      // Ignore history API errors
+    }
+  }, [tab]);
   const [stats, setStats] = useState<AdminStats>({
     userCount: 0,
     accountCount: 0,

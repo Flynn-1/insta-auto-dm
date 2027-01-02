@@ -253,6 +253,7 @@ export default function SetupView({
           });
         }
       } else if (
+        tabParam === "general" ||
         tabParam === "ai" ||
         tabParam === "smtp" ||
         tabParam === "alerts" ||
@@ -307,6 +308,25 @@ export default function SetupView({
       setAlertAccountId(accounts[0].id);
     }
   }, [accounts, alertAccountId]);
+
+  const didMountTabSync = React.useRef(false);
+  useEffect(() => {
+    if (!didMountTabSync.current) {
+      didMountTabSync.current = true;
+      return;
+    }
+    try {
+      const url = new URL(window.location.href);
+      if (mobileView === "menu" && window.innerWidth < 1024) {
+        url.searchParams.delete("tab");
+      } else {
+        url.searchParams.set("tab", activeTab);
+      }
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    } catch {
+      // Ignore history API errors in restricted environments
+    }
+  }, [activeTab, mobileView]);
 
   useEffect(() => {
     if (activeTab !== "alerts" || !alertAccountId) return;
