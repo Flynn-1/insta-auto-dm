@@ -292,34 +292,7 @@ export default function WorkspaceShell({
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-0">
-        <header className="sticky top-1.5 z-20 px-2.5 pt-[max(0.375rem,env(safe-area-inset-top))] md:hidden">
-          <div className="lg-clear-glass mx-auto flex h-[54px] max-w-[460px] items-center justify-between rounded-full pl-2.5 pr-2">
-            <Link
-              href="/dashboard"
-              onClick={(e) => {
-                if (e.detail > 0) e.currentTarget.blur();
-              }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full pr-2 text-[var(--lg-text-primary)]"
-            >
-              <BrandLogo size={30} priority className="rounded-full" />
-              <span className="font-display text-sm font-semibold">cylrcDM</span>
-            </Link>
-            <button
-              type="button"
-              onClick={(e) => {
-                if (e.detail > 0) e.currentTarget.blur();
-                handleSignOut();
-              }}
-              disabled={signingOut}
-              aria-label="Sign out"
-              className="lg-jelly-btn inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)] disabled:opacity-60"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </header>
-
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col pb-[calc(92px+env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))] md:pb-0 md:pt-0">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
           {showAutomationSubnav && <AutomationSidebar />}
           <main

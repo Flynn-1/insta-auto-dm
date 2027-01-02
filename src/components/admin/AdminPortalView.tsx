@@ -470,27 +470,7 @@ export default function AdminPortalView({
         </div>
       </aside>
 
-      {/* Mobile Compact Top Header */}
-      <header className="lg-clear-glass sticky top-0 z-30 flex items-center justify-between gap-2 border-x-0 border-t-0 px-4 py-2.5 md:hidden">
-        <div className="flex min-w-0 items-center gap-2">
-          <BrandLogo size={28} priority />
-          <span className="truncate font-display text-sm font-bold">cylrcDM</span>
-          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#0f0f0f] px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[#fff100]">
-            Admin
-          </span>
-        </div>
-        <button
-          type="button"
-          disabled={signingOut}
-          onClick={() => void handleSignOut()}
-          className="lg-jelly-btn inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold"
-        >
-          <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-          Out
-        </button>
-      </header>
-
-      <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 space-y-5 px-4 pb-24 pt-5 sm:px-6 md:pb-8 md:pt-6">
+      <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 space-y-5 px-4 pb-24 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 md:pb-8 md:pt-6">
         {notice && (
           <div
             role={notice.type === "err" ? "alert" : "status"}
@@ -513,6 +493,28 @@ export default function AdminPortalView({
 
         {tab === "site" ? (
           <div className="space-y-5">
+            <div className="lg-clear-glass flex items-center justify-between gap-3 rounded-full py-2 pl-2.5 pr-2 md:hidden">
+              <div className="flex min-w-0 items-center gap-2">
+                <BrandLogo size={30} priority className="rounded-full" />
+                <span className="truncate font-display text-sm font-bold">
+                  cylrcDM
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#0f0f0f] px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[#fff100]">
+                  Admin
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={() => void handleSignOut()}
+                aria-label="Sign out"
+                className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold disabled:opacity-60"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>{signingOut ? "Signing out..." : "Sign out"}</span>
+              </button>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 className="font-display text-2xl font-bold tracking-tight">

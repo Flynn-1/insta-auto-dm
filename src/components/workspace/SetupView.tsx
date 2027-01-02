@@ -28,6 +28,7 @@ import {
   Trash2,
   Webhook,
 } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 import JellySelect from "@/components/ui/JellySelect";
 import JellySwitch from "@/components/ui/JellySwitch";
 import JellyTabs from "@/components/ui/JellyTabs";
@@ -667,6 +668,46 @@ export default function SetupView({
         {/* Mobile/tablet native grouped Settings menu */}
         {mobileView === "menu" && (
           <nav aria-label="Settings menu" className="space-y-5 lg:hidden">
+            <div className="lg-clear-glass flex items-center justify-between gap-3 rounded-full py-2 pl-2.5 pr-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <BrandLogo size={32} priority className="rounded-full" />
+                <div className="min-w-0">
+                  <p className="truncate font-display text-sm font-bold leading-tight text-[var(--lg-text-primary)]">
+                    cylrcDM
+                  </p>
+                  {currentUser?.email && (
+                    <p className="truncate font-mono text-[11px] text-[var(--lg-text-muted)]">
+                      {currentUser.email}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={async () => {
+                  setSigningOut(true);
+                  try {
+                    await fetch("/api/auth/logout", { method: "POST" });
+                    invalidateCachedJson();
+                    router.push("/login");
+                    router.refresh();
+                  } finally {
+                    setSigningOut(false);
+                  }
+                }}
+                aria-label="Sign out"
+                className="lg-jelly-btn inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] transition hover:opacity-85 disabled:opacity-60"
+              >
+                {signingOut ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{signingOut ? "Signing out..." : "Sign out"}</span>
+              </button>
+            </div>
+
             {SETTINGS_GROUPS.map((group) => (
               <div key={group.heading} className="space-y-2">
                 <p className="px-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
