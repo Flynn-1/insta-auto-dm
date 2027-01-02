@@ -27,15 +27,51 @@ export interface SocialCommentItem {
   timestamp: string;
 }
 
+function getOAuthCallbackBaseUrl(): string {
+  const raw =
+    process.env.META_REDIRECT_BASE_URL ||
+    (process.env.MARKETING_HOST ? `https://${process.env.MARKETING_HOST}` : "") ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "http://localhost:3000";
+  return raw
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\/+$/, "");
+}
+
+function getInstagramConfigId(): string {
+  return (process.env.IG_CONFIG_ID || "").trim().replace(/^["']|["']$/g, "");
+}
+
 export function getInstagramOAuthUrl(state?: string): string {
-  const appId = process.env.IG_K1 || process.env.INSTAGRAM_APP_ID;
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  const appId = (process.env.IG_K1 || process.env.INSTAGRAM_APP_ID || "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
   if (!appId) {
     console.error("OAuth config error: IG_K1 is not configured");
     throw new Error("Instagram connection is temporarily unavailable. Please try again later.");
   }
 
-  const redirectUri = `${appUrl}/api/auth/instagram/callback`;
+  const redirectUri = `${getOAuthCallbackBaseUrl()}/api/auth/instagram/callback`;
+  const configId = getInstagramConfigId();
+
+  // Meta Unified Login (Instagram API compatible) when IG_CONFIG_ID is set.
+  if (configId) {
+    const params = new URLSearchParams({
+      client_id: appId,
+      config_id: configId,
+      display: "page",
+      override_default_response_type: "true",
+      redirect_uri: redirectUri,
+      response_type: "code",
+      prompt: "login",
+    });
+    if (state) {
+      params.set("state", state);
+    }
+    return `https://www.facebook.com/dialog/oauth?${params.toString()}`;
+  }
+
   const scopes = [
     "instagram_business_basic",
     "instagram_business_manage_messages",
@@ -63,21 +99,85 @@ export async function exchangeCodeForLongLivedToken(code: string): Promise<{
   expiresIn: number;
   igUserId: string;
 }> {
-  const appId = process.env.IG_K1 || process.env.INSTAGRAM_APP_ID;
-  const appSecret = process.env.IG_S1 || process.env.INSTAGRAM_APP_SECRET;
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  const appId = (process.env.IG_K1 || process.env.INSTAGRAM_APP_ID || "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
+  const appSecret = (process.env.IG_S1 || process.env.INSTAGRAM_APP_SECRET || "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
+  const redirectUri = `${getOAuthCallbackBaseUrl()}/api/auth/instagram/callback`;
 
   if (!appId || !appSecret) {
     console.error("OAuth config error: IG_K1 or IG_S1 is missing");
     throw new Error("Instagram connection is temporarily unavailable. Please try again later.");
   }
 
-  // Step 1: Exchange auth code for short-lived token
+  // Meta Unified Login exchange via Facebook Graph OAuth.
+  if (getInstagramConfigId()) {
+    const shortParams = new URLSearchParams({
+      client_id: appId,
+      client_secret: appSecret,
+      redirect_uri: redirectUri,
+      code,
+    });
+    const shortRes = await fetch(
+      `https://graph.facebook.com/v22.0/oauth/access_token?${shortParams.toString()}`
+    );
+    const shortData = await shortRes.json();
+    if (!shortRes.ok || !shortData.access_token) {
+      throw new Error(
+        `Unified login token exchange failed: ${JSON.stringify(shortData)}`
+      );
+    }
+
+    const longParams = new URLSearchParams({
+      grant_type: "fb_exchange_token",
+      client_id: appId,
+      client_secret: appSecret,
+      fb_exchange_token: shortData.access_token,
+    });
+    const longRes = await fetch(
+      `https://graph.facebook.com/v22.0/oauth/access_token?${longParams.toString()}`
+    );
+    const longData = await longRes.json();
+    const userToken =
+      longRes.ok && longData.access_token
+        ? longData.access_token
+        : shortData.access_token;
+    const expiresIn = Number(
+      longRes.ok && longData.expires_in ? longData.expires_in : 5184000
+    );
+
+    const accountsRes = await fetch(
+      `https://graph.facebook.com/v22.0/me/accounts?fields=id,name,access_token,instagram_business_account{id,username,name,profile_picture_url}&access_token=${encodeURIComponent(userToken)}`
+    );
+    const accountsData = await accountsRes.json();
+    const pageWithIg = Array.isArray(accountsData?.data)
+      ? accountsData.data.find(
+          (p: { instagram_business_account?: { id?: string } }) =>
+            Boolean(p?.instagram_business_account?.id)
+        )
+      : null;
+
+    if (!pageWithIg?.instagram_business_account?.id) {
+      throw new Error(
+        "No Instagram Business/Creator account linked to your Facebook Page was found."
+      );
+    }
+
+    return {
+      accessToken: pageWithIg.access_token || userToken,
+      expiresIn,
+      igUserId: String(pageWithIg.instagram_business_account.id),
+    };
+  }
+
+  // Step 1: Exchange auth code for short-lived token (classic Instagram Login)
   const form = new URLSearchParams({
     client_id: appId,
     client_secret: appSecret,
     grant_type: "authorization_code",
-    redirect_uri: `${appUrl}/api/auth/instagram/callback`,
+    redirect_uri: redirectUri,
     code,
   });
 
