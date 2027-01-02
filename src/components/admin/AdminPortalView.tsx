@@ -2,19 +2,26 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Check,
+  CheckCircle2,
+  Database,
   Loader2,
+  LogOut,
   Mail,
   Monitor,
   RefreshCw,
   Send,
+  Shield,
   ShieldCheck,
   Smartphone,
+  Trash2,
   Users,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 import JellyTabs from "@/components/ui/JellyTabs";
+import JellySelect from "@/components/ui/JellySelect";
 import {
   EMAIL_TEMPLATE_PRESETS,
   type EmailTemplateStyle,
@@ -27,12 +34,18 @@ import {
   type SystemEmailSlug,
   type SystemEmailTemplateDto,
 } from "@/lib/systemEmails";
+import {
+  DEFAULT_SITE_SETTINGS,
+  type SiteSettingsDto,
+} from "@/lib/siteSettingsDefaults";
 
 interface AdminUserRow {
   id: string;
   name: string;
   email: string;
   role: string;
+  emailVerified: boolean;
+  twoFactorEnabled: boolean;
   accountCount: number;
   createdAt: string;
 }
@@ -43,7 +56,16 @@ interface AdminStats {
   ruleCount: number;
   sentDmCount: number;
   pendingDmCount: number;
+  failedDmCount: number;
+  webhookLogCount: number;
 }
+
+interface AdminHealth {
+  dbConnected: boolean;
+  smtpConfigured: boolean;
+}
+
+type AdminTab = "emails" | "site" | "overview";
 
 export default function AdminPortalView({
   adminEmail,
@@ -52,17 +74,31 @@ export default function AdminPortalView({
   adminEmail: string;
   adminName: string;
 }) {
-  const [tab, setTab] = useState<"overview" | "emails">("emails");
+  const router = useRouter();
+  const [tab, setTab] = useState<AdminTab>("emails");
   const [stats, setStats] = useState<AdminStats>({
     userCount: 0,
     accountCount: 0,
     ruleCount: 0,
     sentDmCount: 0,
     pendingDmCount: 0,
+    failedDmCount: 0,
+    webhookLogCount: 0,
+  });
+  const [health, setHealth] = useState<AdminHealth>({
+    dbConnected: true,
+    smtpConfigured: false,
   });
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userSearch, setUserSearch] = useState("");
   const [loadingOverview, setLoadingOverview] = useState(true);
+  const [actingUserId, setActingUserId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const [siteSettings, setSiteSettings] = useState<SiteSettingsDto>({
+    ...DEFAULT_SITE_SETTINGS,
+  });
+  const [savingSite, setSavingSite] = useState(false);
 
   const [templates, setTemplates] = useState<
     Record<SystemEmailSlug, SystemEmailTemplateDto>
@@ -74,6 +110,7 @@ export default function AdminPortalView({
   );
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [testEmail, setTestEmail] = useState(adminEmail);
   const [notice, setNotice] = useState<{
     type: "ok" | "err";
@@ -83,13 +120,15 @@ export default function AdminPortalView({
   const loadData = async () => {
     setLoadingOverview(true);
     try {
-      const [ovRes, tplRes] = await Promise.all([
+      const [ovRes, tplRes, siteRes] = await Promise.all([
         fetch("/api/admin/overview"),
         fetch("/api/admin/email-templates"),
+        fetch("/api/admin/site-settings"),
       ]);
       if (ovRes.ok) {
         const ov = await ovRes.json();
         if (ov.stats) setStats(ov.stats);
+        if (ov.health) setHealth(ov.health);
         if (Array.isArray(ov.users)) setUsers(ov.users);
       }
       if (tplRes.ok) {
@@ -101,6 +140,10 @@ export default function AdminPortalView({
           }
           setTemplates(next);
         }
+      }
+      if (siteRes.ok) {
+        const sd = await siteRes.json();
+        if (sd.settings) setSiteSettings(sd.settings);
       }
     } finally {
       setLoadingOverview(false);
@@ -135,6 +178,16 @@ export default function AdminPortalView({
     );
   }, [users, userSearch]);
 
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.push("/login");
+      router.refresh();
+    }
+  };
+
   const handleSaveTemplate = async () => {
     setSaving(true);
     setNotice(null);
@@ -151,7 +204,7 @@ export default function AdminPortalView({
           text:
             typeof data.error === "string"
               ? data.error
-              : "Could not save template. Run prisma db push if the table is new.",
+              : "Could not save template.",
         });
         return;
       }
@@ -161,10 +214,7 @@ export default function AdminPortalView({
           [activeSlug]: data.template,
         }));
       }
-      setNotice({
-        type: "ok",
-        text: `Saved "${current.name}" template.`,
-      });
+      setNotice({ type: "ok", text: `Saved "${current.name}" template.` });
     } catch {
       setNotice({ type: "err", text: "Network error while saving template." });
     } finally {
@@ -200,13 +250,97 @@ export default function AdminPortalView({
     }
   };
 
+  const handleSaveSiteSettings = async () => {
+    setSavingSite(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/site-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(siteSettings),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNotice({
+          type: "err",
+          text: data.error || "Could not save site settings.",
+        });
+        return;
+      }
+      if (data.settings) setSiteSettings(data.settings);
+      setNotice({
+        type: "ok",
+        text: "Site settings saved. Live marketing pages will reflect changes right away.",
+      });
+    } catch {
+      setNotice({ type: "err", text: "Network error saving site settings." });
+    } finally {
+      setSavingSite(false);
+    }
+  };
+
+  const handleUserAction = async (
+    userId: string,
+    payload: { action: "verify-email" | "set-role"; role?: "OWNER" | "SUPER_ADMIN" }
+  ) => {
+    setActingUserId(userId);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, ...payload }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "Could not update user." });
+        return;
+      }
+      setNotice({ type: "ok", text: data.message || "User updated." });
+      await loadData();
+    } catch {
+      setNotice({ type: "err", text: "Network error updating user." });
+    } finally {
+      setActingUserId(null);
+    }
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    setActingUserId(userId);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "Could not delete user." });
+        return;
+      }
+      setConfirmDeleteId(null);
+      setNotice({ type: "ok", text: data.message || "User deleted." });
+      await loadData();
+    } catch {
+      setNotice({ type: "err", text: "Network error deleting user." });
+    } finally {
+      setActingUserId(null);
+    }
+  };
+
+  const presetOptions = useMemo(
+    () => EMAIL_TEMPLATE_PRESETS.map((p) => ({ value: p.id, label: p.name })),
+    []
+  );
+
   return (
     <div
       data-theme="light"
       className="lg-page lg-ambient min-h-[100dvh] text-[var(--lg-text-primary)]"
     >
-      {/* Compact single-row Admin Top Bar */}
-      <header className="lg-clear-glass sticky top-0 z-30 flex min-h-[58px] items-center justify-between gap-3 border-x-0 border-t-0 px-4 py-2 sm:px-6">
+      {/* Responsive Admin Top Bar */}
+      <header className="lg-clear-glass sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-x-0 border-t-0 px-4 py-2.5 sm:px-6">
         <div className="flex min-w-0 items-center gap-2.5">
           <BrandLogo size={30} priority className="rounded-full" />
           <span className="truncate font-display text-sm font-bold tracking-tight">
@@ -218,20 +352,24 @@ export default function AdminPortalView({
           </span>
         </div>
 
-        <JellyTabs<"emails" | "overview">
+        <JellyTabs<AdminTab>
           ariaLabel="Admin sections"
           value={tab}
-          onChange={setTab}
+          onChange={(next) => {
+            setTab(next);
+            setNotice(null);
+          }}
           size="sm"
           variant="light"
           items={[
             { value: "emails", label: "Email Studio" },
-            { value: "overview", label: "Users & Stats" },
+            { value: "site", label: "Site Studio" },
+            { value: "overview", label: "Users & Health" },
           ]}
         />
 
-        <div className="hidden shrink-0 items-center gap-2.5 md:flex">
-          <span className="truncate font-mono text-[11px] text-[var(--lg-text-muted)]">
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="hidden max-w-[200px] truncate font-mono text-[11px] text-[var(--lg-text-muted)] xl:inline">
             {adminName} · {adminEmail}
           </span>
           <Link
@@ -240,6 +378,15 @@ export default function AdminPortalView({
           >
             Open App
           </Link>
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={() => void handleSignOut()}
+            className="lg-jelly-btn inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold hover:bg-[#fef2f2] hover:text-[#991b1b] disabled:opacity-60"
+          >
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Sign Out</span>
+          </button>
         </div>
       </header>
 
@@ -264,15 +411,279 @@ export default function AdminPortalView({
           </div>
         )}
 
-        {tab === "overview" ? (
+        {tab === "site" ? (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 className="font-display text-2xl font-bold tracking-tight">
-                  Platform Overview
+                  Site Studio
                 </h1>
                 <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-                  Live account counts and registered creators.
+                  Customize the live announcement bar, maintenance notice, and
+                  global signup controls on cylrc.in — no redeploy needed.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingSite}
+                onClick={() => void handleSaveSiteSettings()}
+                className="lg-prominent inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-5 text-xs font-semibold disabled:opacity-60"
+              >
+                {savingSite ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+                {savingSite ? "Saving..." : "Save Settings"}
+              </button>
+            </div>
+
+            {/* Live Announcement Bar Preview */}
+            <section className="lg-squircle-inner lg-surface-card overflow-hidden">
+              <div className="border-b border-[var(--lg-glass-border)] px-5 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                Live Announcement Bar Preview
+              </div>
+              <div className="p-4">
+                {siteSettings.announcementEnabled ? (
+                  <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl bg-[#0f0f0f] px-3 py-2.5 text-center text-white">
+                    {siteSettings.announcementBadge && (
+                      <span
+                        className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#0f0f0f]"
+                        style={{
+                          backgroundColor: siteSettings.announcementBadgeColor,
+                        }}
+                      >
+                        {siteSettings.announcementBadge}
+                      </span>
+                    )}
+                    <span className="font-mono text-[11px] uppercase tracking-[0.03em] text-white/90">
+                      {siteSettings.announcementText}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-[var(--lg-glass-border)] py-3 text-center text-xs text-[var(--lg-text-muted)]">
+                    Announcement bar is hidden on the live site.
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <div className="grid gap-5 lg:grid-cols-2">
+              <section className="lg-squircle-inner lg-surface-card space-y-4 p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold">Top Announcement Bar</h2>
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={siteSettings.announcementEnabled}
+                      onChange={(e) =>
+                        setSiteSettings((s) => ({
+                          ...s,
+                          announcementEnabled: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-[#0f0f0f]"
+                    />
+                    Visible
+                  </label>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="site-badge"
+                      className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      Badge Text
+                    </label>
+                    <input
+                      id="site-badge"
+                      value={siteSettings.announcementBadge}
+                      onChange={(e) =>
+                        setSiteSettings((s) => ({
+                          ...s,
+                          announcementBadge: e.target.value,
+                        }))
+                      }
+                      placeholder="New"
+                      className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="site-badge-color"
+                      className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      Badge Color
+                    </label>
+                    <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-2.5">
+                      <input
+                        id="site-badge-color"
+                        type="color"
+                        value={siteSettings.announcementBadgeColor}
+                        onChange={(e) =>
+                          setSiteSettings((s) => ({
+                            ...s,
+                            announcementBadgeColor: e.target.value,
+                          }))
+                        }
+                        className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent p-0"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Badge color hex"
+                        value={siteSettings.announcementBadgeColor}
+                        onChange={(e) =>
+                          setSiteSettings((s) => ({
+                            ...s,
+                            announcementBadgeColor: e.target.value,
+                          }))
+                        }
+                        className="w-full bg-transparent font-mono text-xs focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="site-announcement-text"
+                    className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                  >
+                    Announcement Message
+                  </label>
+                  <input
+                    id="site-announcement-text"
+                    value={siteSettings.announcementText}
+                    onChange={(e) =>
+                      setSiteSettings((s) => ({
+                        ...s,
+                        announcementText: e.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="site-announcement-href"
+                    className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                  >
+                    Link URL
+                  </label>
+                  <input
+                    id="site-announcement-href"
+                    value={siteSettings.announcementHref}
+                    onChange={(e) =>
+                      setSiteSettings((s) => ({
+                        ...s,
+                        announcementHref: e.target.value,
+                      }))
+                    }
+                    placeholder="/templates or https://..."
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 font-mono text-xs focus:outline-none"
+                  />
+                </div>
+              </section>
+
+              <section className="lg-squircle-inner lg-surface-card space-y-4 p-5">
+                <h2 className="text-sm font-bold">Platform Controls</h2>
+
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 py-3">
+                  <div>
+                    <p className="text-xs font-semibold">Allow New Signups</p>
+                    <p className="text-[11px] text-[var(--lg-text-muted)]">
+                      Let new creators register accounts publicly.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={siteSettings.allowSignups}
+                    onChange={(e) =>
+                      setSiteSettings((s) => ({
+                        ...s,
+                        allowSignups: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 accent-[#0f0f0f]"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 py-3">
+                  <div>
+                    <p className="text-xs font-semibold">Maintenance Banner</p>
+                    <p className="text-[11px] text-[var(--lg-text-muted)]">
+                      Show a bright yellow notice bar above the site header.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={siteSettings.maintenanceEnabled}
+                    onChange={(e) =>
+                      setSiteSettings((s) => ({
+                        ...s,
+                        maintenanceEnabled: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 accent-[#0f0f0f]"
+                  />
+                </label>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="site-maint-msg"
+                    className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                  >
+                    Maintenance Message
+                  </label>
+                  <input
+                    id="site-maint-msg"
+                    value={siteSettings.maintenanceMessage}
+                    onChange={(e) =>
+                      setSiteSettings((s) => ({
+                        ...s,
+                        maintenanceMessage: e.target.value,
+                      }))
+                    }
+                    placeholder="Scheduled maintenance tonight at 2 AM UTC."
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="site-support-email"
+                    className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                  >
+                    Support Email
+                  </label>
+                  <input
+                    id="site-support-email"
+                    type="email"
+                    value={siteSettings.supportEmail}
+                    onChange={(e) =>
+                      setSiteSettings((s) => ({
+                        ...s,
+                        supportEmail: e.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 font-mono text-xs focus:outline-none"
+                  />
+                </div>
+              </section>
+            </div>
+          </div>
+        ) : tab === "overview" ? (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="font-display text-2xl font-bold tracking-tight">
+                  Users & System Health
+                </h1>
+                <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
+                  Manage accounts, roles, verification status, and live service
+                  health.
                 </p>
               </div>
               <button
@@ -286,6 +697,51 @@ export default function AdminPortalView({
                 />
                 Refresh
               </button>
+            </div>
+
+            {/* System Health Row */}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="lg-squircle-inner lg-surface-card flex items-center gap-3 p-4">
+                <Database className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
+                <div>
+                  <p className="font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
+                    Database
+                  </p>
+                  <p className="text-xs font-bold text-[#15803D]">
+                    {health.dbConnected ? "Connected" : "Offline"}
+                  </p>
+                </div>
+              </div>
+              <div className="lg-squircle-inner lg-surface-card flex items-center gap-3 p-4">
+                <Mail
+                  className={`h-4 w-4 ${health.smtpConfigured ? "text-[#15803D]" : "text-[#991b1b]"}`}
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
+                    System SMTP
+                  </p>
+                  <p className="text-xs font-bold">
+                    {health.smtpConfigured ? "Configured" : "Missing Env"}
+                  </p>
+                </div>
+              </div>
+              <div className="lg-squircle-inner lg-surface-card p-4">
+                <p className="font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
+                  Failed DM Jobs
+                </p>
+                <p className="mt-0.5 font-display text-xl font-bold tabular-nums">
+                  {stats.failedDmCount}
+                </p>
+              </div>
+              <div className="lg-squircle-inner lg-surface-card p-4">
+                <p className="font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
+                  Webhook Events
+                </p>
+                <p className="mt-0.5 font-display text-xl font-bold tabular-nums">
+                  {stats.webhookLogCount}
+                </p>
+              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -324,41 +780,122 @@ export default function AdminPortalView({
                   onChange={(e) => setUserSearch(e.target.value)}
                   placeholder="Search name or email..."
                   aria-label="Search users"
-                  className="h-9 w-full rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs sm:w-64 focus:outline-none"
+                  className="h-9 w-full rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs focus:outline-none sm:w-64"
                 />
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] border-collapse text-left text-xs">
+                <table className="w-full min-w-[760px] border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-[var(--lg-glass-border)] font-mono text-[10px] uppercase text-[var(--lg-text-muted)]">
-                      <th className="px-5 py-3">Name</th>
-                      <th className="px-5 py-3">Email</th>
-                      <th className="px-5 py-3">Role</th>
-                      <th className="px-5 py-3 text-right">Channels</th>
-                      <th className="px-5 py-3 text-right">Joined</th>
+                      <th className="px-5 py-3">User</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Role</th>
+                      <th className="px-4 py-3 text-right">Channels</th>
+                      <th className="px-5 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--lg-glass-border)]">
-                    {filteredUsers.map((u) => (
-                      <tr key={u.id}>
-                        <td className="px-5 py-3 font-semibold">{u.name}</td>
-                        <td className="px-5 py-3 font-mono text-[var(--lg-text-muted)]">
-                          {u.email}
-                        </td>
-                        <td className="px-5 py-3">
-                          <span className="rounded-full bg-[var(--lg-surface-2)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-                            {u.role}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3 text-right font-mono tabular-nums">
-                          {u.accountCount}
-                        </td>
-                        <td className="px-5 py-3 text-right font-mono text-[var(--lg-text-muted)]">
-                          {new Date(u.createdAt).toLocaleDateString()}
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredUsers.map((u) => {
+                      const isSelf = u.email.toLowerCase() === adminEmail.toLowerCase();
+                      const busy = actingUserId === u.id;
+                      return (
+                        <tr key={u.id}>
+                          <td className="px-5 py-3">
+                            <p className="font-semibold">{u.name}</p>
+                            <p className="font-mono text-[11px] text-[var(--lg-text-muted)]">
+                              {u.email}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                                  u.emailVerified
+                                    ? "bg-[#DCFCE7] text-[#15803D]"
+                                    : "bg-[#fef3c7] text-[#92400e]"
+                                }`}
+                              >
+                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                {u.emailVerified ? "Verified" : "Unverified"}
+                              </span>
+                              {u.twoFactorEnabled && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#e0e7ff] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#1D4ED8]">
+                                  <Shield className="h-3 w-3" aria-hidden="true" />
+                                  2FA
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="rounded-full bg-[var(--lg-surface-2)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                              {u.role}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono tabular-nums">
+                            {u.accountCount}
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              {!u.emailVerified && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void handleUserAction(u.id, {
+                                      action: "verify-email",
+                                    })
+                                  }
+                                  className="rounded-full border border-[var(--lg-glass-border)] bg-white px-2.5 py-1 text-[11px] font-semibold hover:bg-[#DCFCE7] disabled:opacity-50"
+                                >
+                                  Verify
+                                </button>
+                              )}
+                              {!isSelf && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void handleUserAction(u.id, {
+                                      action: "set-role",
+                                      role:
+                                        u.role === "SUPER_ADMIN"
+                                          ? "OWNER"
+                                          : "SUPER_ADMIN",
+                                    })
+                                  }
+                                  className="rounded-full border border-[var(--lg-glass-border)] bg-white px-2.5 py-1 text-[11px] font-semibold hover:bg-[#fff100] disabled:opacity-50"
+                                >
+                                  {u.role === "SUPER_ADMIN"
+                                    ? "Remove Admin"
+                                    : "Make Admin"}
+                                </button>
+                              )}
+                              {!isSelf &&
+                                (confirmDeleteId === u.id ? (
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleDeleteUser(u.id)}
+                                    className="rounded-full bg-[#991b1b] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                                  >
+                                    Confirm
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    aria-label={`Delete ${u.email}`}
+                                    onClick={() => setConfirmDeleteId(u.id)}
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-white text-[#991b1b] hover:bg-[#fef2f2]"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                ))}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -483,23 +1020,18 @@ export default function AdminPortalView({
                         >
                           Layout Preset
                         </label>
-                        <select
+                        <JellySelect
                           id="admin-email-style"
+                          ariaLabel="Email layout preset"
                           value={current.templateStyle}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             updateCurrent({
-                              templateStyle: e.target
-                                .value as EmailTemplateStyle,
+                              templateStyle: val as EmailTemplateStyle,
                             })
                           }
-                          className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs focus:outline-none"
-                        >
-                          {EMAIL_TEMPLATE_PRESETS.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name}
-                            </option>
-                          ))}
-                        </select>
+                          options={presetOptions}
+                          triggerClassName="h-10 rounded-xl bg-[var(--lg-surface-2)] text-xs"
+                        />
                       </div>
                       <div className="space-y-1">
                         <label
@@ -518,9 +1050,15 @@ export default function AdminPortalView({
                             }
                             className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent p-0"
                           />
-                          <span className="font-mono text-xs">
-                            {current.brandColor}
-                          </span>
+                          <input
+                            type="text"
+                            aria-label="Brand color hex"
+                            value={current.brandColor}
+                            onChange={(e) =>
+                              updateCurrent({ brandColor: e.target.value })
+                            }
+                            className="w-full bg-transparent font-mono text-xs focus:outline-none"
+                          />
                         </div>
                       </div>
                     </div>
@@ -640,7 +1178,7 @@ export default function AdminPortalView({
                 </div>
               </section>
 
-              {/* Live Sandboxed Preview Column */}
+              {/* Clean Live Sandboxed Preview Column */}
               <section className="lg-squircle-inner lg-surface-card flex flex-col overflow-hidden lg:col-span-7">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--lg-glass-border)] px-5 py-3">
                   <div className="min-w-0">
@@ -680,14 +1218,18 @@ export default function AdminPortalView({
                 </div>
 
                 <div className="flex flex-1 items-start justify-center bg-[#f2efea] p-4 sm:p-6">
-                  <iframe
-                    title="Email template preview"
-                    sandbox=""
-                    srcDoc={renderedPreview.html}
-                    className={`min-h-[540px] rounded-2xl border border-[#0f0f0f]/12 bg-white shadow-sm transition-all ${
-                      previewDevice === "mobile" ? "w-[360px]" : "w-full"
+                  <div
+                    className={`overflow-hidden rounded-2xl border border-[#0f0f0f]/10 bg-white shadow-sm transition-all ${
+                      previewDevice === "mobile" ? "w-[360px] max-w-full" : "w-full"
                     }`}
-                  />
+                  >
+                    <iframe
+                      title="Email template preview"
+                      sandbox=""
+                      srcDoc={renderedPreview.html}
+                      className="block h-[600px] w-full border-0 bg-white"
+                    />
+                  </div>
                 </div>
               </section>
             </div>
