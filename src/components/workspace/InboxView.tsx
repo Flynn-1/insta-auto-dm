@@ -664,7 +664,7 @@ export default function InboxView() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-130px)] min-h-0 w-full min-w-0 overflow-hidden border-t border-[var(--lg-glass-border)] bg-white md:h-[100dvh] md:border-t-0">
+    <div className="flex h-[100dvh] min-h-0 w-full min-w-0 overflow-hidden bg-white">
       {/* 1. LEFT CONVERSATION THREAD LIST */}
       <aside
         aria-label="Conversation list"
@@ -672,7 +672,7 @@ export default function InboxView() {
           mobileThreadOpen ? "hidden md:flex" : "flex"
         }`}
       >
-        <div className="space-y-3 border-b border-[var(--lg-glass-border)] p-4">
+        <div className="space-y-3 border-b border-[var(--lg-glass-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))] md:pt-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h1 className="font-display text-xl font-bold tracking-tight text-[#0f0f0f]">
@@ -744,7 +744,7 @@ export default function InboxView() {
           />
         </div>
 
-        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain divide-y divide-[#0f0f0f]/8">
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain divide-y divide-[#0f0f0f]/8 pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-0">
           {loading && threads.length === 0 ? (
             <div className="space-y-2.5 p-4">
               {[0, 1, 2, 3].map((i) => (
@@ -861,7 +861,7 @@ export default function InboxView() {
         {activeThread ? (
           <>
             {/* Conversation Top Bar */}
-            <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--lg-glass-border)] bg-white px-3.5 py-2 md:flex-nowrap sm:px-5">
+            <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--lg-glass-border)] bg-white px-3.5 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:flex-nowrap md:pt-2 sm:px-5">
               <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
                 <button
                   type="button"
@@ -1112,7 +1112,7 @@ export default function InboxView() {
             </div>
 
             {/* Bottom Live Composer or 24h Window Closed Banner */}
-            <footer className="relative shrink-0 border-t border-[var(--lg-glass-border)] bg-white p-3.5 sm:p-4">
+            <footer className="relative shrink-0 border-t border-[var(--lg-glass-border)] bg-white p-3.5 pb-[calc(92px+env(safe-area-inset-bottom))] sm:p-4 md:pb-4">
               {errorMsg && (
                 <p
                   role="alert"
