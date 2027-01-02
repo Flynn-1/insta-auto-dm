@@ -22,6 +22,7 @@ import {
   Smartphone,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
@@ -149,9 +150,7 @@ export default function AdminPortalView({
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">(
     "desktop"
   );
-  const [emailStudioView, setEmailStudioView] = useState<"editor" | "flow">(
-    "editor"
-  );
+  const [editorDrawerOpen, setEditorDrawerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -242,6 +241,7 @@ export default function AdminPortalView({
     setActiveSlug(slug);
     setNewTemplateOpen(false);
     setNewTemplateName("");
+    setEditorDrawerOpen(true);
     setNotice({
       type: "ok",
       text: `Created draft "${label}". Click Save Template to persist it.`,
@@ -1398,6 +1398,7 @@ export default function AdminPortalView({
             onOpenEmailStudio={(slug) => {
               setActiveSlug(slug);
               setTab("emails");
+              setEditorDrawerOpen(true);
               setNotice(null);
             }}
           />
@@ -1415,15 +1416,6 @@ export default function AdminPortalView({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <JellyTabs
-                  ariaLabel="Email Studio view mode"
-                  value={emailStudioView}
-                  onChange={(v) => setEmailStudioView(v as "editor" | "flow")}
-                  items={[
-                    { value: "editor", label: "Editor" },
-                    { value: "flow", label: "Flow Builder" },
-                  ]}
-                />
                 <button
                   type="button"
                   onClick={() => setNewTemplateOpen((v) => !v)}
@@ -1516,18 +1508,58 @@ export default function AdminPortalView({
               })}
             </div>
 
-            {emailStudioView === "flow" ? (
-              <EmailFlowCanvas
-                template={current}
-                smtpConfigured={health.smtpConfigured}
-                onEditTemplate={() => setEmailStudioView("editor")}
-                onOpenNewsletter={() => {
-                  setTab("newsletter");
-                  setNotice(null);
-                }}
-              />
-            ) : (
-            <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+            <EmailFlowCanvas
+              template={current}
+              smtpConfigured={health.smtpConfigured}
+              onEditTemplate={() => setEditorDrawerOpen(true)}
+              onOpenNewsletter={() => {
+                setTab("newsletter");
+                setNotice(null);
+              }}
+            />
+
+            {editorDrawerOpen && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Edit ${current.name}`}
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs sm:p-6"
+              >
+                <div className="relative flex max-h-[92dvh] w-full max-w-[1220px] flex-col overflow-hidden rounded-3xl border border-[var(--lg-glass-border)] bg-[#FAF8F5] shadow-2xl">
+                  <div className="flex items-center justify-between gap-3 border-b border-[var(--lg-glass-border)] bg-white px-5 py-3.5">
+                    <div className="min-w-0">
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                        Email Template Editor
+                      </p>
+                      <h2 className="truncate font-display text-base font-bold">
+                        {current.name}
+                      </h2>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => void handleSaveTemplate()}
+                        className="lg-prominent inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-60"
+                      >
+                        {saving ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5" />
+                        )}
+                        {saving ? "Saving..." : "Save Template"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditorDrawerOpen(false)}
+                        aria-label="Close editor"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] text-[var(--lg-text-primary)] hover:bg-[#0f0f0f] hover:text-white"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto p-4 sm:p-5 lg:grid-cols-12 lg:items-start">
               {/* Editor Column */}
               <section className="lg-squircle-inner lg-surface-card space-y-5 p-5 sm:p-6 lg:col-span-5">
                 <div className="flex items-center justify-between gap-3 border-b border-[var(--lg-glass-border)] pb-4">
@@ -1860,7 +1892,9 @@ export default function AdminPortalView({
                   </div>
                 </div>
               </section>
-            </div>
+                  </div>
+                </div>
+              </div>
             )}
           </div>
         )}
