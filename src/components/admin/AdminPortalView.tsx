@@ -12,8 +12,6 @@ import {
   LogOut,
   Mail,
   Monitor,
-  PanelLeftClose,
-  PanelLeftOpen,
   RefreshCw,
   Send,
   Settings2,
@@ -117,7 +115,7 @@ export default function AdminPortalView({
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = true;
   const [testEmail, setTestEmail] = useState(adminEmail);
   const [notice, setNotice] = useState<{
     type: "ok" | "err";
@@ -446,30 +444,6 @@ export default function AdminPortalView({
         </div>
 
         <div className="space-y-2.5">
-          <button
-            type="button"
-            onClick={(e) => {
-              if (e.detail > 0) e.currentTarget.blur();
-              setCollapsed((prev) => !prev);
-            }}
-            aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className={
-              collapsed
-                ? "lg-jelly-btn mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
-                : "lg-jelly-btn flex min-h-[40px] w-full items-center gap-2.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 px-3.5 text-xs font-medium text-[var(--lg-text-secondary)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
-            }
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <>
-                <PanelLeftClose className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Collapse</span>
-              </>
-            )}
-          </button>
-
           {!collapsed && (
             <div className="rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-3">
               <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">

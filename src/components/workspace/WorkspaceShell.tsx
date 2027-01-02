@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -9,8 +9,6 @@ import {
   Home,
   LogOut,
   MessageSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
   Users,
   Workflow,
@@ -82,8 +80,7 @@ export default function WorkspaceShell({
   const pathname = usePathname();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const userCollapsedRef = useRef<boolean | null>(null);
+  const collapsed = true;
   const [quotaUsed, setQuotaUsed] = useState<number>(
     () =>
       Number(
@@ -113,22 +110,6 @@ export default function WorkspaceShell({
     pathname.startsWith("/dashboard/sequences") ||
     pathname.startsWith("/dashboard/growth") ||
     pathname.startsWith("/dashboard/broadcasts");
-
-  const autoCollapseRoute = isStudioRoute || isInboxRoute;
-
-  useEffect(() => {
-    if (autoCollapseRoute) {
-      setCollapsed(true);
-      return;
-    }
-    if (userCollapsedRef.current !== null) {
-      setCollapsed(userCollapsedRef.current);
-      return;
-    }
-    if (typeof window !== "undefined") {
-      setCollapsed(window.innerWidth < 1024);
-    }
-  }, [autoCollapseRoute]);
 
   const isRouteActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
@@ -211,39 +192,8 @@ export default function WorkspaceShell({
           />
         </div>
 
-        {/* Bottom Collapse Toggle + Quota Meter + User */}
+        {/* Bottom Quota Meter + User */}
         <div className="space-y-2.5">
-          <button
-            type="button"
-            onClick={(e) => {
-              if (e.detail > 0) e.currentTarget.blur();
-              setCollapsed((prev) => {
-                const next = !prev;
-                userCollapsedRef.current = next;
-                return next;
-              });
-            }}
-            aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className={
-              collapsed
-                ? "lg-jelly-btn mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
-                : "lg-jelly-btn flex min-h-[40px] w-full items-center gap-2.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 px-3.5 text-xs font-medium text-[var(--lg-text-secondary)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
-            }
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <>
-                <PanelLeftClose
-                  className="h-4 w-4 shrink-0"
-                  aria-hidden="true"
-                />
-                <span>Collapse</span>
-              </>
-            )}
-          </button>
-
           {collapsed ? (
             <Link
               href="/dashboard/setup"
