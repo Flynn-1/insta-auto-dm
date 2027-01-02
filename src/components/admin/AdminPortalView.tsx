@@ -759,30 +759,62 @@ export default function AdminPortalView({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label
-                    htmlFor="site-marquee-hover"
-                    className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
-                  >
-                    On Mouse Hover
-                  </label>
-                  <JellySelect
-                    id="site-marquee-hover"
-                    ariaLabel="Marquee hover behavior"
-                    value={siteSettings.announcementHoverBehavior}
-                    onChange={(val) =>
-                      setSiteSettings((s) => ({
-                        ...s,
-                        announcementHoverBehavior:
-                          val as SiteSettingsDto["announcementHoverBehavior"],
-                      }))
-                    }
-                    options={[
-                      { value: "continue", label: "Keep Scrolling" },
-                      { value: "pause", label: "Pause on Hover" },
-                    ]}
-                    triggerClassName="h-10 rounded-xl bg-[var(--lg-surface-2)] text-xs"
-                  />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="site-marquee-hover"
+                      className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      On Mouse Hover
+                    </label>
+                    <JellySelect
+                      id="site-marquee-hover"
+                      ariaLabel="Marquee hover behavior"
+                      value={siteSettings.announcementHoverBehavior}
+                      onChange={(val) =>
+                        setSiteSettings((s) => ({
+                          ...s,
+                          announcementHoverBehavior:
+                            val as SiteSettingsDto["announcementHoverBehavior"],
+                        }))
+                      }
+                      options={[
+                        { value: "continue", label: "Keep Scrolling" },
+                        { value: "pause", label: "Pause on Hover" },
+                      ]}
+                      triggerClassName="h-10 rounded-xl bg-[var(--lg-surface-2)] text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="site-font-size"
+                      className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                    >
+                      Font Size ({siteSettings.announcementFontSize}px)
+                    </label>
+                    <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3">
+                      <input
+                        id="site-font-size"
+                        type="range"
+                        min={12}
+                        max={32}
+                        value={siteSettings.announcementFontSize}
+                        onChange={(e) =>
+                          setSiteSettings((s) => ({
+                            ...s,
+                            announcementFontSize: Math.min(
+                              32,
+                              Math.max(12, Number(e.target.value) || 16)
+                            ),
+                          }))
+                        }
+                        className="w-full accent-[#0f0f0f]"
+                      />
+                      <span className="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums">
+                        {siteSettings.announcementFontSize}px
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-3">

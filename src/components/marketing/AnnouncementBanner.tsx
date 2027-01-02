@@ -53,7 +53,12 @@ export default function AnnouncementBanner({
                 {site.announcementBadge}
               </span>
             )}
-            <span className="whitespace-nowrap font-display text-sm font-bold tracking-[-0.02em] sm:text-base">
+            <span
+              className="whitespace-nowrap font-display font-bold tracking-[-0.02em]"
+              style={{
+                fontSize: `${Math.min(32, Math.max(12, Number(site.announcementFontSize) || 16))}px`,
+              }}
+            >
               {site.announcementText}
             </span>
             {site.announcementSecondaryText && (

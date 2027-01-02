@@ -27,6 +27,7 @@ const siteSettingsSchema = z.object({
   announcementBgImageUrl: z.string().trim().max(500).default(""),
   announcementSpeed: z.enum(["slow", "normal", "fast", "custom"]).default("normal"),
   announcementSpeedSec: z.number().int().min(5).max(120).default(22),
+  announcementFontSize: z.number().int().min(12).max(32).default(16),
   announcementHoverBehavior: z.enum(["continue", "pause"]).default("continue"),
   maintenanceEnabled: z.boolean(),
   maintenanceMessage: z.string().trim().max(240),

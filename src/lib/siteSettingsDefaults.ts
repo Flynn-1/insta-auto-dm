@@ -16,6 +16,7 @@ export interface SiteSettingsDto {
   announcementBgImageUrl: string;
   announcementSpeed: AnnouncementSpeed;
   announcementSpeedSec: number;
+  announcementFontSize: number;
   announcementHoverBehavior: AnnouncementHoverBehavior;
   maintenanceEnabled: boolean;
   maintenanceMessage: string;
@@ -37,6 +38,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDto = {
   announcementBgImageUrl: "",
   announcementSpeed: "normal",
   announcementSpeedSec: 22,
+  announcementFontSize: 16,
   announcementHoverBehavior: "continue",
   maintenanceEnabled: false,
   maintenanceMessage: "",

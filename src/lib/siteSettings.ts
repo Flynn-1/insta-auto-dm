@@ -32,6 +32,10 @@ export async function getSiteSettings(): Promise<SiteSettingsDto> {
     const speedSec = Number.isFinite(rawSec)
       ? Math.min(120, Math.max(5, Math.round(rawSec)))
       : DEFAULT_SITE_SETTINGS.announcementSpeedSec;
+    const rawFontSize = Number(parsed.announcementFontSize);
+    const fontSize = Number.isFinite(rawFontSize)
+      ? Math.min(32, Math.max(12, Math.round(rawFontSize)))
+      : DEFAULT_SITE_SETTINGS.announcementFontSize;
     const hoverBehavior: AnnouncementHoverBehavior =
       parsed.announcementHoverBehavior === "pause" ? "pause" : "continue";
 
@@ -77,6 +81,7 @@ export async function getSiteSettings(): Promise<SiteSettingsDto> {
       announcementBgImageUrl: sanitizeImageUrl(parsed.announcementBgImageUrl),
       announcementSpeed: speed,
       announcementSpeedSec: speedSec,
+      announcementFontSize: fontSize,
       announcementHoverBehavior: hoverBehavior,
       maintenanceEnabled:
         typeof parsed.maintenanceEnabled === "boolean"
