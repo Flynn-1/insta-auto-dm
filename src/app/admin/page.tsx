@@ -18,7 +18,11 @@ function cleanHost(raw: string | null | undefined): string {
     .split(":")[0];
 }
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const hdrs = await headers();
   const host = cleanHost(hdrs.get("x-forwarded-host") || hdrs.get("host"));
   const adminHost = cleanHost(process.env.ADMIN_HOST);
@@ -69,5 +73,25 @@ export default async function AdminPage() {
     );
   }
 
-  return <AdminPortalView adminEmail={user.email} adminName={user.name} />;
+  const sp = await searchParams;
+  const rawTab = typeof sp.tab === "string" ? sp.tab : undefined;
+  const initialTab =
+    rawTab === "emails" ||
+    rawTab === "newsletter" ||
+    rawTab === "site" ||
+    rawTab === "overview"
+      ? rawTab
+      : "emails";
+  const initialFlow = typeof sp.flow === "string" ? sp.flow : undefined;
+  const initialEdit = sp.edit === "1";
+
+  return (
+    <AdminPortalView
+      adminEmail={user.email}
+      adminName={user.name}
+      initialTab={initialTab}
+      initialFlow={initialFlow}
+      initialEdit={initialEdit}
+    />
+  );
 }

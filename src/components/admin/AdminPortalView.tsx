@@ -81,40 +81,22 @@ type AdminTab = "emails" | "newsletter" | "site" | "overview";
 export default function AdminPortalView({
   adminEmail,
   adminName,
+  initialTab = "emails",
+  initialFlow,
+  initialEdit = false,
 }: {
   adminEmail: string;
   adminName: string;
+  initialTab?: AdminTab;
+  initialFlow?: string;
+  initialEdit?: boolean;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<AdminTab>("emails");
-  const [urlHydrated, setUrlHydrated] = useState(false);
+  const [tab, setTab] = useState<AdminTab>(initialTab);
+  const urlReadyRef = React.useRef(false);
 
   useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const param = params.get("tab");
-      const flowParam = params.get("flow");
-      const editParam = params.get("edit");
-      if (
-        param === "emails" ||
-        param === "newsletter" ||
-        param === "site" ||
-        param === "overview"
-      ) {
-        setTab(param);
-      }
-      if (flowParam) {
-        setActiveSlug(flowParam);
-        setFlowModeOpen(true);
-        if (editParam === "1") {
-          setEditorDrawerOpen(true);
-        }
-      }
-    } catch {
-      // Ignore URL parsing errors
-    } finally {
-      setUrlHydrated(true);
-    }
+    urlReadyRef.current = true;
   }, []);
   const [stats, setStats] = useState<AdminStats>({
     userCount: 0,
@@ -143,18 +125,22 @@ export default function AdminPortalView({
   const [templates, setTemplates] = useState<
     Record<string, SystemEmailTemplateDto>
   >({ ...DEFAULT_SYSTEM_EMAIL_TEMPLATES });
-  const [activeSlug, setActiveSlug] = useState<string>("verify-email");
+  const [activeSlug, setActiveSlug] = useState<string>(
+    initialFlow || "verify-email"
+  );
   const [newTemplateOpen, setNewTemplateOpen] = useState(false);
   const [newTemplateName, setNewTemplateName] = useState("");
   const [deletingTemplate, setDeletingTemplate] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">(
     "desktop"
   );
-  const [editorDrawerOpen, setEditorDrawerOpen] = useState(false);
-  const [flowModeOpen, setFlowModeOpen] = useState(false);
+  const [editorDrawerOpen, setEditorDrawerOpen] = useState(
+    Boolean(initialFlow && initialEdit)
+  );
+  const [flowModeOpen, setFlowModeOpen] = useState(Boolean(initialFlow));
 
   useEffect(() => {
-    if (!urlHydrated) return;
+    if (!urlReadyRef.current) return;
     try {
       const url = new URL(window.location.href);
       url.searchParams.set("tab", tab);
@@ -173,7 +159,7 @@ export default function AdminPortalView({
     } catch {
       // Ignore history API errors
     }
-  }, [urlHydrated, tab, flowModeOpen, activeSlug, editorDrawerOpen]);
+  }, [tab, flowModeOpen, activeSlug, editorDrawerOpen]);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
