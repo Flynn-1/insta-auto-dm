@@ -40,9 +40,8 @@ function getOAuthCallbackBaseUrl(): string {
 }
 
 function getInstagramConfigId(): string {
-  // Default to Direct Instagram Login (no Facebook Page required).
-  // Opt into Meta Unified Login only when IG_LOGIN_MODE=unified is explicitly set.
-  if ((process.env.IG_LOGIN_MODE || "").trim().toLowerCase() !== "unified") {
+  // Use Meta Unified Login whenever IG_CONFIG_ID is configured (Cylrc Studio uses Unified Login).
+  if ((process.env.IG_LOGIN_MODE || "").trim().toLowerCase() === "direct") {
     return "";
   }
   return (process.env.IG_CONFIG_ID || "").trim().replace(/^["']|["']$/g, "");
@@ -164,17 +163,71 @@ export async function exchangeCodeForLongLivedToken(code: string): Promise<{
         )
       : null;
 
-    if (!pageWithIg?.instagram_business_account?.id) {
-      throw new Error(
-        "No Instagram Business/Creator account linked to your Facebook Page was found."
-      );
+    if (pageWithIg?.instagram_business_account?.id) {
+      return {
+        accessToken: pageWithIg.access_token || userToken,
+        expiresIn,
+        igUserId: String(pageWithIg.instagram_business_account.id),
+      };
     }
 
-    return {
-      accessToken: pageWithIg.access_token || userToken,
-      expiresIn,
-      igUserId: String(pageWithIg.instagram_business_account.id),
-    };
+    // Fallback 2: Unified Login Instagram-direct token (no Facebook Page required).
+    try {
+      const igMeRes = await fetch(
+        `${IG_GRAPH_BASE}/me?fields=id,user_id,username&access_token=${encodeURIComponent(userToken)}`
+      );
+      if (igMeRes.ok) {
+        const igMe = (await igMeRes.json()) as { id?: string; user_id?: string };
+        const directId = igMe.user_id || igMe.id;
+        if (directId) {
+          return { accessToken: userToken, expiresIn, igUserId: String(directId) };
+        }
+      }
+    } catch {
+      // Continue to debug_token fallback below.
+    }
+
+    // Fallback 3: Extract granted Instagram target_id from Meta debug_token granular_scopes.
+    let debugScopesSummary = "none";
+    try {
+      const dbgRes = await fetch(
+        `https://graph.facebook.com/v22.0/debug_token?input_token=${encodeURIComponent(userToken)}&access_token=${encodeURIComponent(`${appId}|${appSecret}`)}`
+      );
+      if (dbgRes.ok) {
+        const dbgData = (await dbgRes.json()) as {
+          data?: {
+            granular_scopes?: Array<{ scope?: string; target_ids?: string[] }>;
+          };
+        };
+        const scopes = Array.isArray(dbgData?.data?.granular_scopes)
+          ? dbgData.data.granular_scopes
+          : [];
+        debugScopesSummary = scopes.map((s) => `${s.scope}:${s.target_ids?.length ?? 0}`).join(",");
+        const igScope = scopes.find(
+          (s) =>
+            typeof s.scope === "string" &&
+            s.scope.startsWith("instagram_") &&
+            Array.isArray(s.target_ids) &&
+            s.target_ids.length > 0
+        );
+        if (igScope?.target_ids?.[0]) {
+          return {
+            accessToken: userToken,
+            expiresIn,
+            igUserId: String(igScope.target_ids[0]),
+          };
+        }
+      }
+    } catch {
+      // Logged below without exposing tokens.
+    }
+
+    console.error(
+      `[ig-oauth] Unified login could not resolve IG account (pages=${Array.isArray(accountsData?.data) ? accountsData.data.length : -1}, scopes=${debugScopesSummary})`
+    );
+    throw new Error(
+      "No Instagram Business/Creator account was granted in the Meta login popup. Make sure you check your Instagram account during login."
+    );
   }
 
   // Step 1: Exchange auth code for short-lived token (classic Instagram Login)
