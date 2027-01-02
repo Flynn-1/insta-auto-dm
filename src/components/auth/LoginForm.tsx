@@ -56,7 +56,7 @@ export default function LoginForm({
     setError(null);
     try {
       const { error: sendErr } = await authClient.emailOtp.sendVerificationOtp({
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         type: "email-verification",
       });
       if (sendErr) {
@@ -133,7 +133,7 @@ export default function LoginForm({
       setSubmitting(true);
       try {
         const { error: verifyErr } = await authClient.emailOtp.verifyEmail({
-          email: email.trim(),
+          email: email.trim().toLowerCase(),
           otp: code,
         });
         if (verifyErr) {
@@ -191,24 +191,39 @@ export default function LoginForm({
 
     setSubmitting(true);
     try {
+      const normalizedEmail = email.trim().toLowerCase();
       if (mode === "register") {
         const { error: signUpErr } = await authClient.signUp.email({
           name: name.trim(),
-          email: email.trim(),
+          email: normalizedEmail,
           password,
         });
         if (signUpErr) {
           setError(signUpErr.message || "Could not create account.");
           return;
         }
+        // Explicitly send the 6-digit OTP so Hostinger doesn't drop unawaited signup hooks.
+        const { error: otpSendErr } =
+          await authClient.emailOtp.sendVerificationOtp({
+            email: normalizedEmail,
+            type: "email-verification",
+          });
+        setEmail(normalizedEmail);
         setOtpCode("");
         setMode("verify-otp");
-        setNotice("We sent a 6-digit verification code to your email.");
+        if (otpSendErr) {
+          setError(
+            otpSendErr.message ||
+              "Account created, but we couldn't send the code. Tap Resend code."
+          );
+        } else {
+          setNotice("We sent a 6-digit verification code to your email.");
+        }
         return;
       }
 
       const { data, error: signInErr } = await authClient.signIn.email({
-        email: email.trim(),
+        email: normalizedEmail,
         password,
       });
 

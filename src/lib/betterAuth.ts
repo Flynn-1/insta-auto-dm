@@ -72,6 +72,9 @@ export const auth = betterAuth({
     updateAge: 60 * 60 * 24,
   },
   advanced: {
+    ipAddress: {
+      ipAddressHeaders: ["x-forwarded-for", "x-real-ip", "cf-connecting-ip"],
+    },
     useSecureCookies: isProd,
     crossSubDomainCookies:
       isProd && baseUrl.includes("cylrc.in")
@@ -84,7 +87,7 @@ export const auth = betterAuth({
   plugins: [
     emailOTP({
       overrideDefaultEmailVerification: true,
-      sendVerificationOnSignUp: true,
+      sendVerificationOnSignUp: false,
       otpLength: 6,
       expiresIn: 600,
       async sendVerificationOTP({ email, otp, type }) {
