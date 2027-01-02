@@ -114,7 +114,7 @@ export default function LoginForm({
         }
         setNotice(
           data.message ||
-            "If an account exists for that email, we've sent a password reset link. It expires in 15 minutes."
+          "If an account exists for that email, we've sent a password reset link. It expires in 15 minutes."
         );
       } catch {
         setError("Network error. Check your connection and try again.");
@@ -199,6 +199,7 @@ export default function LoginForm({
           password,
         });
         if (signUpErr) {
+          setError(signUpErr.message || "Could not create account.");
           const msg = signUpErr.message || "Could not create account.";
           if (
             signUpErr.code === "USER_ALREADY_EXISTS" ||
@@ -227,7 +228,7 @@ export default function LoginForm({
         if (otpSendErr) {
           setError(
             otpSendErr.message ||
-              "Account created, but we couldn't send the code. Tap Resend code."
+            "Account created, but we couldn't send the code. Tap Resend code."
           );
         } else {
           setNotice("We sent a 6-digit verification code to your email.");
@@ -268,9 +269,17 @@ export default function LoginForm({
         (data as { twoFactorRedirect?: boolean }).twoFactorRedirect
       ) {
         setOtpCode("");
-        setTwoFactorMethod("totp");
+        setTwoFactorMethod("otp");
+        const { error: otpErr } = await authClient.twoFactor.sendOtp();
         setMode("two-factor");
-        setNotice("Enter the 6-digit code from your authenticator app.");
+        if (otpErr) {
+          setError(
+            otpErr.message ||
+              "Could not send the login OTP. Tap Resend code below."
+          );
+        } else {
+          setNotice("We sent a 6-digit login code to your email.");
+        }
         return;
       }
 
@@ -567,33 +576,23 @@ export default function LoginForm({
 
         {mode === "two-factor" && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-xs">
-            {twoFactorMethod !== "otp" ? (
-              <button
-                type="button"
-                disabled={resending}
-                onClick={handleSendTwoFactorEmailOtp}
-                className="min-h-[40px] font-semibold text-[#0f0f0f] underline underline-offset-4 disabled:opacity-60"
-              >
-                {resending ? "Sending..." : "Email me a code"}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setTwoFactorMethod("totp");
-                  setOtpCode("");
-                  setError(null);
-                }}
-                className="min-h-[40px] font-semibold text-[#0f0f0f] underline underline-offset-4"
-              >
-                Use authenticator app
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={resending}
+              onClick={handleSendTwoFactorEmailOtp}
+              className="min-h-[40px] font-semibold text-[#0f0f0f] underline underline-offset-4 disabled:opacity-60"
+            >
+              {resending
+                ? "Sending..."
+                : twoFactorMethod === "otp"
+                  ? "Resend email code"
+                  : "Email me a code"}
+            </button>
             <button
               type="button"
               onClick={() => {
                 setTwoFactorMethod(
-                  twoFactorMethod === "backup" ? "totp" : "backup"
+                  twoFactorMethod === "backup" ? "otp" : "backup"
                 );
                 setOtpCode("");
                 setError(null);
@@ -601,7 +600,7 @@ export default function LoginForm({
               className="min-h-[40px] font-semibold text-[#525252] hover:text-[#0f0f0f]"
             >
               {twoFactorMethod === "backup"
-                ? "Use 6-digit code"
+                ? "Use email code"
                 : "Use backup code"}
             </button>
           </div>
