@@ -171,6 +171,7 @@ export interface ContactItem {
   igUserId: string;
   username: string | null;
   name: string | null;
+  avatarUrl?: string | null;
   email: string | null;
   phone: string | null;
   tags: string[];

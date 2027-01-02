@@ -23,6 +23,7 @@ interface ContactItem {
   igUserId: string;
   username: string | null;
   name: string | null;
+  avatarUrl?: string | null;
   email: string | null;
   phone: string | null;
   tags: string[];
@@ -65,6 +66,44 @@ function avatarTone(id: string): string {
   let sum = 0;
   for (let i = 0; i < id.length; i++) sum += id.charCodeAt(i);
   return AVATAR_TONES[sum % AVATAR_TONES.length];
+}
+
+function ContactAvatar({
+  contact,
+  sizeClass,
+  textClass,
+}: {
+  contact: ContactItem;
+  sizeClass: string;
+  textClass: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  const src = contact.avatarUrl && !broken ? contact.avatarUrl : null;
+
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={contact.username ? `@${contact.username}` : contact.name || "Avatar"}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(true)}
+        className={`${sizeClass} shrink-0 rounded-full border border-[#0f0f0f]/10 bg-[#f5f5f5] object-cover`}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-full font-bold ${textClass} ${avatarTone(
+        contact.id
+      )}`}
+    >
+      {getInitials(contact)}
+    </span>
+  );
 }
 
 export default function ContactsPanel({
@@ -670,14 +709,11 @@ export default function ContactsPanel({
                       </td>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2.5">
-                          <span
-                            aria-hidden="true"
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${avatarTone(
-                              c.id
-                            )}`}
-                          >
-                            {getInitials(c)}
-                          </span>
+                          <ContactAvatar
+                            contact={c}
+                            sizeClass="h-8 w-8"
+                            textClass="text-[11px]"
+                          />
                           <div className="min-w-0">
                             <p className="truncate font-semibold text-[var(--lg-text-primary)]">
                               {c.name || (c.username ? `@${c.username}` : c.igUserId)}
@@ -785,13 +821,11 @@ export default function ContactsPanel({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarTone(
-                          c.id
-                        )}`}
-                      >
-                        {getInitials(c)}
-                      </span>
+                      <ContactAvatar
+                        contact={c}
+                        sizeClass="h-9 w-9"
+                        textClass="text-xs"
+                      />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">
                           {c.name || (c.username ? `@${c.username}` : c.igUserId)}
@@ -873,13 +907,11 @@ export default function ContactsPanel({
           >
             <div className="flex items-center justify-between border-b border-[var(--lg-glass-border)] px-5 py-4">
               <div className="flex min-w-0 items-center gap-3">
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarTone(
-                    activeContact.id
-                  )}`}
-                >
-                  {getInitials(activeContact)}
-                </span>
+                <ContactAvatar
+                  contact={activeContact}
+                  sizeClass="h-10 w-10"
+                  textClass="text-xs"
+                />
                 <div className="min-w-0">
                   <h2 className="truncate text-sm font-semibold">
                     {activeContact.name ||

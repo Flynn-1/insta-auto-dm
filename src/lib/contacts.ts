@@ -20,6 +20,7 @@ export interface ContactDto {
   igUserId: string;
   username: string | null;
   name: string | null;
+  avatarUrl?: string | null;
   email: string | null;
   phone: string | null;
   tags: string[];
@@ -424,6 +425,7 @@ export function toContactDto(record: {
   igUserId: string;
   username: string | null;
   name: string | null;
+  avatarUrl?: string | null;
   email: string | null;
   phone: string | null;
   tagsJson: string;
@@ -515,6 +517,7 @@ interface DemoContactRecord {
   igUserId: string;
   username: string | null;
   name: string | null;
+  avatarUrl?: string | null;
   email: string | null;
   phone: string | null;
   tags: string[];

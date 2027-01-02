@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { decryptToken } from "@/lib/crypto";
+import { fetchInstagramUserProfile } from "@/lib/instagram";
 import { isDemoUser } from "@/lib/demoStore";
 import {
   demoQueryContacts,
@@ -64,13 +66,67 @@ export async function GET(request: NextRequest) {
             : {}),
         },
         include: {
-          account: { select: { id: true, username: true } },
+          account: {
+            select: {
+              id: true,
+              username: true,
+              profilePictureUrl: true,
+              accessTokenEnc: true,
+              platform: true,
+            },
+          },
         },
         orderBy: { lastInteractionAt: "desc" },
         take: 1000,
       });
 
-      const dtos = records.map(toContactDto);
+      const tokenByAccountId = new Map<string, string>();
+      for (const r of records) {
+        if (!tokenByAccountId.has(r.accountId) && r.account.platform !== "FACEBOOK") {
+          try {
+            tokenByAccountId.set(r.accountId, decryptToken(r.account.accessTokenEnc));
+          } catch {
+            tokenByAccountId.set(r.accountId, "");
+          }
+        }
+      }
+
+      const avatarMap = new Map<string, string | null>();
+      await Promise.all(
+        records.slice(0, 60).map(async (r) => {
+          const ownMatch =
+            r.username &&
+            r.account.username &&
+            r.username.replace(/^@/, "").toLowerCase() ===
+              r.account.username.replace(/^@/, "").toLowerCase();
+          if (ownMatch && r.account.profilePictureUrl) {
+            avatarMap.set(r.id, r.account.profilePictureUrl);
+            return;
+          }
+          const token = tokenByAccountId.get(r.accountId);
+          if (!token) return;
+          const profile = await fetchInstagramUserProfile(token, r.igUserId);
+          avatarMap.set(r.id, profile.profilePic);
+          if ((!r.username && profile.username) || (!r.name && profile.name)) {
+            void prisma.contact
+              .update({
+                where: { id: r.id },
+                data: {
+                  ...(!r.username && profile.username
+                    ? { username: profile.username }
+                    : {}),
+                  ...(!r.name && profile.name ? { name: profile.name } : {}),
+                },
+              })
+              .catch(() => null);
+          }
+        })
+      );
+
+      const dtos = records.map((r) => ({
+        ...toContactDto(r),
+        avatarUrl: avatarMap.get(r.id) || null,
+      }));
       const tagSet = new Set<string>();
       for (const c of dtos) {
         for (const t of c.tags) tagSet.add(t);
