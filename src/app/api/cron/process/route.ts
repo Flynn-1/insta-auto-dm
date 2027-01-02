@@ -16,13 +16,15 @@ import { sendByokSmtpEmail } from "@/lib/smtp";
 export const dynamic = "force-dynamic";
 
 function isAuthorized(request: NextRequest): boolean {
-  const secret = process.env.CRON_K1 || process.env.CRON_SECRET;
+  const secret = (process.env.CRON_K1 || process.env.CRON_SECRET || "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
   if (!secret) return process.env.NODE_ENV !== "production";
-  const headerToken = request.headers.get("x-cron-secret");
+  const headerToken = request.headers.get("x-cron-secret")?.trim();
   const authHeader = request.headers.get("authorization");
   let token = "";
   if (headerToken) token = headerToken;
-  else if (authHeader?.startsWith("Bearer ")) token = authHeader.slice(7);
+  else if (authHeader?.startsWith("Bearer ")) token = authHeader.slice(7).trim();
   
   if (!token) return false;
   try {
