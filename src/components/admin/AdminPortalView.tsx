@@ -93,10 +93,56 @@ export default function AdminPortalView({
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<AdminTab>(initialTab);
-  const urlReadyRef = React.useRef(false);
+
+  const writeAdminUrl = (
+    nextTab: AdminTab,
+    nextFlow: string | null,
+    nextEdit: boolean
+  ) => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", nextTab);
+      if (nextTab === "emails" && nextFlow) {
+        url.searchParams.set("flow", nextFlow);
+        if (nextEdit) {
+          url.searchParams.set("edit", "1");
+        } else {
+          url.searchParams.delete("edit");
+        }
+      } else {
+        url.searchParams.delete("flow");
+        url.searchParams.delete("edit");
+      }
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    } catch {
+      // Ignore history API errors
+    }
+  };
 
   useEffect(() => {
-    urlReadyRef.current = true;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const param = params.get("tab");
+      const flowParam = params.get("flow");
+      const editParam = params.get("edit");
+      if (
+        param === "emails" ||
+        param === "newsletter" ||
+        param === "site" ||
+        param === "overview"
+      ) {
+        setTab(param);
+      }
+      if (flowParam) {
+        setActiveSlug(flowParam);
+        setFlowModeOpen(true);
+        if (editParam === "1") {
+          setEditorDrawerOpen(true);
+        }
+      }
+    } catch {
+      // Ignore URL parsing errors
+    }
   }, []);
   const [stats, setStats] = useState<AdminStats>({
     userCount: 0,
@@ -139,27 +185,30 @@ export default function AdminPortalView({
   );
   const [flowModeOpen, setFlowModeOpen] = useState(Boolean(initialFlow));
 
-  useEffect(() => {
-    if (!urlReadyRef.current) return;
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", tab);
-      if (tab === "emails" && flowModeOpen && activeSlug) {
-        url.searchParams.set("flow", activeSlug);
-        if (editorDrawerOpen) {
-          url.searchParams.set("edit", "1");
-        } else {
-          url.searchParams.delete("edit");
-        }
-      } else {
-        url.searchParams.delete("flow");
-        url.searchParams.delete("edit");
-      }
-      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-    } catch {
-      // Ignore history API errors
-    }
-  }, [tab, flowModeOpen, activeSlug, editorDrawerOpen]);
+  const switchTab = (nextTab: AdminTab) => {
+    setTab(nextTab);
+    setNotice(null);
+    writeAdminUrl(nextTab, nextTab === "emails" && flowModeOpen ? activeSlug : null, nextTab === "emails" && editorDrawerOpen);
+  };
+
+  const openFlow = (slug: string, openEdit = false) => {
+    setActiveSlug(slug);
+    setFlowModeOpen(true);
+    setEditorDrawerOpen(openEdit);
+    setNotice(null);
+    writeAdminUrl("emails", slug, openEdit);
+  };
+
+  const closeFlow = () => {
+    setFlowModeOpen(false);
+    setEditorDrawerOpen(false);
+    writeAdminUrl("emails", null, false);
+  };
+
+  const toggleEditor = (open: boolean) => {
+    setEditorDrawerOpen(open);
+    writeAdminUrl("emails", flowModeOpen ? activeSlug : null, open);
+  };
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -519,7 +568,7 @@ export default function AdminPortalView({
           >
             <button
               type="button"
-              onClick={() => setTab("emails")}
+              onClick={() => switchTab("emails")}
               title="cylrcDM Admin"
               className="flex min-h-[42px] min-w-0 items-center gap-2.5 rounded-xl text-left text-[var(--lg-text-primary)]"
             >
@@ -553,10 +602,7 @@ export default function AdminPortalView({
                   type="button"
                   title={collapsed ? item.label : undefined}
                   aria-current={active ? "page" : undefined}
-                  onClick={() => {
-                    setTab(item.id);
-                    setNotice(null);
-                  }}
+                  onClick={() => switchTab(item.id)}
                   className={`lg-jelly-btn flex min-h-[42px] w-full items-center rounded-full text-xs font-semibold transition ${
                     collapsed ? "justify-center px-0" : "gap-2.5 px-3.5"
                   } ${
@@ -1414,10 +1460,8 @@ export default function AdminPortalView({
               name: t.name,
             }))}
             onOpenEmailStudio={(slug) => {
-              setActiveSlug(slug);
               setTab("emails");
-              setEditorDrawerOpen(true);
-              setNotice(null);
+              openFlow(slug, true);
             }}
           />
         ) : (
@@ -1464,17 +1508,8 @@ export default function AdminPortalView({
               <EmailAutomationsList
                 templates={Object.values(templates)}
                 smtpConfigured={health.smtpConfigured}
-                onOpenFlow={(slug) => {
-                  setActiveSlug(slug);
-                  setFlowModeOpen(true);
-                  setNotice(null);
-                }}
-                onEditTemplate={(slug) => {
-                  setActiveSlug(slug);
-                  setFlowModeOpen(true);
-                  setEditorDrawerOpen(true);
-                  setNotice(null);
-                }}
+                onOpenFlow={(slug) => openFlow(slug, false)}
+                onEditTemplate={(slug) => openFlow(slug, true)}
                 onNewTemplate={() => setNewTemplateOpen(true)}
                 onDeleteCustom={(slug) => void handleDeleteCustomTemplate(slug)}
               />
@@ -1484,7 +1519,7 @@ export default function AdminPortalView({
                   <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
                     <button
                       type="button"
-                      onClick={() => setFlowModeOpen(false)}
+                      onClick={closeFlow}
                       aria-label="Back to all emails"
                       className="lg-jelly-btn inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] sm:px-2.5"
                     >
@@ -1511,7 +1546,7 @@ export default function AdminPortalView({
                   <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                     <button
                       type="button"
-                      onClick={() => setEditorDrawerOpen(true)}
+                      onClick={() => toggleEditor(true)}
                       className="lg-jelly-btn inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold hover:bg-[var(--lg-surface-2)] sm:px-3.5"
                     >
                       <span>Edit</span>
@@ -1538,7 +1573,7 @@ export default function AdminPortalView({
                   template={current}
                   smtpConfigured={health.smtpConfigured}
                   sidebarOpen={editorDrawerOpen}
-                  onSetSidebarOpen={setEditorDrawerOpen}
+                  onSetSidebarOpen={toggleEditor}
                   onUpdateTemplate={updateCurrent}
                   onSaveTemplate={() => void handleSaveTemplate()}
                   saving={saving}
@@ -1549,10 +1584,7 @@ export default function AdminPortalView({
                   onDeleteCustom={() => void handleDeleteCustomTemplate(current.slug)}
                   deleting={deletingTemplate}
                   onNewTemplate={() => setNewTemplateOpen(true)}
-                  onOpenNewsletter={() => {
-                    setTab("newsletter");
-                    setNotice(null);
-                  }}
+                  onOpenNewsletter={() => switchTab("newsletter")}
                 />
               </>
             )}
@@ -1585,10 +1617,7 @@ export default function AdminPortalView({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => {
-                  setTab(item.id);
-                  setNotice(null);
-                }}
+                onClick={() => switchTab(item.id)}
                 aria-current={active ? "page" : undefined}
                 className={`lg-jelly-btn relative z-10 flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-colors ${
                   active ? "text-[#fff100]" : "text-[var(--lg-text-secondary)]"

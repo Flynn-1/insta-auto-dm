@@ -164,11 +164,13 @@ export function proxy(request: NextRequest) {
     if (pathname === "/") {
       const url = request.nextUrl.clone();
       url.pathname = "/admin";
+      url.search = search;
       return NextResponse.rewrite(url);
     }
     if (!pathname.startsWith("/admin")) {
       const url = request.nextUrl.clone();
       url.pathname = `/admin${pathname}`;
+      url.search = search;
       return NextResponse.rewrite(url);
     }
     return NextResponse.next();
