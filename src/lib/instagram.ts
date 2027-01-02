@@ -40,6 +40,11 @@ function getOAuthCallbackBaseUrl(): string {
 }
 
 function getInstagramConfigId(): string {
+  // Default to Direct Instagram Login (no Facebook Page required).
+  // Opt into Meta Unified Login only when IG_LOGIN_MODE=unified is explicitly set.
+  if ((process.env.IG_LOGIN_MODE || "").trim().toLowerCase() !== "unified") {
+    return "";
+  }
   return (process.env.IG_CONFIG_ID || "").trim().replace(/^["']|["']$/g, "");
 }
 
