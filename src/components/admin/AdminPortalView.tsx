@@ -30,7 +30,7 @@ import JellySwitch from "@/components/ui/JellySwitch";
 import JellyTabs from "@/components/ui/JellyTabs";
 import AnnouncementBanner from "@/components/marketing/AnnouncementBanner";
 import NewsletterAdminTab from "./NewsletterAdminTab";
-import EmailFlowStrip from "./EmailFlowStrip";
+import EmailFlowCanvas from "./EmailFlowCanvas";
 import {
   EMAIL_TEMPLATE_PRESETS,
   type EmailTemplateStyle,
@@ -148,6 +148,9 @@ export default function AdminPortalView({
   const [deletingTemplate, setDeletingTemplate] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">(
     "desktop"
+  );
+  const [emailStudioView, setEmailStudioView] = useState<"editor" | "flow">(
+    "editor"
   );
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -1412,6 +1415,15 @@ export default function AdminPortalView({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <JellyTabs
+                  ariaLabel="Email Studio view mode"
+                  value={emailStudioView}
+                  onChange={(v) => setEmailStudioView(v as "editor" | "flow")}
+                  items={[
+                    { value: "editor", label: "Editor" },
+                    { value: "flow", label: "Flow Builder" },
+                  ]}
+                />
                 <button
                   type="button"
                   onClick={() => setNewTemplateOpen((v) => !v)}
@@ -1504,14 +1516,17 @@ export default function AdminPortalView({
               })}
             </div>
 
-            <EmailFlowStrip
-              slug={current.slug}
-              name={current.name}
-              smtpConfigured={health.smtpConfigured}
-              isSaved={Boolean(current.updatedAt)}
-              useRawHtml={current.useRawHtml}
-            />
-
+            {emailStudioView === "flow" ? (
+              <EmailFlowCanvas
+                template={current}
+                smtpConfigured={health.smtpConfigured}
+                onEditTemplate={() => setEmailStudioView("editor")}
+                onOpenNewsletter={() => {
+                  setTab("newsletter");
+                  setNotice(null);
+                }}
+              />
+            ) : (
             <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
               {/* Editor Column */}
               <section className="lg-squircle-inner lg-surface-card space-y-5 p-5 sm:p-6 lg:col-span-5">
@@ -1846,6 +1861,7 @@ export default function AdminPortalView({
                 </div>
               </section>
             </div>
+            )}
           </div>
         )}
       </main>
