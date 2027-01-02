@@ -862,7 +862,7 @@ export default function InboxView() {
           <>
             {/* Conversation Top Bar */}
             <header className="flex shrink-0 flex-col gap-2 border-b border-[var(--lg-glass-border)] bg-white px-3.5 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-5 md:flex-row md:items-center md:justify-between md:pt-2">
-              <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setMobileThreadOpen(false)}
@@ -876,32 +876,64 @@ export default function InboxView() {
                   sizeClass="h-9 w-9"
                   textClass="text-xs"
                 />
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <h2 className="truncate text-sm font-bold text-[#0f0f0f]">
-                      {activeThread.name ||
-                        (activeThread.username
-                          ? `@${activeThread.username}`
-                          : activeThread.igUserId)}
-                    </h2>
-                    <span
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
-                        activeThread.within24h
-                          ? "bg-[#dcfce7] text-[#007257]"
-                          : "bg-[#e5e5e5] text-[#525252]"
-                      }`}
-                    >
-                      <Clock className="h-3 w-3" aria-hidden="true" />
-                      {activeThread.within24h
-                        ? formatWindowRemaining(activeThread.windowExpiresAt)
-                        : "24h Window Closed"}
-                    </span>
-                  </div>
-                  <p className="truncate font-mono text-[11px] text-[#525252]">
-                    @{activeThread.username || activeThread.igUserId} · via @
-                    {activeThread.accountUsername}
-                  </p>
-                </div>
+                {(() => {
+                  const displayTitle =
+                    activeThread.name?.trim() ||
+                    (activeThread.username
+                      ? `@${activeThread.username}`
+                      : activeThread.igUserId);
+                  const normalizedTitle = displayTitle
+                    .replace(/^@/, "")
+                    .toLowerCase();
+                  const showHandle = Boolean(
+                    activeThread.username &&
+                      normalizedTitle !== activeThread.username.toLowerCase()
+                  );
+                  const isSelf = Boolean(
+                    activeThread.username &&
+                      activeThread.accountUsername &&
+                      activeThread.username.toLowerCase() ===
+                        activeThread.accountUsername.toLowerCase()
+                  );
+                  const showVia = Boolean(
+                    activeThread.accountUsername &&
+                      accounts.length > 1 &&
+                      !isSelf
+                  );
+                  const subtitle = [
+                    showHandle ? `@${activeThread.username}` : null,
+                    showVia ? `via @${activeThread.accountUsername}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+
+                  return (
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <h2 className="truncate text-sm font-bold leading-tight text-[#0f0f0f]">
+                          {displayTitle}
+                        </h2>
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                            activeThread.within24h
+                              ? "bg-[#dcfce7] text-[#007257]"
+                              : "bg-[#e5e5e5] text-[#525252]"
+                          }`}
+                        >
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          {activeThread.within24h
+                            ? formatWindowRemaining(activeThread.windowExpiresAt)
+                            : "24h Window Closed"}
+                        </span>
+                      </div>
+                      {subtitle && (
+                        <p className="truncate font-mono text-[11px] leading-snug text-[#525252]">
+                          {subtitle}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="flex w-full shrink-0 items-center justify-between gap-2 md:w-auto md:justify-end">
