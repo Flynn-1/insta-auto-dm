@@ -33,6 +33,7 @@ export default function AnalyticsRouteView() {
         username: a.username,
         igUserId: a.igUserId,
         platform: a.platform,
+        profilePictureUrl: a.profilePictureUrl,
       }))}
     />
   );
