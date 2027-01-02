@@ -7,12 +7,16 @@ import {
   Check,
   CheckCircle2,
   Database,
+  ExternalLink,
   Loader2,
   LogOut,
   Mail,
   Monitor,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Send,
+  Settings2,
   Shield,
   ShieldCheck,
   Smartphone,
@@ -20,7 +24,7 @@ import {
   Users,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
-import JellyTabs from "@/components/ui/JellyTabs";
+import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
 import JellySelect from "@/components/ui/JellySelect";
 import {
   EMAIL_TEMPLATE_PRESETS,
@@ -111,6 +115,7 @@ export default function AdminPortalView({
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [testEmail, setTestEmail] = useState(adminEmail);
   const [notice, setNotice] = useState<{
     type: "ok" | "err";
@@ -334,63 +339,182 @@ export default function AdminPortalView({
     []
   );
 
+  const adminNavItems: {
+    id: AdminTab;
+    label: string;
+    shortLabel: string;
+    icon: typeof Mail;
+  }[] = [
+    { id: "emails", label: "Email Studio", shortLabel: "Emails", icon: Mail },
+    { id: "site", label: "Site Studio", shortLabel: "Site", icon: Settings2 },
+    {
+      id: "overview",
+      label: "Users & Health",
+      shortLabel: "Users",
+      icon: Users,
+    },
+  ];
+
   return (
     <div
       data-theme="light"
-      className="lg-page lg-ambient min-h-[100dvh] text-[var(--lg-text-primary)]"
+      className="lg-page lg-ambient min-h-[100dvh] md:flex text-[var(--lg-text-primary)]"
     >
-      {/* Responsive Admin Top Bar */}
-      <header className="lg-clear-glass sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-x-0 border-t-0 px-4 py-2.5 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <BrandLogo size={30} priority className="rounded-full" />
-          <span className="truncate font-display text-sm font-bold tracking-tight">
-            cylrcDM
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0f0f0f] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#fff100]">
-            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-            Admin
-          </span>
+      <LiquidGlassFilter />
+
+      {/* Floating Liquid Glass capsule sidebar — matches Dashboard WorkspaceShell */}
+      <aside
+        className={`lg-clear-glass lg-squircle hidden transition-[width] duration-200 md:sticky md:top-3 md:z-10 md:m-3 md:flex md:h-[calc(100dvh-24px)] md:shrink-0 md:flex-col md:justify-between ${
+          collapsed ? "md:w-[76px] md:p-2.5" : "md:w-[244px] md:p-3.5"
+        }`}
+      >
+        <div className="space-y-4">
+          <div
+            className={`flex items-center ${
+              collapsed ? "justify-center" : "px-1"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setTab("emails")}
+              title="cylrcDM Admin"
+              className="flex min-h-[42px] min-w-0 items-center gap-2.5 rounded-xl text-left text-[var(--lg-text-primary)]"
+            >
+              <BrandLogo size={32} priority />
+              {!collapsed && (
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="truncate font-display text-sm font-bold tracking-tight">
+                      cylrcDM
+                    </p>
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[#0f0f0f] px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[#fff100]">
+                      <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
+                      Admin
+                    </span>
+                  </div>
+                  <p className="truncate text-[11px] text-[var(--lg-text-muted)]">
+                    Admin Workspace
+                  </p>
+                </div>
+              )}
+            </button>
+          </div>
+
+          <nav aria-label="Admin navigation" className="space-y-1">
+            {adminNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={collapsed ? item.label : undefined}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => {
+                    setTab(item.id);
+                    setNotice(null);
+                  }}
+                  className={`lg-jelly-btn flex min-h-[42px] w-full items-center rounded-full text-xs font-semibold transition ${
+                    collapsed ? "justify-center px-0" : "gap-2.5 px-3.5"
+                  } ${
+                    active
+                      ? "bg-[#0f0f0f] text-[#fff100] shadow-sm"
+                      : "text-[var(--lg-text-secondary)] hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {!collapsed && <span>{item.label}</span>}
+                </button>
+              );
+            })}
+
+            <div className="my-2 border-t border-[var(--lg-glass-border)]" />
+
+            <Link
+              href="/dashboard"
+              title={collapsed ? "Open App" : undefined}
+              className={`lg-jelly-btn flex min-h-[42px] w-full items-center rounded-full text-xs font-semibold text-[var(--lg-text-secondary)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)] ${
+                collapsed ? "justify-center px-0" : "gap-2.5 px-3.5"
+              }`}
+            >
+              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span>Open App</span>}
+            </Link>
+          </nav>
         </div>
 
-        <JellyTabs<AdminTab>
-          ariaLabel="Admin sections"
-          value={tab}
-          onChange={(next) => {
-            setTab(next);
-            setNotice(null);
-          }}
-          size="sm"
-          variant="light"
-          items={[
-            { value: "emails", label: "Email Studio" },
-            { value: "site", label: "Site Studio" },
-            { value: "overview", label: "Users & Health" },
-          ]}
-        />
-
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden max-w-[200px] truncate font-mono text-[11px] text-[var(--lg-text-muted)] xl:inline">
-            {adminName} · {adminEmail}
-          </span>
-          <Link
-            href="/dashboard"
-            className="lg-jelly-btn inline-flex min-h-[36px] shrink-0 items-center whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold"
+        <div className="space-y-2.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
+              setCollapsed((prev) => !prev);
+            }}
+            aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={
+              collapsed
+                ? "lg-jelly-btn mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 text-[var(--lg-text-muted)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+                : "lg-jelly-btn flex min-h-[40px] w-full items-center gap-2.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)]/60 px-3.5 text-xs font-medium text-[var(--lg-text-secondary)] transition hover:bg-[var(--lg-surface-2)] hover:text-[var(--lg-text-primary)]"
+            }
           >
-            Open App
-          </Link>
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <>
+                <PanelLeftClose className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Collapse</span>
+              </>
+            )}
+          </button>
+
+          {!collapsed && (
+            <div className="rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-3">
+              <p className="truncate text-xs font-semibold text-[var(--lg-text-primary)]">
+                {adminName}
+              </p>
+              <p className="truncate font-mono text-[10px] text-[var(--lg-text-muted)]">
+                {adminEmail}
+              </p>
+            </div>
+          )}
+
           <button
             type="button"
             disabled={signingOut}
             onClick={() => void handleSignOut()}
-            className="lg-jelly-btn inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3.5 text-xs font-semibold hover:bg-[#fef2f2] hover:text-[#991b1b] disabled:opacity-60"
+            title={collapsed ? "Sign Out" : undefined}
+            className={`lg-jelly-btn flex min-h-[40px] w-full items-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-xs font-semibold text-[var(--lg-text-secondary)] transition hover:bg-[#fef2f2] hover:text-[#991b1b] disabled:opacity-60 ${
+              collapsed ? "justify-center px-0" : "justify-center gap-2 px-3.5"
+            }`}
           >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Sign Out</span>
+            <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {!collapsed && <span>{signingOut ? "Signing out..." : "Sign Out"}</span>}
           </button>
         </div>
+      </aside>
+
+      {/* Mobile Compact Top Header */}
+      <header className="lg-clear-glass sticky top-0 z-30 flex items-center justify-between gap-2 border-x-0 border-t-0 px-4 py-2.5 md:hidden">
+        <div className="flex min-w-0 items-center gap-2">
+          <BrandLogo size={28} priority />
+          <span className="truncate font-display text-sm font-bold">cylrcDM</span>
+          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#0f0f0f] px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[#fff100]">
+            Admin
+          </span>
+        </div>
+        <button
+          type="button"
+          disabled={signingOut}
+          onClick={() => void handleSignOut()}
+          className="lg-jelly-btn inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-3 text-xs font-semibold"
+        >
+          <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+          Out
+        </button>
       </header>
 
-      <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 space-y-5 px-4 pb-24 pt-5 sm:px-6 md:pb-8 md:pt-6">
         {notice && (
           <div
             role={notice.type === "err" ? "alert" : "status"}
@@ -1236,6 +1360,43 @@ export default function AdminPortalView({
           </div>
         )}
       </main>
+
+      {/* Mobile Floating Bottom Capsule Nav — matches Dashboard WorkspaceShell */}
+      <nav
+        aria-label="Admin mobile navigation"
+        className="lg-clear-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex items-center justify-around gap-1 rounded-full p-1.5 md:hidden"
+      >
+        {adminNavItems.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setTab(item.id);
+                setNotice(null);
+              }}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition ${
+                active
+                  ? "bg-[#0f0f0f] text-[#fff100]"
+                  : "text-[var(--lg-text-secondary)]"
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span>{item.shortLabel}</span>
+            </button>
+          );
+        })}
+        <Link
+          href="/dashboard"
+          className="flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold text-[var(--lg-text-secondary)]"
+        >
+          <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          <span>App</span>
+        </Link>
+      </nav>
     </div>
   );
 }
