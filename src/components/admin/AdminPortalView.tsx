@@ -26,6 +26,7 @@ import {
 import BrandLogo from "@/components/BrandLogo";
 import LiquidGlassFilter from "@/components/landing/LiquidGlassFilter";
 import JellySelect from "@/components/ui/JellySelect";
+import JellySwitch from "@/components/ui/JellySwitch";
 import JellyTabs from "@/components/ui/JellyTabs";
 import AnnouncementBanner from "@/components/marketing/AnnouncementBanner";
 import NewsletterAdminTab from "./NewsletterAdminTab";
@@ -1398,118 +1399,125 @@ export default function AdminPortalView({
           />
         ) : (
           <div className="space-y-5">
+            {/* Header + Primary Actions */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 className="font-display text-2xl font-bold tracking-tight">
-                  System Email Studio
+                  Email Studio
                 </h1>
                 <p className="mt-0.5 text-xs text-[var(--lg-text-muted)]">
-                  Customize OTP, password reset, onboarding welcome, newsletter
-                  welcome, and marketing emails with live preview. Variables:{" "}
-                  <code className="font-mono">{"{{name}}"}</code>,{" "}
-                  <code className="font-mono">{"{{code}}"}</code>,{" "}
-                  <code className="font-mono">{"{{url}}"}</code>,{" "}
-                  <code className="font-mono">{"{{email}}"}</code>
+                  Design and save system, onboarding, newsletter, and custom
+                  email templates with live preview.
                 </p>
               </div>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void handleSaveTemplate()}
-                className="lg-prominent inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-5 text-xs font-semibold disabled:opacity-60"
-              >
-                {saving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Check className="h-3.5 w-3.5" />
-                )}
-                {saving ? "Saving..." : "Save Template"}
-              </button>
-            </div>
-
-            {/* Template Selector Pills + Create Custom Template */}
-            <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                {Object.values(templates).map((tpl) => {
-                  const active = tpl.slug === activeSlug;
-                  return (
-                    <button
-                      key={tpl.slug}
-                      type="button"
-                      onClick={() => {
-                        setActiveSlug(tpl.slug);
-                        setNotice(null);
-                      }}
-                      className={`lg-jelly-btn inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-xs font-semibold transition ${
-                        active
-                          ? "border-[#0f0f0f] bg-[#0f0f0f] text-[#fff100]"
-                          : "border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
-                      }`}
-                    >
-                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                      {tpl.name}
-                      {tpl.isCustom && (
-                        <span className="rounded-full bg-[var(--lg-surface-2)] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[var(--lg-text-muted)]">
-                          Custom
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
                 <button
                   type="button"
                   onClick={() => setNewTemplateOpen((v) => !v)}
-                  className="lg-jelly-btn inline-flex min-h-[38px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-[var(--lg-text-muted)] bg-transparent px-3.5 text-xs font-semibold text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
+                  className="lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-4 text-xs font-semibold text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   New Template
                 </button>
-              </div>
-
-              {newTemplateOpen && (
-                <form
-                  onSubmit={handleCreateCustomTemplate}
-                  className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-3"
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleSaveTemplate()}
+                  className="lg-prominent inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-5 text-xs font-semibold disabled:opacity-60"
                 >
-                  <input
-                    type="text"
-                    required
-                    value={newTemplateName}
-                    onChange={(e) => setNewTemplateName(e.target.value)}
-                    placeholder="Template name (e.g. Weekly Playbook #1, Promo Drop)"
-                    className="h-10 min-w-[220px] flex-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="lg-prominent inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
-                  >
-                    Create Draft
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewTemplateOpen(false);
-                      setNewTemplateName("");
-                    }}
-                    className="inline-flex h-10 items-center rounded-full border border-[var(--lg-glass-border)] px-3 text-xs font-semibold text-[var(--lg-text-muted)]"
-                  >
-                    Cancel
-                  </button>
-                </form>
-              )}
+                  {saving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )}
+                  {saving ? "Saving..." : "Save Template"}
+                </button>
+              </div>
             </div>
 
-            <div className="grid gap-5 lg:grid-cols-12">
+            {newTemplateOpen && (
+              <form
+                onSubmit={handleCreateCustomTemplate}
+                className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface)] p-3"
+              >
+                <input
+                  type="text"
+                  required
+                  value={newTemplateName}
+                  onChange={(e) => setNewTemplateName(e.target.value)}
+                  placeholder="Template name (e.g. Weekly Playbook #1, Promo Drop)"
+                  className="h-10 min-w-[220px] flex-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="lg-prominent inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+                >
+                  Create Draft
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewTemplateOpen(false);
+                    setNewTemplateName("");
+                  }}
+                  className="inline-flex h-10 items-center rounded-full border border-[var(--lg-glass-border)] px-3 text-xs font-semibold text-[var(--lg-text-muted)]"
+                >
+                  Cancel
+                </button>
+              </form>
+            )}
+
+            {/* Single-line scrollable Template Switcher Strip */}
+            <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
+              {Object.values(templates).map((tpl) => {
+                const active = tpl.slug === activeSlug;
+                return (
+                  <button
+                    key={tpl.slug}
+                    type="button"
+                    onClick={() => {
+                      setActiveSlug(tpl.slug);
+                      setNotice(null);
+                    }}
+                    className={`lg-jelly-btn inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-xs font-semibold transition ${
+                      active
+                        ? "border-[#0f0f0f] bg-[#0f0f0f] text-[#fff100]"
+                        : "border-[var(--lg-glass-border)] bg-[var(--lg-surface)] text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
+                    }`}
+                  >
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    {tpl.name}
+                    {tpl.isCustom && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                          active
+                            ? "bg-white/15 text-white"
+                            : "bg-[var(--lg-surface-2)] text-[var(--lg-text-muted)]"
+                        }`}
+                      >
+                        Custom
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
               {/* Editor Column */}
-              <section className="lg-squircle-inner lg-surface-card space-y-4 p-5 lg:col-span-5">
-                <div className="flex items-center justify-between gap-2">
+              <section className="lg-squircle-inner lg-surface-card space-y-5 p-5 sm:p-6 lg:col-span-5">
+                <div className="flex items-center justify-between gap-3 border-b border-[var(--lg-glass-border)] pb-4">
                   <div className="flex min-w-0 items-center gap-2">
-                    <h2 className="truncate text-sm font-bold">{current.name}</h2>
+                    <h2 className="truncate font-display text-base font-bold">
+                      {current.name}
+                    </h2>
                     {!isBuiltInEmailSlug(current.slug) && (
                       <button
                         type="button"
                         disabled={deletingTemplate}
-                        onClick={() => void handleDeleteCustomTemplate(current.slug)}
+                        onClick={() =>
+                          void handleDeleteCustomTemplate(current.slug)
+                        }
                         aria-label={`Delete ${current.name}`}
                         title="Delete custom template"
                         className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-negative-bg)] text-[var(--lg-negative-text)] disabled:opacity-50"
@@ -1518,23 +1526,24 @@ export default function AdminPortalView({
                       </button>
                     )}
                   </div>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium">
-                    <input
-                      type="checkbox"
-                      checked={current.useRawHtml}
-                      onChange={(e) =>
-                        updateCurrent({ useRawHtml: e.target.checked })
-                      }
-                      className="h-3.5 w-3.5 accent-[#0f0f0f]"
-                    />
-                    Raw HTML
-                  </label>
+                  <JellySwitch
+                    size="sm"
+                    checked={current.useRawHtml}
+                    onChange={(checked) =>
+                      updateCurrent({ useRawHtml: checked })
+                    }
+                    label={
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                        Raw HTML
+                      </span>
+                    }
+                  />
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label
                     htmlFor="admin-email-subject"
-                    className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                    className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]"
                   >
                     Subject Line
                   </label>
@@ -1542,36 +1551,36 @@ export default function AdminPortalView({
                     id="admin-email-subject"
                     value={current.subject}
                     onChange={(e) => updateCurrent({ subject: e.target.value })}
-                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-medium focus:border-[#0f0f0f] focus:bg-white focus:outline-none"
                   />
                 </div>
 
                 {current.useRawHtml ? (
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <label
                       htmlFor="admin-email-html"
-                      className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                      className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]"
                     >
                       Custom HTML Body
                     </label>
                     <textarea
                       id="admin-email-html"
-                      rows={12}
+                      rows={14}
                       value={current.htmlBody}
                       onChange={(e) =>
                         updateCurrent({ htmlBody: e.target.value })
                       }
                       placeholder="<!doctype html><html>...</html>"
-                      className="w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-3 font-mono text-[11px] focus:outline-none"
+                      className="w-full resize-y rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-3.5 font-mono text-[11px] leading-relaxed focus:border-[#0f0f0f] focus:bg-white focus:outline-none"
                     />
                   </div>
                 ) : (
                   <>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <label
                           htmlFor="admin-email-style"
-                          className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                          className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]"
                         >
                           Layout Preset
                         </label>
@@ -1585,43 +1594,50 @@ export default function AdminPortalView({
                             })
                           }
                           options={presetOptions}
-                          triggerClassName="h-10 rounded-xl bg-[var(--lg-surface-2)] text-xs"
+                          triggerClassName="!h-10 !min-h-[40px] !rounded-xl bg-[var(--lg-surface-2)] text-xs font-medium"
                         />
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <label
                           htmlFor="admin-email-color"
-                          className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                          className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]"
                         >
                           Brand Color
                         </label>
-                        <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-2.5">
-                          <input
-                            id="admin-email-color"
-                            type="color"
-                            value={current.brandColor}
-                            onChange={(e) =>
-                              updateCurrent({ brandColor: e.target.value })
-                            }
-                            className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent p-0"
-                          />
+                        <div className="flex h-10 items-center gap-2.5 rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3">
+                          <label
+                            htmlFor="admin-email-color"
+                            style={{ backgroundColor: current.brandColor }}
+                            className="relative h-5 w-5 shrink-0 cursor-pointer rounded-full border border-black/10 shadow-inner"
+                            title="Pick brand color"
+                          >
+                            <input
+                              id="admin-email-color"
+                              type="color"
+                              value={current.brandColor}
+                              onChange={(e) =>
+                                updateCurrent({ brandColor: e.target.value })
+                              }
+                              className="sr-only"
+                            />
+                          </label>
                           <input
                             type="text"
                             aria-label="Brand color hex"
-                            value={current.brandColor}
+                            value={current.brandColor.toUpperCase()}
                             onChange={(e) =>
                               updateCurrent({ brandColor: e.target.value })
                             }
-                            className="w-full bg-transparent font-mono text-xs focus:outline-none"
+                            className="w-full min-w-0 bg-transparent font-mono text-xs font-semibold uppercase focus:outline-none"
                           />
                         </div>
                       </div>
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <label
                         htmlFor="admin-email-header"
-                        className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                        className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]"
                       >
                         Header Title
                       </label>
@@ -1631,33 +1647,55 @@ export default function AdminPortalView({
                         onChange={(e) =>
                           updateCurrent({ headerTitle: e.target.value })
                         }
-                        className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs focus:outline-none"
+                        className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-medium focus:border-[#0f0f0f] focus:bg-white focus:outline-none"
                       />
                     </div>
 
-                    <div className="space-y-1">
-                      <label
-                        htmlFor="admin-email-body"
-                        className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
-                      >
-                        Message Body
-                      </label>
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label
+                          htmlFor="admin-email-body"
+                          className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]"
+                        >
+                          Message Body
+                        </label>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {["{{name}}", "{{code}}", "{{url}}", "{{email}}"].map(
+                            (token) => (
+                              <button
+                                key={token}
+                                type="button"
+                                onClick={() =>
+                                  updateCurrent({
+                                    body: current.body
+                                      ? `${current.body} ${token}`
+                                      : token,
+                                  })
+                                }
+                                className="rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--lg-text-secondary)] transition hover:border-[#0f0f0f] hover:bg-[#fff100] hover:text-[#0f0f0f]"
+                              >
+                                +{token}
+                              </button>
+                            )
+                          )}
+                        </div>
+                      </div>
                       <textarea
                         id="admin-email-body"
-                        rows={6}
+                        rows={8}
                         value={current.body}
                         onChange={(e) =>
                           updateCurrent({ body: e.target.value })
                         }
-                        className="w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-3 text-xs leading-relaxed focus:outline-none"
+                        className="w-full resize-y rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-3.5 text-xs leading-relaxed focus:border-[#0f0f0f] focus:bg-white focus:outline-none"
                       />
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <label
                           htmlFor="admin-email-cta-label"
-                          className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                          className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]"
                         >
                           Button Label
                         </label>
@@ -1667,13 +1705,13 @@ export default function AdminPortalView({
                           onChange={(e) =>
                             updateCurrent({ ctaLabel: e.target.value })
                           }
-                          className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs focus:outline-none"
+                          className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs font-medium focus:border-[#0f0f0f] focus:bg-white focus:outline-none"
                         />
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <label
                           htmlFor="admin-email-cta-url"
-                          className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                          className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]"
                         >
                           Button URL
                         </label>
@@ -1683,15 +1721,15 @@ export default function AdminPortalView({
                           onChange={(e) =>
                             updateCurrent({ ctaUrl: e.target.value })
                           }
-                          className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 font-mono text-[11px] focus:outline-none"
+                          className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 font-mono text-[11px] focus:border-[#0f0f0f] focus:bg-white focus:outline-none"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <label
                         htmlFor="admin-email-footer"
-                        className="block text-[11px] font-semibold text-[var(--lg-text-secondary)]"
+                        className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]"
                       >
                         Footer Text
                       </label>
@@ -1701,47 +1739,58 @@ export default function AdminPortalView({
                         onChange={(e) =>
                           updateCurrent({ footerText: e.target.value })
                         }
-                        className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3 text-xs focus:outline-none"
+                        className="h-10 w-full rounded-xl border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs focus:border-[#0f0f0f] focus:bg-white focus:outline-none"
                       />
                     </div>
                   </>
                 )}
 
                 {/* Send Test Email */}
-                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--lg-glass-border)] pt-4">
-                  <input
-                    type="email"
-                    value={testEmail}
-                    onChange={(e) => setTestEmail(e.target.value)}
-                    placeholder="you@cylrc.in"
-                    aria-label="Test recipient email"
-                    className="h-10 min-w-0 flex-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-3.5 text-xs focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={testing || !testEmail.trim()}
-                    onClick={() => void handleSendTest()}
-                    className="lg-jelly-btn inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-4 text-xs font-semibold hover:bg-[#fff100] disabled:opacity-50"
-                  >
-                    {testing ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Send className="h-3.5 w-3.5" />
-                    )}
-                    {testing ? "Sending..." : "Send Test"}
-                  </button>
+                <div className="space-y-2 border-t border-[var(--lg-glass-border)] pt-4">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                    Send Test Preview
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="email"
+                      value={testEmail}
+                      onChange={(e) => setTestEmail(e.target.value)}
+                      placeholder="you@cylrc.in"
+                      aria-label="Test recipient email"
+                      className="h-10 min-w-0 flex-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] px-4 text-xs focus:border-[#0f0f0f] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={testing || !testEmail.trim()}
+                      onClick={() => void handleSendTest()}
+                      className="lg-jelly-btn inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0f0f0f]/15 bg-white px-4 text-xs font-semibold hover:bg-[#fff100] disabled:opacity-50"
+                    >
+                      {testing ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Send className="h-3.5 w-3.5" />
+                      )}
+                      {testing ? "Sending..." : "Send Test"}
+                    </button>
+                  </div>
                 </div>
               </section>
 
-              {/* Clean Live Sandboxed Preview Column */}
-              <section className="lg-squircle-inner lg-surface-card flex flex-col overflow-hidden lg:col-span-7">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--lg-glass-border)] px-5 py-3">
-                  <div className="min-w-0">
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
-                      Live Preview
+              {/* Sticky Live Email Client Preview Column */}
+              <section className="lg-squircle-inner lg-surface-card flex flex-col overflow-hidden lg:sticky lg:top-6 lg:col-span-7">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--lg-glass-border)] bg-[var(--lg-surface)] px-5 py-3.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-[#15803d]" />
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                        Inbox Preview
+                      </p>
+                    </div>
+                    <p className="truncate text-xs font-bold text-[var(--lg-text-primary)]">
+                      {renderedPreview.subject}
                     </p>
-                    <p className="truncate text-xs font-semibold">
-                      Subject: {renderedPreview.subject}
+                    <p className="truncate font-mono text-[10px] text-[var(--lg-text-muted)]">
+                      From: cylrcDM &lt;support@cylrc.in&gt; · To: alex@example.com
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1 rounded-full border border-[var(--lg-glass-border)] bg-[var(--lg-surface-2)] p-1">
@@ -1752,7 +1801,7 @@ export default function AdminPortalView({
                       className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
                         previewDevice === "desktop"
                           ? "bg-[#0f0f0f] text-[#fff100]"
-                          : "text-[var(--lg-text-muted)]"
+                          : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
                       }`}
                     >
                       <Monitor className="h-3.5 w-3.5" />
@@ -1764,7 +1813,7 @@ export default function AdminPortalView({
                       className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
                         previewDevice === "mobile"
                           ? "bg-[#0f0f0f] text-[#fff100]"
-                          : "text-[var(--lg-text-muted)]"
+                          : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
                       }`}
                     >
                       <Smartphone className="h-3.5 w-3.5" />
