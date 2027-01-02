@@ -30,6 +30,7 @@ import JellySwitch from "@/components/ui/JellySwitch";
 import JellyTabs from "@/components/ui/JellyTabs";
 import AnnouncementBanner from "@/components/marketing/AnnouncementBanner";
 import NewsletterAdminTab from "./NewsletterAdminTab";
+import EmailFlowStrip from "./EmailFlowStrip";
 import {
   EMAIL_TEMPLATE_PRESETS,
   type EmailTemplateStyle,
@@ -1502,6 +1503,14 @@ export default function AdminPortalView({
                 );
               })}
             </div>
+
+            <EmailFlowStrip
+              slug={current.slug}
+              name={current.name}
+              smtpConfigured={health.smtpConfigured}
+              isSaved={Boolean(current.updatedAt)}
+              useRawHtml={current.useRawHtml}
+            />
 
             <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
               {/* Editor Column */}
