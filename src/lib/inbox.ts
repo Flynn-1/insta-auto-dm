@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 import { decryptToken } from "./crypto";
 import { sendSocialCarousel, sendSocialDm } from "./social";
-import { fetchInstagramUserProfilePic } from "./instagram";
+import { fetchInstagramUserProfile, type IgUserProfile } from "./instagram";
 import {
   interpolateMessage,
   pickDmVariant,
@@ -359,24 +359,48 @@ export async function listRealInboxThreads(
     }
   }
 
-  const avatarEntries = await Promise.all(
-    contacts.slice(0, 60).map(async (c): Promise<[string, string | null]> => {
-      if (
+  const profileEntries = await Promise.all(
+    contacts.slice(0, 60).map(async (c): Promise<[string, IgUserProfile]> => {
+      const ownAccountMatch =
         c.username &&
         c.account.username &&
         c.username.replace(/^@/, "").toLowerCase() ===
-          c.account.username.replace(/^@/, "").toLowerCase() &&
-        c.account.profilePictureUrl
-      ) {
-        return [c.id, c.account.profilePictureUrl];
+          c.account.username.replace(/^@/, "").toLowerCase();
+      if (ownAccountMatch && c.account.profilePictureUrl) {
+        return [
+          c.id,
+          {
+            username: c.username,
+            name: c.name,
+            profilePic: c.account.profilePictureUrl,
+          },
+        ];
       }
       const token = tokenByAccountId.get(c.accountId);
-      if (!token) return [c.id, null];
-      const pic = await fetchInstagramUserProfilePic(token, c.igUserId);
-      return [c.id, pic];
+      if (!token) {
+        return [c.id, { username: null, name: null, profilePic: null }];
+      }
+      const profile = await fetchInstagramUserProfile(token, c.igUserId);
+      if (
+        (!c.username && profile.username) ||
+        (!c.name && profile.name)
+      ) {
+        void prisma.contact
+          .update({
+            where: { id: c.id },
+            data: {
+              ...(!c.username && profile.username
+                ? { username: profile.username }
+                : {}),
+              ...(!c.name && profile.name ? { name: profile.name } : {}),
+            },
+          })
+          .catch(() => null);
+      }
+      return [c.id, profile];
     })
   );
-  const avatarByContactId = new Map<string, string | null>(avatarEntries);
+  const profileByContactId = new Map<string, IgUserProfile>(profileEntries);
 
   return contacts
     .map((c) => {
@@ -397,14 +421,15 @@ export async function listRealInboxThreads(
       const expiresTs = c.lastInteractionAt.getTime() + TWENTY_FOUR_HOURS_MS;
       const lastMsg = messages[messages.length - 1];
 
+      const resolvedProfile = profileByContactId.get(c.id);
       return {
         contactId: c.id,
         accountId: c.accountId,
         accountUsername: c.account.username,
         igUserId: c.igUserId,
-        username: c.username,
-        name: c.name,
-        avatarUrl: avatarByContactId.get(c.id) || null,
+        username: c.username || resolvedProfile?.username || null,
+        name: c.name || resolvedProfile?.name || null,
+        avatarUrl: resolvedProfile?.profilePic || null,
         email: c.email,
         phone: c.phone,
         tags: parseTagsJson(c.tagsJson),

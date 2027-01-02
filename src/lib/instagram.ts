@@ -848,39 +848,74 @@ export async function fetchInstagramMediaComments(opts: {
   return results;
 }
 
-const IG_AVATAR_CACHE_TTL_MS = 60 * 60 * 1000;
-const igAvatarCache = new Map<string, { url: string | null; exp: number }>();
+export interface IgUserProfile {
+  username: string | null;
+  name: string | null;
+  profilePic: string | null;
+}
 
-export async function fetchInstagramUserProfilePic(
+const IG_AVATAR_CACHE_TTL_MS = 60 * 60 * 1000;
+const igUserProfileCache = new Map<
+  string,
+  { profile: IgUserProfile; exp: number }
+>();
+
+export async function fetchInstagramUserProfile(
   accessToken: string,
   userId: string
-): Promise<string | null> {
-  if (!userId || userId.startsWith("demo_")) return null;
-  const cached = igAvatarCache.get(userId);
+): Promise<IgUserProfile> {
+  const empty: IgUserProfile = { username: null, name: null, profilePic: null };
+  if (!userId || userId.startsWith("demo_")) return empty;
+  const cached = igUserProfileCache.get(userId);
   if (cached && cached.exp > Date.now()) {
-    return cached.url;
+    return cached.profile;
   }
 
   try {
     const base = getGraphBaseForToken(accessToken);
     const params = new URLSearchParams({
-      fields: "profile_pic",
+      fields: "username,name,profile_pic",
       access_token: accessToken,
     });
     const res = await fetch(`${base}/${encodeURIComponent(userId)}?${params.toString()}`);
     if (!res.ok) {
-      igAvatarCache.set(userId, { url: null, exp: Date.now() + 10 * 60 * 1000 });
-      return null;
+      igUserProfileCache.set(userId, {
+        profile: empty,
+        exp: Date.now() + 10 * 60 * 1000,
+      });
+      return empty;
     }
-    const data = (await res.json()) as { profile_pic?: string };
-    const url =
-      typeof data.profile_pic === "string" && /^https?:\/\//i.test(data.profile_pic)
-        ? data.profile_pic
-        : null;
-    igAvatarCache.set(userId, { url, exp: Date.now() + IG_AVATAR_CACHE_TTL_MS });
-    return url;
+    const data = (await res.json()) as {
+      username?: string;
+      name?: string;
+      profile_pic?: string;
+    };
+    const profile: IgUserProfile = {
+      username: typeof data.username === "string" && data.username.trim() ? data.username.trim() : null,
+      name: typeof data.name === "string" && data.name.trim() ? data.name.trim() : null,
+      profilePic:
+        typeof data.profile_pic === "string" && /^https?:\/\//i.test(data.profile_pic)
+          ? data.profile_pic
+          : null,
+    };
+    igUserProfileCache.set(userId, {
+      profile,
+      exp: Date.now() + IG_AVATAR_CACHE_TTL_MS,
+    });
+    return profile;
   } catch {
-    igAvatarCache.set(userId, { url: null, exp: Date.now() + 5 * 60 * 1000 });
-    return null;
+    igUserProfileCache.set(userId, {
+      profile: empty,
+      exp: Date.now() + 5 * 60 * 1000,
+    });
+    return empty;
   }
+}
+
+export async function fetchInstagramUserProfilePic(
+  accessToken: string,
+  userId: string
+): Promise<string | null> {
+  const profile = await fetchInstagramUserProfile(accessToken, userId);
+  return profile.profilePic;
 }
