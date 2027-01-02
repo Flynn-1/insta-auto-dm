@@ -1197,42 +1197,42 @@ export default function AdminPortalView({
             </div>
 
             {/* System Health Row */}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="lg-squircle-inner lg-surface-card flex items-center gap-3 p-4">
-                <Database className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
-                <div>
-                  <p className="font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+              <div className="lg-squircle-inner lg-surface-card flex items-center gap-2.5 p-3.5 sm:gap-3 sm:p-4">
+                <Database className="h-4 w-4 shrink-0 text-[#15803D]" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
                     Database
                   </p>
-                  <p className="text-xs font-bold text-[#15803D]">
+                  <p className="truncate text-xs font-bold text-[#15803D]">
                     {health.dbConnected ? "Connected" : "Offline"}
                   </p>
                 </div>
               </div>
-              <div className="lg-squircle-inner lg-surface-card flex items-center gap-3 p-4">
+              <div className="lg-squircle-inner lg-surface-card flex items-center gap-2.5 p-3.5 sm:gap-3 sm:p-4">
                 <Mail
-                  className={`h-4 w-4 ${health.smtpConfigured ? "text-[#15803D]" : "text-[#991b1b]"}`}
+                  className={`h-4 w-4 shrink-0 ${health.smtpConfigured ? "text-[#15803D]" : "text-[#991b1b]"}`}
                   aria-hidden="true"
                 />
-                <div>
-                  <p className="font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
                     System SMTP
                   </p>
-                  <p className="text-xs font-bold">
+                  <p className="truncate text-xs font-bold">
                     {health.smtpConfigured ? "Configured" : "Missing Env"}
                   </p>
                 </div>
               </div>
-              <div className="lg-squircle-inner lg-surface-card p-4">
-                <p className="font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
+              <div className="lg-squircle-inner lg-surface-card p-3.5 sm:p-4">
+                <p className="truncate font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
                   Failed DM Jobs
                 </p>
                 <p className="mt-0.5 font-display text-xl font-bold tabular-nums">
                   {stats.failedDmCount}
                 </p>
               </div>
-              <div className="lg-squircle-inner lg-surface-card p-4">
-                <p className="font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
+              <div className="lg-squircle-inner lg-surface-card p-3.5 sm:p-4">
+                <p className="truncate font-mono text-[10px] font-bold uppercase text-[var(--lg-text-muted)]">
                   Webhook Events
                 </p>
                 <p className="mt-0.5 font-display text-xl font-bold tabular-nums">
@@ -1241,19 +1241,21 @@ export default function AdminPortalView({
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
               {[
                 { label: "Users", value: stats.userCount },
                 { label: "Linked Channels", value: stats.accountCount },
                 { label: "Automations", value: stats.ruleCount },
                 { label: "DMs Sent", value: stats.sentDmCount },
                 { label: "Queued Jobs", value: stats.pendingDmCount },
-              ].map((stat) => (
+              ].map((stat, idx) => (
                 <div
                   key={stat.label}
-                  className="lg-squircle-inner lg-surface-card p-4"
+                  className={`lg-squircle-inner lg-surface-card p-3.5 sm:p-4 ${
+                    idx === 4 ? "col-span-2 lg:col-span-1" : ""
+                  }`}
                 >
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
+                  <p className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--lg-text-muted)]">
                     {stat.label}
                   </p>
                   <p className="mt-1 font-display text-2xl font-bold tabular-nums">
