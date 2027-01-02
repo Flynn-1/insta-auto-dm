@@ -2,21 +2,39 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import {
+  Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Database,
   GitBranch,
   HelpCircle,
+  Loader2,
   Mail,
   Maximize2,
   Minus,
+  Monitor,
   Plus,
   Send,
   ShieldCheck,
+  Smartphone,
   Sparkles,
+  Trash2,
   UserPlus,
   Zap,
 } from "lucide-react";
-import type { SystemEmailTemplateDto } from "@/lib/systemEmails";
+import JellySelect from "@/components/ui/JellySelect";
+import JellySwitch from "@/components/ui/JellySwitch";
+import {
+  EMAIL_TEMPLATE_PRESETS,
+  type EmailTemplateStyle,
+} from "@/lib/emailTemplates";
+import {
+  isBuiltInEmailSlug,
+  renderSystemEmail,
+  SYSTEM_EMAIL_SAMPLE_VARS,
+  type SystemEmailTemplateDto,
+} from "@/lib/systemEmails";
 
 interface FlowConfig {
   triggerTitle: string;
@@ -151,19 +169,52 @@ function bezierPath(x1: number, y1: number, x2: number, y2: number): string {
 export default function EmailFlowCanvas({
   template,
   smtpConfigured,
-  onEditTemplate,
+  sidebarOpen,
+  onSetSidebarOpen,
+  onUpdateTemplate,
+  onSaveTemplate,
+  saving,
+  onSendTest,
+  testing,
+  testEmail,
+  onTestEmailChange,
+  onDeleteCustom,
+  deleting,
   onOpenNewsletter,
   onNewTemplate,
 }: {
   template: SystemEmailTemplateDto;
   smtpConfigured: boolean;
-  onEditTemplate: () => void;
+  sidebarOpen: boolean;
+  onSetSidebarOpen: (open: boolean) => void;
+  onUpdateTemplate: (patch: Partial<SystemEmailTemplateDto>) => void;
+  onSaveTemplate: () => void;
+  saving: boolean;
+  onSendTest: () => void;
+  testing: boolean;
+  testEmail: string;
+  onTestEmailChange: (email: string) => void;
+  onDeleteCustom: () => void;
+  deleting: boolean;
   onOpenNewsletter?: () => void;
   onNewTemplate?: () => void;
 }) {
   const cfg = useMemo(
     () => getEmailFlowConfig(template.slug, template.name),
     [template.slug, template.name]
+  );
+  const [sidebarTab, setSidebarTab] = useState<"edit" | "preview">("edit");
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">(
+    "desktop"
+  );
+  const presetOptions = useMemo(
+    () => EMAIL_TEMPLATE_PRESETS.map((p) => ({ value: p.id, label: p.name })),
+    []
+  );
+  const renderedPreview = useMemo(
+    () =>
+      renderSystemEmail(template, SYSTEM_EMAIL_SAMPLE_VARS, { preview: true }),
+    [template]
   );
 
   const [zoom, setZoom] = useState(0.92);
@@ -279,13 +330,368 @@ export default function EmailFlowCanvas({
   const wOutcomeIn = { x2: pos.outcome.x, y2: pos.outcome.y + 62 };
 
   return (
-    <div
-      ref={viewportRef}
-      onPointerDown={handleCanvasPointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      className="bg-blueprint-grid-dark relative h-full min-h-0 w-full flex-1 touch-none select-none overflow-hidden bg-[#0f0f0f] cursor-grab active:cursor-grabbing"
-    >
+    <div className="relative isolate flex h-full min-h-0 flex-1 overflow-hidden bg-[#0f0f0f]">
+      {/* DOCKED LEFT DARK INSPECTOR SIDEBAR — matches FlowCanvasView */}
+      {sidebarOpen && (
+        <aside
+          data-flow-ui="sidebar"
+          className="absolute inset-x-2.5 bottom-20 top-2.5 z-30 flex max-w-[360px] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#161618] text-white shadow-2xl sm:left-3 sm:right-auto sm:w-[336px] lg:relative lg:inset-auto lg:z-20 lg:h-full lg:max-h-full lg:min-h-0 lg:w-[336px] lg:max-w-none lg:shrink-0 lg:rounded-none lg:border-y-0 lg:border-l-0 lg:border-r lg:border-white/12 lg:shadow-none"
+        >
+          {/* Sidebar Header */}
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/12 bg-[#0f0f0f] px-3.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full bg-[#fff100]"
+                aria-hidden="true"
+              />
+              <span className="truncate text-xs font-bold">{template.name}</span>
+              {!isBuiltInEmailSlug(template.slug) && (
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={onDeleteCustom}
+                  aria-label="Delete custom template"
+                  title="Delete custom template"
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#7f1d1d]/40 text-[#fca5a5] hover:bg-[#991b1b]"
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onSetSidebarOpen(false)}
+              aria-label="Collapse inspector"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Pill Tab Switcher (Edit | Preview) */}
+          <div className="shrink-0 px-3.5 pt-3">
+            <div className="grid grid-cols-2 gap-1 rounded-full bg-[#26262a] p-1">
+              <button
+                type="button"
+                onClick={() => setSidebarTab("edit")}
+                className={`h-8 rounded-full text-xs font-bold transition ${
+                  sidebarTab === "edit"
+                    ? "bg-[#fff100] text-[#0f0f0f]"
+                    : "text-white/75 hover:text-white"
+                }`}
+              >
+                Edit Email
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarTab("preview")}
+                className={`h-8 rounded-full text-xs font-bold transition ${
+                  sidebarTab === "preview"
+                    ? "bg-[#fff100] text-[#0f0f0f]"
+                    : "text-white/75 hover:text-white"
+                }`}
+              >
+                Preview
+              </button>
+            </div>
+          </div>
+
+          {/* Scrollable Body */}
+          <div className="no-scrollbar min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-3.5">
+            {sidebarTab === "edit" ? (
+              <>
+                <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#202024] px-3 py-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/70">
+                    Raw HTML Mode
+                  </span>
+                  <JellySwitch
+                    size="sm"
+                    checked={template.useRawHtml}
+                    onChange={(checked) =>
+                      onUpdateTemplate({ useRawHtml: checked })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-white/60">
+                    Subject Line
+                  </label>
+                  <input
+                    value={template.subject}
+                    onChange={(e) =>
+                      onUpdateTemplate({ subject: e.target.value })
+                    }
+                    className="h-9 w-full rounded-xl border border-white/12 bg-[#202024] px-3 text-xs text-white focus:border-[#fff100] focus:outline-none"
+                  />
+                </div>
+
+                {template.useRawHtml ? (
+                  <div className="space-y-1">
+                    <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-white/60">
+                      Custom HTML
+                    </label>
+                    <textarea
+                      rows={12}
+                      value={template.htmlBody}
+                      onChange={(e) =>
+                        onUpdateTemplate({ htmlBody: e.target.value })
+                      }
+                      placeholder="<!doctype html><html>...</html>"
+                      className="w-full resize-y rounded-xl border border-white/12 bg-[#202024] p-2.5 font-mono text-[11px] text-white focus:border-[#fff100] focus:outline-none"
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-1">
+                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-white/60">
+                        Layout Preset
+                      </label>
+                      <JellySelect
+                        ariaLabel="Email layout preset"
+                        value={template.templateStyle}
+                        onChange={(val) =>
+                          onUpdateTemplate({
+                            templateStyle: val as EmailTemplateStyle,
+                          })
+                        }
+                        options={presetOptions}
+                        triggerClassName="!h-9 !min-h-[36px] !rounded-xl !border-white/12 !bg-[#202024] !text-white text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-white/60">
+                        Brand Color
+                      </label>
+                      <div className="flex h-9 items-center gap-2 rounded-xl border border-white/12 bg-[#202024] px-2.5">
+                        <label
+                          style={{ backgroundColor: template.brandColor }}
+                          className="relative h-5 w-5 shrink-0 cursor-pointer rounded-full border border-white/20"
+                        >
+                          <input
+                            type="color"
+                            value={template.brandColor}
+                            onChange={(e) =>
+                              onUpdateTemplate({ brandColor: e.target.value })
+                            }
+                            className="sr-only"
+                          />
+                        </label>
+                        <input
+                          type="text"
+                          value={template.brandColor.toUpperCase()}
+                          onChange={(e) =>
+                            onUpdateTemplate({ brandColor: e.target.value })
+                          }
+                          className="w-full bg-transparent font-mono text-xs text-white uppercase focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-white/60">
+                        Header Title
+                      </label>
+                      <input
+                        value={template.headerTitle}
+                        onChange={(e) =>
+                          onUpdateTemplate({ headerTitle: e.target.value })
+                        }
+                        className="h-9 w-full rounded-xl border border-white/12 bg-[#202024] px-3 text-xs text-white focus:border-[#fff100] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <label className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/60">
+                          Message Body
+                        </label>
+                      </div>
+                      <div className="flex flex-wrap gap-1 pb-1">
+                        {["{{name}}", "{{code}}", "{{url}}", "{{email}}"].map(
+                          (token) => (
+                            <button
+                              key={token}
+                              type="button"
+                              onClick={() =>
+                                onUpdateTemplate({
+                                  body: template.body
+                                    ? `${template.body} ${token}`
+                                    : token,
+                                })
+                              }
+                              className="rounded-full border border-white/15 bg-[#202024] px-2 py-0.5 font-mono text-[9px] font-semibold text-white/80 hover:border-[#fff100] hover:text-[#fff100]"
+                            >
+                              +{token}
+                            </button>
+                          )
+                        )}
+                      </div>
+                      <textarea
+                        rows={6}
+                        value={template.body}
+                        onChange={(e) =>
+                          onUpdateTemplate({ body: e.target.value })
+                        }
+                        className="w-full resize-y rounded-xl border border-white/12 bg-[#202024] p-2.5 text-xs leading-relaxed text-white focus:border-[#fff100] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-white/60">
+                          Button
+                        </label>
+                        <input
+                          value={template.ctaLabel}
+                          onChange={(e) =>
+                            onUpdateTemplate({ ctaLabel: e.target.value })
+                          }
+                          className="h-9 w-full rounded-xl border border-white/12 bg-[#202024] px-2.5 text-xs text-white focus:border-[#fff100] focus:outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-white/60">
+                          URL
+                        </label>
+                        <input
+                          value={template.ctaUrl}
+                          onChange={(e) =>
+                            onUpdateTemplate({ ctaUrl: e.target.value })
+                          }
+                          className="h-9 w-full rounded-xl border border-white/12 bg-[#202024] px-2.5 font-mono text-[10px] text-white focus:border-[#fff100] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-white/60">
+                        Footer Text
+                      </label>
+                      <input
+                        value={template.footerText}
+                        onChange={(e) =>
+                          onUpdateTemplate({ footerText: e.target.value })
+                        }
+                        className="h-9 w-full rounded-xl border border-white/12 bg-[#202024] px-3 text-xs text-white focus:border-[#fff100] focus:outline-none"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {/* Send Test Email */}
+                <div className="space-y-2 border-t border-white/10 pt-3">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/60">
+                    Send Test Preview
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="email"
+                      value={testEmail}
+                      onChange={(e) => onTestEmailChange(e.target.value)}
+                      placeholder="you@cylrc.in"
+                      className="h-9 min-w-0 flex-1 rounded-full border border-white/12 bg-[#202024] px-3 text-xs text-white focus:border-[#fff100] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={testing || !testEmail.trim()}
+                      onClick={onSendTest}
+                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#fff100] px-3 text-[11px] font-bold text-[#0f0f0f] disabled:opacity-50"
+                    >
+                      {testing ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Send className="h-3 w-3" />
+                      )}
+                      Test
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-[11px] font-semibold text-white/85">
+                    {renderedPreview.subject}
+                  </p>
+                  <div className="flex shrink-0 items-center gap-1 rounded-full bg-[#26262a] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice("desktop")}
+                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full ${
+                        previewDevice === "desktop"
+                          ? "bg-[#fff100] text-[#0f0f0f]"
+                          : "text-white/60"
+                      }`}
+                    >
+                      <Monitor className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice("mobile")}
+                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full ${
+                        previewDevice === "mobile"
+                          ? "bg-[#fff100] text-[#0f0f0f]"
+                          : "text-white/60"
+                      }`}
+                    >
+                      <Smartphone className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+                <div className="overflow-hidden rounded-xl border border-white/15 bg-white">
+                  <iframe
+                    title="Email sidebar preview"
+                    sandbox=""
+                    srcDoc={renderedPreview.html}
+                    className={`block h-[460px] border-0 bg-white ${
+                      previewDevice === "mobile" ? "mx-auto w-[280px]" : "w-full"
+                    }`}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Sticky Save Footer */}
+          <div className="shrink-0 border-t border-white/12 bg-[#0f0f0f] p-3">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onSaveTemplate}
+              className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[#fff100] text-xs font-bold text-[#0f0f0f] transition hover:bg-[#ffe100] disabled:opacity-60"
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
+              {saving ? "Saving..." : "Save Template"}
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {/* MAIN OBSIDIAN BLUEPRINT-GRID CANVAS */}
+      <div
+        ref={viewportRef}
+        onPointerDown={handleCanvasPointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        className="bg-blueprint-grid-dark relative h-full min-h-0 flex-1 touch-none select-none overflow-hidden bg-[#0f0f0f] cursor-grab active:cursor-grabbing"
+      >
+        {!sidebarOpen && (
+          <button
+            data-flow-ui="open-sidebar"
+            type="button"
+            onClick={() => onSetSidebarOpen(true)}
+            aria-label="Open email inspector"
+            className="absolute left-3 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#18181b] text-white/85 shadow-lg hover:bg-[#26262a] hover:text-white"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
       {/* Top-center floating yellow mono pill */}
       <div
         data-flow-ui="hint"
@@ -324,7 +730,7 @@ export default function EmailFlowCanvas({
       >
         <button
           type="button"
-          onClick={onEditTemplate}
+          onClick={() => onSetSidebarOpen(true)}
           aria-label="Edit email template"
           title="Edit email template"
           className="flex h-10 w-10 items-center justify-center border-b border-white/10 transition hover:bg-white/10 hover:text-[#fff100]"
@@ -509,10 +915,14 @@ export default function EmailFlowCanvas({
           data-flow-node="email"
           onPointerDown={(e) => handleNodePointerDown("email", e)}
           onClick={() => {
-            if (!dragRef.current?.moved) onEditTemplate();
+            if (!dragRef.current?.moved) onSetSidebarOpen(true);
           }}
           style={{ left: pos.email.x, top: pos.email.y }}
-          className="group absolute w-[252px] cursor-pointer rounded-2xl border border-black/10 bg-[#f4f4f5] p-3.5 text-[#0f0f0f] shadow-[0_14px_36px_rgba(0,0,0,0.45)] transition hover:ring-2 hover:ring-[#fff100]"
+          className={`group absolute w-[252px] cursor-pointer rounded-2xl border bg-[#f4f4f5] p-3.5 text-[#0f0f0f] shadow-[0_14px_36px_rgba(0,0,0,0.45)] transition ${
+            sidebarOpen
+              ? "border-[#79ff72] ring-2 ring-[#79ff72]"
+              : "border-black/10 hover:ring-2 hover:ring-[#fff100]"
+          }`}
         >
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -635,7 +1045,7 @@ export default function EmailFlowCanvas({
                 ) {
                   onOpenNewsletter();
                 } else {
-                  onEditTemplate();
+                  onSetSidebarOpen(true);
                 }
               }}
               className="flex w-full items-center justify-between rounded-lg bg-[#f4f4f5] px-2.5 py-1.5 text-[11px] font-semibold transition hover:bg-[#0f0f0f] hover:text-[#fff100]"
@@ -645,6 +1055,7 @@ export default function EmailFlowCanvas({
             </button>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
