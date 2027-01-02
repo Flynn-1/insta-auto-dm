@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const MARKETING_HOST = (process.env.MARKETING_HOST || "").trim().toLowerCase();
-const APP_HOST = (process.env.APP_HOST || "").trim().toLowerCase();
-const ADMIN_HOST = (process.env.ADMIN_HOST || "").trim().toLowerCase();
+function cleanEnvHost(raw: string | undefined): string {
+  return (raw || "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase();
+}
 
 const APP_PREFIXES = ["/dashboard", "/login", "/reset-password", "/r/"];
 
@@ -13,6 +18,10 @@ function isAppPath(pathname: string): boolean {
 }
 
 export function proxy(request: NextRequest) {
+  const MARKETING_HOST = cleanEnvHost(process.env.MARKETING_HOST);
+  const APP_HOST = cleanEnvHost(process.env.APP_HOST);
+  const ADMIN_HOST = cleanEnvHost(process.env.ADMIN_HOST);
+
   // Skip subdomain routing when host env vars aren't configured (e.g. local dev).
   if (!MARKETING_HOST && !APP_HOST && !ADMIN_HOST) {
     return NextResponse.next();

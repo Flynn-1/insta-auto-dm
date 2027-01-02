@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import {
   ArrowRight,
   BarChart3,
@@ -343,7 +345,32 @@ export const metadata = buildPageMetadata({
   path: "/",
 });
 
-export default function LandingPage() {
+export const dynamic = "force-dynamic";
+
+function cleanHost(raw: string | null | undefined): string {
+  return (raw || "")
+    .split(",")[0]
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase()
+    .split(":")[0];
+}
+
+export default async function LandingPage() {
+  const hdrs = await headers();
+  const host = cleanHost(hdrs.get("x-forwarded-host") || hdrs.get("host"));
+  const appHost = cleanHost(process.env.APP_HOST);
+  const adminHost = cleanHost(process.env.ADMIN_HOST);
+
+  if (appHost && host === appHost) {
+    redirect("/dashboard");
+  }
+  if (adminHost && host === adminHost) {
+    redirect("/admin");
+  }
+
   const featuredScenarios = getFeaturedScenarios();
   const jsonLdNodes = [
     buildOrganizationNode(),
