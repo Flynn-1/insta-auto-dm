@@ -368,15 +368,24 @@ export default function EmailFlowCanvas({
             </button>
           </div>
 
-          {/* Pill Tab Switcher (Edit | Preview) */}
+          {/* Sliding Jelly Pill Tab Switcher (Edit | Preview) */}
           <div className="shrink-0 px-3.5 pt-3">
-            <div className="grid grid-cols-2 gap-1 rounded-full bg-[#26262a] p-1">
+            <div className="relative grid grid-cols-2 rounded-full bg-[#26262a] p-1">
+              <span
+                aria-hidden="true"
+                style={{
+                  width: "calc(50% - 4px)",
+                  transform: `translate3d(${sidebarTab === "edit" ? "0%" : "100%"}, 0, 0)`,
+                  transition: "transform 300ms cubic-bezier(0.34, 1.45, 0.64, 1)",
+                }}
+                className="pointer-events-none absolute inset-y-1 left-1 rounded-full bg-[#fff100]"
+              />
               <button
                 type="button"
                 onClick={() => setSidebarTab("edit")}
-                className={`h-8 rounded-full text-xs font-bold transition ${
+                className={`lg-jelly-btn relative z-10 h-8 rounded-full text-xs font-bold transition-colors ${
                   sidebarTab === "edit"
-                    ? "bg-[#fff100] text-[#0f0f0f]"
+                    ? "text-[#0f0f0f]"
                     : "text-white/75 hover:text-white"
                 }`}
               >
@@ -385,9 +394,9 @@ export default function EmailFlowCanvas({
               <button
                 type="button"
                 onClick={() => setSidebarTab("preview")}
-                className={`h-8 rounded-full text-xs font-bold transition ${
+                className={`lg-jelly-btn relative z-10 h-8 rounded-full text-xs font-bold transition-colors ${
                   sidebarTab === "preview"
-                    ? "bg-[#fff100] text-[#0f0f0f]"
+                    ? "text-[#0f0f0f]"
                     : "text-white/75 hover:text-white"
                 }`}
               >

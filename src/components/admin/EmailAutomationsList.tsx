@@ -131,7 +131,7 @@ export default function EmailAutomationsList({
                   key={f.key}
                   type="button"
                   onClick={() => setFolder(f.key)}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition ${
+                  className={`lg-jelly-btn inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition ${
                     active
                       ? "bg-[#0f0f0f] text-white"
                       : "text-[var(--lg-text-primary)] hover:bg-[var(--lg-surface-2)]"
@@ -183,7 +183,7 @@ export default function EmailAutomationsList({
             type="button"
             onClick={() => setViewMode("list")}
             aria-label="List view"
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
+            className={`lg-jelly-btn inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
               viewMode === "list"
                 ? "bg-[#0f0f0f] text-white"
                 : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"
@@ -195,7 +195,7 @@ export default function EmailAutomationsList({
             type="button"
             onClick={() => setViewMode("grid")}
             aria-label="Grid view"
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
+            className={`lg-jelly-btn inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
               viewMode === "grid"
                 ? "bg-[#0f0f0f] text-white"
                 : "text-[var(--lg-text-muted)] hover:text-[var(--lg-text-primary)]"

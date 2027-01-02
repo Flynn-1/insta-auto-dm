@@ -87,11 +87,14 @@ export default function AdminPortalView({
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<AdminTab>("emails");
-  const didSyncAdminTab = React.useRef(false);
+  const [urlHydrated, setUrlHydrated] = useState(false);
 
   useEffect(() => {
     try {
-      const param = new URLSearchParams(window.location.search).get("tab");
+      const params = new URLSearchParams(window.location.search);
+      const param = params.get("tab");
+      const flowParam = params.get("flow");
+      const editParam = params.get("edit");
       if (
         param === "emails" ||
         param === "newsletter" ||
@@ -100,24 +103,19 @@ export default function AdminPortalView({
       ) {
         setTab(param);
       }
+      if (flowParam) {
+        setActiveSlug(flowParam);
+        setFlowModeOpen(true);
+        if (editParam === "1") {
+          setEditorDrawerOpen(true);
+        }
+      }
     } catch {
       // Ignore URL parsing errors
+    } finally {
+      setUrlHydrated(true);
     }
   }, []);
-
-  useEffect(() => {
-    if (!didSyncAdminTab.current) {
-      didSyncAdminTab.current = true;
-      return;
-    }
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", tab);
-      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-    } catch {
-      // Ignore history API errors
-    }
-  }, [tab]);
   const [stats, setStats] = useState<AdminStats>({
     userCount: 0,
     accountCount: 0,
@@ -154,6 +152,28 @@ export default function AdminPortalView({
   );
   const [editorDrawerOpen, setEditorDrawerOpen] = useState(false);
   const [flowModeOpen, setFlowModeOpen] = useState(false);
+
+  useEffect(() => {
+    if (!urlHydrated) return;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tab);
+      if (tab === "emails" && flowModeOpen && activeSlug) {
+        url.searchParams.set("flow", activeSlug);
+        if (editorDrawerOpen) {
+          url.searchParams.set("edit", "1");
+        } else {
+          url.searchParams.delete("edit");
+        }
+      } else {
+        url.searchParams.delete("flow");
+        url.searchParams.delete("edit");
+      }
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    } catch {
+      // Ignore history API errors
+    }
+  }, [urlHydrated, tab, flowModeOpen, activeSlug, editorDrawerOpen]);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -1554,41 +1574,53 @@ export default function AdminPortalView({
         )}
       </main>
 
-      {/* Mobile Floating Bottom Capsule Nav — matches Dashboard WorkspaceShell */}
+      {/* Mobile Floating Bottom Capsule Nav — sliding jelly pill matching Dashboard */}
       <nav
         aria-label="Admin mobile navigation"
-        className="lg-clear-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex items-center justify-around gap-1 rounded-full p-1.5 md:hidden"
+        className="lg-clear-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-full p-1.5 md:hidden"
       >
-        {adminNavItems.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setTab(item.id);
-                setNotice(null);
-              }}
-              aria-current={active ? "page" : undefined}
-              className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition ${
-                active
-                  ? "bg-[#0f0f0f] text-[#fff100]"
-                  : "text-[var(--lg-text-secondary)]"
-              }`}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              <span>{item.shortLabel}</span>
-            </button>
-          );
-        })}
-        <Link
-          href="/dashboard"
-          className="flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold text-[var(--lg-text-secondary)]"
-        >
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          <span>App</span>
-        </Link>
+        <div className="relative grid grid-cols-5 items-center">
+          <span
+            aria-hidden="true"
+            style={{
+              width: "20%",
+              transform: `translate3d(${Math.max(
+                0,
+                adminNavItems.findIndex((i) => i.id === tab)
+              ) * 100}%, 0, 0)`,
+              transition: "transform 320ms cubic-bezier(0.34, 1.45, 0.64, 1)",
+            }}
+            className="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-[#0f0f0f] shadow-sm"
+          />
+          {adminNavItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setTab(item.id);
+                  setNotice(null);
+                }}
+                aria-current={active ? "page" : undefined}
+                className={`lg-jelly-btn relative z-10 flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-colors ${
+                  active ? "text-[#fff100]" : "text-[var(--lg-text-secondary)]"
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span>{item.shortLabel}</span>
+              </button>
+            );
+          })}
+          <Link
+            href="/dashboard"
+            className="lg-jelly-btn relative z-10 flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold text-[var(--lg-text-secondary)]"
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            <span>App</span>
+          </Link>
+        </div>
       </nav>
     </div>
   );
