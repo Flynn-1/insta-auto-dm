@@ -1047,7 +1047,7 @@ export default function InboxView() {
                               }
                               aria-label="Delete message"
                               title="Delete message"
-                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#fecaca] bg-white text-[#991b1b] opacity-0 transition hover:bg-[#fef2f2] focus-visible:opacity-100 group-hover:opacity-100"
+                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#fecaca] bg-white text-[#991b1b] opacity-55 transition hover:bg-[#fef2f2] hover:opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -1082,7 +1082,7 @@ export default function InboxView() {
                           }
                           aria-label="Delete message"
                           title="Delete message"
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#fecaca] bg-white text-[#991b1b] opacity-0 transition hover:bg-[#fef2f2] focus-visible:opacity-100 group-hover:opacity-100"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#fecaca] bg-white text-[#991b1b] opacity-55 transition hover:bg-[#fef2f2] hover:opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
