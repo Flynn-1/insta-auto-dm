@@ -42,15 +42,20 @@ export async function GET(request: NextRequest) {
   const token = searchParams.get("hub.verify_token");
   const challenge = searchParams.get("hub.challenge");
 
-  const expectedToken = process.env.META_WEBHOOK_VERIFY_TOKEN;
+  const expectedToken = (process.env.META_WEBHOOK_VERIFY_TOKEN || "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
 
   if (
     mode === "subscribe" &&
     token &&
     expectedToken &&
-    timingSafeStringEqual(token, expectedToken)
+    timingSafeStringEqual(token.trim(), expectedToken)
   ) {
-    return new NextResponse(challenge || "", { status: 200 });
+    return new NextResponse(challenge || "", {
+      status: 200,
+      headers: { "Content-Type": "text/plain" },
+    });
   }
 
   return NextResponse.json(
