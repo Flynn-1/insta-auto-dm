@@ -41,12 +41,15 @@ export async function GET(request: NextRequest) {
     const store = await cookies();
     const cookieState = store.get(OAUTH_STATE_COOKIE_NAME)?.value;
     
+    const cookieDomain =
+      isSecure && appUrl.includes("cylrc.in") ? ".cylrc.in" : undefined;
     store.set(OAUTH_STATE_COOKIE_NAME, "", {
       httpOnly: true,
       sameSite: "lax",
       secure: isSecure,
       path: "/",
       maxAge: 0,
+      ...(cookieDomain ? { domain: cookieDomain } : {}),
     });
 
     if (

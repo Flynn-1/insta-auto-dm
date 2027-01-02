@@ -24,6 +24,8 @@ export async function GET(request: NextRequest) {
     }
 
     const state = createOAuthStateToken(user.id);
+    const cookieDomain =
+      isSecure && appUrl.includes("cylrc.in") ? ".cylrc.in" : undefined;
     const store = await cookies();
     store.set(OAUTH_STATE_COOKIE_NAME, state, {
       httpOnly: true,
@@ -31,6 +33,7 @@ export async function GET(request: NextRequest) {
       secure: isSecure,
       path: "/",
       maxAge: 600,
+      ...(cookieDomain ? { domain: cookieDomain } : {}),
     });
 
     const url = getInstagramOAuthUrl(state);

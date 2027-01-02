@@ -47,12 +47,15 @@ export async function GET(request: NextRequest) {
     const store = await cookies();
     const cookieState = store.get(FB_OAUTH_STATE_COOKIE_NAME)?.value;
 
+    const cookieDomain =
+      isSecure && appUrl.includes("cylrc.in") ? ".cylrc.in" : undefined;
     store.set(FB_OAUTH_STATE_COOKIE_NAME, "", {
       httpOnly: true,
       sameSite: "lax",
       secure: isSecure,
       path: "/",
       maxAge: 0,
+      ...(cookieDomain ? { domain: cookieDomain } : {}),
     });
 
     if (
@@ -76,6 +79,7 @@ export async function GET(request: NextRequest) {
       secure: isSecure,
       path: "/",
       maxAge: 600,
+      ...(cookieDomain ? { domain: cookieDomain } : {}),
     });
 
     return NextResponse.redirect(`${appUrl}/dashboard/setup?tab=facebook&fb_select=1`);
