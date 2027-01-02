@@ -88,6 +88,9 @@ export async function POST(request: NextRequest) {
     );
 
     if (!record || !passwordValid) {
+      console.warn(
+        `[login-diag] host=${request.headers.get("host") || ""} hasUser=${Boolean(record)} hashPrefix=${record?.passwordHash?.slice(0, 3) || "none"} pwLen=${password.length} pepperLen=${process.env.PASSWORD_PEPPER?.length ?? -1} sigLen=${process.env.SIG_K1?.length ?? -1} valid=${passwordValid}`
+      );
       return NextResponse.json(
         { error: INVALID_CREDENTIALS_ERROR },
         { status: 401 }
