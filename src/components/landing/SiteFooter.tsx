@@ -32,9 +32,11 @@ const FOOTER_COLUMNS = [
     ],
   },
   {
-    heading: "autodm",
+    heading: "company",
     ariaLabel: "Company navigation",
     links: [
+      { label: "About", href: "/about" },
+      { label: "Contact", href: "/contact" },
       { label: "For Creators", href: "/creators" },
       { label: "For Agencies", href: "/agencies" },
       { label: "Privacy & security", href: "/security" },
@@ -233,9 +235,15 @@ export default function SiteFooter() {
 
             <FooterBrandMotion />
 
-            <p className="mt-6 self-end font-mono text-xs uppercase tracking-[0.05em] text-white/55">
-              &copy; {year}, cylrcDM Studio. Official Meta Partner API.
-            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 self-stretch font-mono text-xs uppercase tracking-[0.05em] text-white/55">
+              <a
+                href="mailto:support@cylrc.in"
+                className="lowercase text-white/75 underline underline-offset-4 hover:text-[#fff100]"
+              >
+                support@cylrc.in
+              </a>
+              <p>&copy; {year}, cylrcDM Studio. Official Meta Partner API.</p>
+            </div>
           </div>
         </div>
 

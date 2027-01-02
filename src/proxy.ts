@@ -23,10 +23,6 @@ export function proxy(request: NextRequest) {
   const ADMIN_HOST = cleanEnvHost(process.env.ADMIN_HOST);
 
   // Skip subdomain routing when host env vars aren't configured (e.g. local dev).
-  if (!MARKETING_HOST && !APP_HOST && !ADMIN_HOST) {
-    return NextResponse.next();
-  }
-
   const rawHost =
     request.headers.get("x-forwarded-host") ||
     request.headers.get("host") ||
@@ -35,13 +31,53 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   if (
+    pathname === "/" &&
+    (!APP_HOST || host !== APP_HOST) &&
+    (!ADMIN_HOST || host !== ADMIN_HOST) &&
+    !host.startsWith("dm.") &&
+    !host.startsWith("staging-admin.")
+  ) {
+    const accept = request.headers.get("accept") || "";
+    const baseHost = MARKETING_HOST || host || "cylrc.in";
+    const baseUrl =
+      baseHost === "localhost" || baseHost === "127.0.0.1"
+        ? request.nextUrl.origin
+        : `https://${baseHost}`;
+    const linkHeader = [
+      `<${baseUrl}/llms.txt>; rel="alternate"; type="text/markdown"`,
+      `<${baseUrl}/.well-known/mcp/server-card.json>; rel="describedby"; type="application/json"`,
+      `<${baseUrl}/sitemap.xml>; rel="sitemap"; type="application/xml"`,
+    ].join(", ");
+
+    if (accept.includes("text/markdown")) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/llms.txt";
+      const res = NextResponse.rewrite(url);
+      res.headers.set("Link", linkHeader);
+      res.headers.set("Vary", "Accept");
+      return res;
+    }
+
+    const res = NextResponse.next();
+    res.headers.set("Link", linkHeader);
+    res.headers.set("Vary", "Accept");
+    return res;
+  }
+
+  if (!MARKETING_HOST && !APP_HOST && !ADMIN_HOST) {
+    return NextResponse.next();
+  }
+
+  if (
     host === "localhost" ||
     host === "127.0.0.1" ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api/") ||
+    pathname.startsWith("/.well-known/") ||
     pathname === "/favicon.ico" ||
     pathname === "/robots.txt" ||
-    pathname === "/sitemap.xml"
+    pathname === "/sitemap.xml" ||
+    pathname === "/llms.txt"
   ) {
     return NextResponse.next();
   }

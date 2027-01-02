@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 export const SITE_NAME = "cylrcDM Studio";
 export const SITE_TAGLINE = "Instagram DM Automation Made Easy";
+export const CONTACT_EMAIL = "support@cylrc.in";
 export const DEFAULT_DESCRIPTION =
   "Automate two-way, interactive conversations in Instagram Direct Messages, Reel comments, and Stories to grow your followers, leads, and sales on autopilot.";
 
@@ -10,7 +11,7 @@ export function getBaseUrl(): string {
   if (envUrl && /^https?:\/\//i.test(envUrl)) {
     return envUrl;
   }
-  return "https://autodm.studio";
+  return "https://cylrc.in";
 }
 
 export function absoluteUrl(path = "/"): string {
@@ -156,6 +157,20 @@ export function buildOrganizationNode() {
     "@id": `${base}/#organization`,
     name: SITE_NAME,
     url: base,
+    email: CONTACT_EMAIL,
+    contactPoint: [
+      {
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        email: CONTACT_EMAIL,
+        url: `${base}/contact`,
+        availableLanguage: ["English"],
+      },
+    ],
+    sameAs: [
+      "https://dm.cylrc.in",
+      "https://github.com/Flynn-1/insta-auto-dm",
+    ],
     logo: {
       "@type": "ImageObject",
       "@id": `${base}/#logo`,

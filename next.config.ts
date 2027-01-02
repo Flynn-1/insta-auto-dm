@@ -29,6 +29,17 @@ const nextConfig: NextConfig = {
 
     return [
       {
+        source: "/",
+        headers: [
+          {
+            key: "Link",
+            value:
+              '<https://cylrc.in/llms.txt>; rel="alternate"; type="text/markdown", <https://cylrc.in/.well-known/mcp/server-card.json>; rel="describedby"; type="application/json", <https://cylrc.in/sitemap.xml>; rel="sitemap"; type="application/xml"',
+          },
+          { key: "Vary", value: "Accept" },
+        ],
+      },
+      {
         source: "/(.*)",
         headers: securityHeaders,
       },
