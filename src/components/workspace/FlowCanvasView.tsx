@@ -1918,63 +1918,88 @@ export default function FlowCanvasView(props: FlowCanvasViewProps) {
                     />
 
                     {pickablePosts.length > 0 ? (
-                      <div className="grid grid-cols-2 gap-2 pt-0.5">
-                        {pickablePosts.slice(0, 6).map((item) => {
-                          const thumb = item.thumbnail_url || item.media_url;
-                          const isSelected = mediaId === item.id;
-                          const kindBadge =
-                            triggerChannel === "LIVE"
-                              ? "LIVE"
-                              : triggerChannel === "STORY"
-                                ? "STORY"
-                                : (item.media_product_type || "").toUpperCase() ===
-                                    "REELS"
-                                  ? "REEL"
-                                  : "POST";
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => setMediaId(item.id)}
-                              title={item.caption || item.id}
-                              aria-pressed={isSelected}
-                              className={`group relative flex min-h-[76px] flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition ${
-                                isSelected
-                                  ? "border-[#79ff72] bg-[#162719] ring-1 ring-[#79ff72]"
-                                  : "border-white/10 bg-[#18181b] hover:border-white/25"
-                              }`}
-                            >
-                              {thumb ? (
-                                <img
-                                  src={thumb}
-                                  alt=""
-                                  loading="lazy"
-                                  decoding="async"
-                                  className="absolute inset-0 h-full w-full object-cover opacity-45 transition group-hover:opacity-60"
-                                />
-                              ) : null}
-                              <div className="relative z-10 flex items-center justify-between gap-1">
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
-                                    isSelected
-                                      ? "bg-[#79ff72] text-[#0f0f0f]"
-                                      : "bg-white/12 text-white/80"
-                                  }`}
-                                >
-                                  {triggerChannel === "LIVE" ? (
-                                    <Radio className="h-2.5 w-2.5" />
+                      <div className="space-y-1.5 pt-0.5">
+                        <div className="flex items-center justify-between px-0.5 font-mono text-[10px] text-white/50">
+                          <span>
+                            {pickablePosts.length}{" "}
+                            {triggerChannel === "STORY"
+                              ? "stories"
+                              : triggerChannel === "LIVE"
+                                ? "lives"
+                                : "posts & reels"}
+                          </span>
+                          {pickablePosts.length > 4 && (
+                            <span>Scroll for more</span>
+                          )}
+                        </div>
+                        <div className="grid max-h-[340px] grid-cols-2 gap-2 overflow-y-auto overscroll-contain pr-1">
+                          {pickablePosts.map((item) => {
+                            const thumb = item.thumbnail_url || item.media_url;
+                            const isSelected = mediaId === item.id;
+                            const kindBadge =
+                              triggerChannel === "LIVE"
+                                ? "LIVE"
+                                : triggerChannel === "STORY"
+                                  ? "STORY"
+                                  : (item.media_product_type || "").toUpperCase() ===
+                                      "REELS"
+                                    ? "REEL"
+                                    : "POST";
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => setMediaId(item.id)}
+                                title={item.caption || item.id}
+                                aria-pressed={isSelected}
+                                className={`group flex flex-col overflow-hidden rounded-xl border text-left transition ${
+                                  isSelected
+                                    ? "border-[#79ff72] bg-[#162719] ring-1 ring-[#79ff72]"
+                                    : "border-white/10 bg-[#18181b] hover:border-white/30"
+                                }`}
+                              >
+                                <div className="relative aspect-[4/5] w-full shrink-0 overflow-hidden bg-black/50">
+                                  {thumb ? (
+                                    <img
+                                      src={thumb}
+                                      alt=""
+                                      loading="lazy"
+                                      decoding="async"
+                                      className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03]"
+                                    />
                                   ) : (
-                                    <Film className="h-2.5 w-2.5" />
+                                    <div className="flex h-full w-full items-center justify-center text-white/30">
+                                      {triggerChannel === "LIVE" ? (
+                                        <Radio className="h-5 w-5" />
+                                      ) : (
+                                        <Film className="h-5 w-5" />
+                                      )}
+                                    </div>
                                   )}
-                                  {kindBadge}
-                                </span>
-                              </div>
-                              <p className="relative z-10 mt-2 line-clamp-2 text-[10.5px] font-medium leading-snug text-white/90">
-                                {item.caption || "Instagram media"}
-                              </p>
-                            </button>
-                          );
-                        })}
+                                  <span
+                                    className={`absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase shadow-sm ${
+                                      isSelected
+                                        ? "bg-[#79ff72] text-[#0f0f0f]"
+                                        : "bg-black/75 text-white backdrop-blur-sm"
+                                    }`}
+                                  >
+                                    {triggerChannel === "LIVE" ? (
+                                      <Radio className="h-2.5 w-2.5" />
+                                    ) : (
+                                      <Film className="h-2.5 w-2.5" />
+                                    )}
+                                    {kindBadge}
+                                  </span>
+                                </div>
+                                <div className="px-2 py-1.5">
+                                  <p className="line-clamp-2 text-[10.5px] font-medium leading-snug text-white/90">
+                                    {item.caption || "Instagram media"}
+                                  </p>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     ) : (
                       <p className="px-1 py-2 text-[11px] leading-relaxed text-white/60">
