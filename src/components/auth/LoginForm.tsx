@@ -14,7 +14,11 @@ import JellyTabs from "@/components/ui/JellyTabs";
 
 type AuthMode = "login" | "register" | "forgot";
 
-export default function LoginForm() {
+export default function LoginForm({
+  demoEnabled = false,
+}: {
+  demoEnabled?: boolean;
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("login");
   const [name, setName] = useState("");
@@ -318,33 +322,37 @@ export default function LoginForm() {
         )}
       </form>
 
-      <div className="my-4 flex items-center gap-3 font-mono text-[11px] uppercase text-[#737373] sm:my-5">
-        <span className="h-px flex-1 bg-[#0f0f0f]/12" aria-hidden="true" />
-        <span>or</span>
-        <span className="h-px flex-1 bg-[#0f0f0f]/12" aria-hidden="true" />
-      </div>
+      {demoEnabled && (
+        <>
+          <div className="my-4 flex items-center gap-3 font-mono text-[11px] uppercase text-[#737373] sm:my-5">
+            <span className="h-px flex-1 bg-[#0f0f0f]/12" aria-hidden="true" />
+            <span>or</span>
+            <span className="h-px flex-1 bg-[#0f0f0f]/12" aria-hidden="true" />
+          </div>
 
-      <button
-        type="button"
-        onClick={handleDemoMode}
-        disabled={enteringDemo || submitting}
-        className="kinetic-cta inline-flex min-h-[48px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#fff100] px-4 font-mono text-xs font-bold uppercase tracking-[0.03em] text-[#0f0f0f] transition-colors hover:bg-[#f2e200] disabled:opacity-60"
-      >
-        {enteringDemo ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Opening Live Demo...
-          </>
-        ) : (
-          <>
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            Try Instant Interactive Demo
-          </>
-        )}
-      </button>
-      <p className="mt-2 text-center text-xs text-[#666666]">
-        Test sample Reels, templates, and live phone previews with 1 click.
-      </p>
+          <button
+            type="button"
+            onClick={handleDemoMode}
+            disabled={enteringDemo || submitting}
+            className="kinetic-cta inline-flex min-h-[48px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#fff100] px-4 font-mono text-xs font-bold uppercase tracking-[0.03em] text-[#0f0f0f] transition-colors hover:bg-[#f2e200] disabled:opacity-60"
+          >
+            {enteringDemo ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Opening Live Demo...
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                Try Instant Interactive Demo
+              </>
+            )}
+          </button>
+          <p className="mt-2 text-center text-xs text-[#666666]">
+            Test sample Reels, templates, and live phone previews with 1 click.
+          </p>
+        </>
+      )}
     </div>
   );
 }

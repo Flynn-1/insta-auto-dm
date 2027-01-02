@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { buildPageMetadata } from "@/lib/seo";
 import BrandLogo from "@/components/BrandLogo";
 import LoginForm from "@/components/auth/LoginForm";
+import { isDemoModeEnabled } from "@/lib/demoStore";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +73,7 @@ export default async function LoginPage() {
 
         <div className="mx-auto flex w-full max-w-[430px] flex-1 items-center py-4">
           <div className="w-full">
-            <LoginForm />
+            <LoginForm demoEnabled={isDemoModeEnabled()} />
           </div>
         </div>
       </main>
